@@ -1,0 +1,405 @@
+@import "@fontsource/atkinson-hyperlegible/400.css";
+@import "@fontsource/atkinson-hyperlegible/700.css";
+@import "tailwindcss";
+
+/* Only the two calm themes below; no daisyUI built-ins. */
+@plugin "daisyui" {
+  themes: false;
+}
+
+@plugin "daisyui/theme" {
+  name: "calm-paper";
+  prefersdark: false;
+  color-scheme: light;
+  /* Anya's "Calm workshop" tokens (design/DESIGN-SYSTEM.md). */
+  --color-base-100: #F4F3EF;          /* ground */
+  --color-base-200: #FFFFFF;          /* surface (cards) */
+  --color-base-300: #ECEAE4;          /* raised (chips, tiles) */
+  --color-base-content: #17191C;
+  --color-primary: #E6B85C;           /* brass fill */
+  --color-primary-content: #1A1406;
+  --color-secondary: #E4E2DB;         /* tonal button */
+  --color-secondary-content: #17191C;
+  --color-accent: #7A5200;            /* brass as text/link */
+  --color-accent-content: #FFFFFF;
+  --color-neutral: #D9D7D0;           /* lines */
+  --color-neutral-content: #17191C;
+  --color-info: #2F6DB0;
+  --color-info-content: #FFFFFF;
+  --color-success: #2E6B30;
+  --color-success-content: #FFFFFF;
+  --color-warning: #E6B85C;
+  --color-warning-content: #1A1406;
+  --color-error: #B3261E;             /* delete buttons in dialogs only */
+  --color-error-content: #FFFFFF;
+  --radius-box: 1.25rem;
+  --radius-field: 0.875rem;
+  --radius-selector: 0.5rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+  --muted: #585E66;
+  --nav-pill: #F3E3BF;
+  --theme-bar: #F4F3EF;
+}
+
+@plugin "daisyui/theme" {
+  name: "calm-night-amber";
+  color-scheme: dark;
+  --color-base-100: #000000;
+  --color-base-200: #14100A;
+  --color-base-300: #201A10;
+  --color-base-content: #CEC7BD;
+  --color-primary: #E2B06A;
+  --color-primary-content: #241606;
+  --color-secondary: #201A10;
+  --color-secondary-content: #CEC7BD;
+  --color-accent: #E2B06A;
+  --color-accent-content: #241606;
+  --color-neutral: #2A2216;
+  --color-neutral-content: #CEC7BD;
+  --color-info: #8DB4DE;
+  --color-info-content: #000000;
+  --color-success: #8FC48C;
+  --color-success-content: #000000;
+  --color-warning: #E2B06A;
+  --color-warning-content: #241606;
+  --color-error: #F0A8A0;
+  --color-error-content: #3A0A06;
+  --radius-box: 1.25rem;
+  --radius-field: 0.875rem;
+  --radius-selector: 0.5rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+  --muted: #998F82;
+  --nav-pill: #33270F;
+  --theme-bar: #14100A;
+}
+
+@plugin "daisyui/theme" {
+  name: "calm-night-burgundy";
+  default: true;
+  prefersdark: true;
+  color-scheme: dark;
+  --color-base-100: #000000;
+  --color-base-200: #150C10;
+  --color-base-300: #211218;
+  --color-base-content: #CCC3C7;
+  --color-primary: #D496AB;
+  --color-primary-content: #2A0C18;
+  --color-secondary: #211218;
+  --color-secondary-content: #CCC3C7;
+  --color-accent: #D496AB;
+  --color-accent-content: #2A0C18;
+  --color-neutral: #2A1820;
+  --color-neutral-content: #CCC3C7;
+  --color-info: #8DB4DE;
+  --color-info-content: #000000;
+  --color-success: #8FC48C;
+  --color-success-content: #000000;
+  --color-warning: #D496AB;
+  --color-warning-content: #2A0C18;
+  --color-error: #F0A8A0;
+  --color-error-content: #3A0A06;
+  --radius-box: 1.25rem;
+  --radius-field: 0.875rem;
+  --radius-selector: 0.5rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+  --muted: #958890;
+  --nav-pill: #3A1823;
+  --theme-bar: #150C10;
+}
+
+@plugin "daisyui/theme" {
+  name: "calm-night-teal";
+  color-scheme: dark;
+  --color-base-100: #000000;
+  --color-base-200: #0A1312;
+  --color-base-300: #111F1D;
+  --color-base-content: #C2CCCA;
+  --color-primary: #7FC9BD;
+  --color-primary-content: #06231F;
+  --color-secondary: #111F1D;
+  --color-secondary-content: #C2CCCA;
+  --color-accent: #7FC9BD;
+  --color-accent-content: #06231F;
+  --color-neutral: #182926;
+  --color-neutral-content: #C2CCCA;
+  --color-info: #8DB4DE;
+  --color-info-content: #000000;
+  --color-success: #8FC48C;
+  --color-success-content: #000000;
+  --color-warning: #7FC9BD;
+  --color-warning-content: #06231F;
+  --color-error: #F0A8A0;
+  --color-error-content: #3A0A06;
+  --radius-box: 1.25rem;
+  --radius-field: 0.875rem;
+  --radius-selector: 0.5rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+  --muted: #879794;
+  --nav-pill: #15302D;
+  --theme-bar: #0A1312;
+}
+
+@plugin "daisyui/theme" {
+  name: "calm-night-lavender";
+  color-scheme: dark;
+  --color-base-100: #000000;
+  --color-base-200: #100E17;
+  --color-base-300: #1A1724;
+  --color-base-content: #C8C5D0;
+  --color-primary: #B3A8E8;
+  --color-primary-content: #1A1433;
+  --color-secondary: #1A1724;
+  --color-secondary-content: #C8C5D0;
+  --color-accent: #B3A8E8;
+  --color-accent-content: #1A1433;
+  --color-neutral: #241F30;
+  --color-neutral-content: #C8C5D0;
+  --color-info: #8DB4DE;
+  --color-info-content: #000000;
+  --color-success: #8FC48C;
+  --color-success-content: #000000;
+  --color-warning: #B3A8E8;
+  --color-warning-content: #1A1433;
+  --color-error: #F0A8A0;
+  --color-error-content: #3A0A06;
+  --radius-box: 1.25rem;
+  --radius-field: 0.875rem;
+  --radius-selector: 0.5rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+  --muted: #918DA0;
+  --nav-pill: #2A2440;
+  --theme-bar: #100E17;
+}
+
+@plugin "daisyui/theme" {
+  name: "calm-night-moss";
+  color-scheme: dark;
+  --color-base-100: #000000;
+  --color-base-200: #0E120A;
+  --color-base-300: #171E11;
+  --color-base-content: #C6CCC0;
+  --color-primary: #ABC98B;
+  --color-primary-content: #14220B;
+  --color-secondary: #171E11;
+  --color-secondary-content: #C6CCC0;
+  --color-accent: #ABC98B;
+  --color-accent-content: #14220B;
+  --color-neutral: #1F2817;
+  --color-neutral-content: #C6CCC0;
+  --color-info: #8DB4DE;
+  --color-info-content: #000000;
+  --color-success: #8FC48C;
+  --color-success-content: #000000;
+  --color-warning: #ABC98B;
+  --color-warning-content: #14220B;
+  --color-error: #F0A8A0;
+  --color-error-content: #3A0A06;
+  --radius-box: 1.25rem;
+  --radius-field: 0.875rem;
+  --radius-selector: 0.5rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+  --muted: #8D9784;
+  --nav-pill: #22301A;
+  --theme-bar: #0E120A;
+}
+
+@plugin "daisyui/theme" {
+  name: "calm-brass";
+  color-scheme: dark;
+  --color-base-100: #0B0C0D;
+  --color-base-200: #141618;
+  --color-base-300: #1C1F22;
+  --color-base-content: #D5D8DB;
+  --color-primary: #C9A253;
+  --color-primary-content: #171107;
+  --color-secondary: #1C1F22;
+  --color-secondary-content: #D5D8DB;
+  --color-accent: #C9A253;
+  --color-accent-content: #171107;
+  --color-neutral: #24272B;
+  --color-neutral-content: #D5D8DB;
+  --color-info: #8DB4DE;
+  --color-info-content: #0B0C0D;
+  --color-success: #8FC48C;
+  --color-success-content: #0B0C0D;
+  --color-warning: #C9A253;
+  --color-warning-content: #171107;
+  --color-error: #F0A8A0;
+  --color-error-content: #3A0A06;
+  --radius-box: 1.25rem;
+  --radius-field: 0.875rem;
+  --radius-selector: 0.5rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+  --muted: #959CA3;
+  --nav-pill: #2E271A;
+  --theme-bar: #0B0C0D;
+}
+
+@plugin "daisyui/theme" {
+  name: "calm-sage";
+  color-scheme: dark;
+  --color-base-100: #0A0C0B;
+  --color-base-200: #131715;
+  --color-base-300: #1B201D;
+  --color-base-content: #D3D9D5;
+  --color-primary: #8FB89A;
+  --color-primary-content: #0E1A12;
+  --color-secondary: #1B201D;
+  --color-secondary-content: #D3D9D5;
+  --color-accent: #8FB89A;
+  --color-accent-content: #0E1A12;
+  --color-neutral: #232925;
+  --color-neutral-content: #D3D9D5;
+  --color-info: #8DB4DE;
+  --color-info-content: #0A0C0B;
+  --color-success: #8FC48C;
+  --color-success-content: #0A0C0B;
+  --color-warning: #8FB89A;
+  --color-warning-content: #0E1A12;
+  --color-error: #F0A8A0;
+  --color-error-content: #3A0A06;
+  --radius-box: 1.25rem;
+  --radius-field: 0.875rem;
+  --radius-selector: 0.5rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+  --muted: #939C97;
+  --nav-pill: #1F2C23;
+  --theme-bar: #0A0C0B;
+}
+
+@plugin "daisyui/theme" {
+  name: "calm-dusk";
+  color-scheme: dark;
+  --color-base-100: #0A0B0E;
+  --color-base-200: #121520;
+  --color-base-300: #1A1E29;
+  --color-base-content: #D3D7E0;
+  --color-primary: #8FA9D6;
+  --color-primary-content: #0D1424;
+  --color-secondary: #1A1E29;
+  --color-secondary-content: #D3D7E0;
+  --color-accent: #8FA9D6;
+  --color-accent-content: #0D1424;
+  --color-neutral: #232836;
+  --color-neutral-content: #D3D7E0;
+  --color-info: #8DB4DE;
+  --color-info-content: #0A0B0E;
+  --color-success: #8FC48C;
+  --color-success-content: #0A0B0E;
+  --color-warning: #8FA9D6;
+  --color-warning-content: #0D1424;
+  --color-error: #F0A8A0;
+  --color-error-content: #3A0A06;
+  --radius-box: 1.25rem;
+  --radius-field: 0.875rem;
+  --radius-selector: 0.5rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+  --muted: #929AA9;
+  --nav-pill: #1E2638;
+  --theme-bar: #0A0B0E;
+}
+
+@theme {
+  --font-sans: "Atkinson Hyperlegible", system-ui, sans-serif;
+}
+
+html { font-size: 106.25%; } /* 17 px base */
+body { font-family: var(--font-sans); line-height: 1.5; }
+
+/* Calm rule: no motion anywhere. */
+*, *::before, *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+
+/* Material 3 shapes and sizes. 48px minimum targets. */
+.btn { border-radius: 14px; min-height: 48px; height: auto; padding-inline: 1.5rem; font-weight: 700; box-shadow: none; }
+.btn-square, .btn-circle { padding-inline: 0; width: 48px; }
+.input, .select, .textarea { min-height: 56px; font-size: 1rem; }
+summary { min-height: 56px; }
+:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 2px; }
+
+.icon { display: inline-block; width: 24px; height: 24px; flex: none; background-color: currentColor;
+  -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
+
+/* M3 navigation bar: 80px tall, pill indicator behind the active icon. */
+/* Labels use a fixed size so five tabs fit at larger text settings on 360 px phones (QA 21). */
+.nav-item { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 0 16px; min-height: 80px; font-size: 12px; font-weight: 700; min-width: 0; }
+.nav-item > :last-child, .nav-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav-pill { display: flex; align-items: center; justify-content: center; width: 56px; max-width: 100%; height: 32px; border-radius: 12px; }
+.nav-item[aria-current="page"] .nav-pill { background: var(--nav-pill); color: var(--color-base-content); }
+.nav-item[aria-current="page"] { color: var(--color-base-content); }
+.nav-item { color: var(--muted); }
+
+/* M3 extended FAB, sits above the navigation bar. */
+.fab-ext { position: fixed; right: 16px; bottom: calc(96px + env(safe-area-inset-bottom)); z-index: 20;
+  display: inline-flex; align-items: center; gap: 12px; min-height: 56px; padding: 0 20px; border-radius: 16px;
+  background: var(--color-secondary); color: var(--color-secondary-content); font-weight: 700;
+  }
+
+.list-row-link { display: flex; align-items: center; gap: 16px; min-height: 64px; padding: 8px 16px; }
+.list-row-link:hover { background: color-mix(in oklab, var(--color-base-content) 6%, transparent); }
+
+.skip-link {
+  position: absolute; left: 0.5rem; top: -4rem; z-index: 50;
+  padding: 0.75rem 1rem; background: var(--color-base-100); color: var(--color-base-content);
+  border: 2px solid var(--color-primary); border-radius: 0.5rem;
+}
+.skip-link:focus { top: 0.5rem; }
+
+/* ---- Calm workshop helpers (Mark, from Anya's spec) ---- */
+.text-muted { color: var(--muted); }
+.tabular, .money { font-variant-numeric: tabular-nums; }
+.btn { border-radius: 14px; min-height: 48px; box-shadow: none; }
+.btn-tonal { background: var(--color-secondary); color: var(--color-secondary-content); border-color: transparent; }
+.btn-text { background: transparent; border-color: transparent; color: var(--color-accent); }
+.card, .collapse { border-radius: 20px; box-shadow: none; }
+.checkbox {
+  appearance: none; -webkit-appearance: none; width: 28px; height: 28px; border-radius: 8px;
+  border: 2px solid var(--muted); background: transparent; position: relative; flex-shrink: 0; cursor: pointer;
+}
+.checkbox:checked { background: var(--color-primary); border-color: var(--color-primary); }
+.checkbox:checked::after {
+  content: ''; position: absolute; left: 8px; top: 3px; width: 8px; height: 15px;
+  border: solid var(--color-primary-content); border-width: 0 3px 3px 0; transform: rotate(45deg);
+}
+.checkbox:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.select, .input, .textarea { border-radius: 14px; }
+/* Radios: same shape family as checkboxes (no circles). Checked = brass square inside. */
+.radio {
+  appearance: none; -webkit-appearance: none; width: 28px; height: 28px; border-radius: 8px;
+  border: 2px solid var(--muted); background: transparent; flex-shrink: 0; cursor: pointer; box-shadow: none;
+}
+.radio:checked { border-color: var(--color-primary); background: var(--color-primary); box-shadow: inset 0 0 0 5px var(--color-base-100); }
+.radio:checked::before { display: none; }
+.radio:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.page-title { font-size: 30px; font-weight: 700; line-height: 1.2; }
+.section-label { font-size: 15px; font-weight: 700; color: var(--muted); }
+.fold > summary { list-style: none; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 0 16px; cursor: pointer; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary .fold-chevron { transition: none; }
+.fold[open] > summary .fold-chevron { transform: rotate(90deg); }
+/* Calm workshop: outlined buttons become tonal; one brass (primary) button per screen. */
+.btn-outline { background: var(--color-secondary); color: var(--color-secondary-content); border-color: transparent; }
+.btn-outline:hover { background: color-mix(in oklab, var(--color-secondary) 85%, var(--color-base-content)); }
+.collapse { background: var(--color-base-200); }
+.opacity-80 { opacity: 1; color: var(--muted); }

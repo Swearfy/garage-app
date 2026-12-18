@@ -1,0 +1,215 @@
+import { useState, type FormEvent } from 'react'
+import { Link, useNavigate, useParams } from 'react-router'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db, gbp, newId, now, quickLookKeys, type Vehicle } from '../db'
+import { InlineText, MoreMenu, saveWithUndo } from '../components/inplace'
+import { removeRemindersFor } from '../lib/reminders'
+import { TopBar, ConfirmDialog, PropRow, Tabs, LinkRow, useRemembered } from '../components/ui'
+import { loadSpending, monthlyBills, sum, thisMonth } from '../lib/spending'
+import { VehicleBoard } from '../components/VehicleBoard'
+import { VehicleNext } from '../components/VehicleNext'
+import { JustDue } from '../components/JustDue'
+import { Icon } from '../components/Icon'
+import { describe, distance, kindIcon } from '../lib/vehicles'
+import { usePhotoUrl } from '../lib/usePhoto'
+import { ReminderList } from '../components/ReminderList'
+import { SpecSheet } from '../components/SpecSheet'
+import { ServiceHistory } from '../components/ServiceHistory'
+
+
+export function VehiclePage() {
+  const { id = '' } = useParams()
+  const v = useLiveQuery(() => db.vehicles.get(id), [id])
+  const history = useLiveQuery(() => db.mileage.where('vehicleId').equals(id).reverse().sortBy('at'), [id])
+  const url = usePhotoUrl(v?.photoId)
+  const [reading, setReading] = useState('')
+  const [saved, setSaved] = useState('')
+  const [lowerCheck, setLowerCheck] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const navigate = useNavigate()
+  const [showAll, setShowAll] = useState(false)
+  const [justSaved, setJustSaved] = useState<{ from?: number; at: string } | null>(null)
+  const [tab, setTab] = useRemembered<'board' | 'specs' | 'history'>('vehicleTab2', 'board')
+
+  if (v === undefined) return <TopBar title="Vehicle" back="/" />
+  if (v === null) return <TopBar title="Vehicle not found" back="/" />
+  const unitWord = v.unit === 'mi' ? 'miles' : 'km'
+
+  async function updateMileage(e: FormEvent | null, force = false) {
+    e?.preventDefault()
+    if (!v) return
+    const n = Number(reading)
+    if (!force && v.mileage != null && n < v.mileage) { setLowerCheck(true); return }
+    setLowerCheck(false)
+    setJustSaved({ from: v.mileage, at: now() })
+    await db.mileage.add({ id: newId(), vehicleId: v.id, at: now(), reading: n, unit: v.unit })
+    await db.vehicles.update(v.id, { mileage: n, mileageAt: now(), updatedAt: now() })
+    setSaved(`Saved: ${distance(n, v.unit)}.`)
+    setReading(''); setEditing(false)
+  }
+
+  const save = (patch: Partial<Vehicle>) => saveWithUndo(db.vehicles, v.id, patch)
+  async function remove() {
+    if (!v) return
+    await db.mileage.where('vehicleId').equals(v.id).delete()
+    if (v.photoId) await db.photos.delete(v.photoId)
+    // Keep its jobs: they move to General.
+    await db.jobs.where('vehicleId').equals(v.id).modify((j) => { j.vehicleId = undefined })
+    await db.vehicles.delete(v.id)
+    await removeRemindersFor(v.id)
+    navigate('/', { replace: true })
+  }
+
+
+  return (
+    <>
+      {/* Anya 22:45: no Edit page link; change things where you see them. ⋯ holds the rest. */}
+      <TopBar parent title="Garage" back="/" search={false} action={<MoreMenu title={v.nickname} actions={[
+        { label: v.photoId ? 'Change photo' : 'Add a photo', onClick: () => navigate(`/garage/${v.id}/edit`) },
+        { label: 'Quick look figures and off the road', onClick: () => navigate(`/garage/${v.id}/edit`) },
+        { label: 'Delete this vehicle', onClick: () => setConfirmDelete(true) },
+      ]} />} />
+      <div className="px-4">
+        <h1 className="text-[26px] leading-tight font-bold">
+          <InlineText label="Vehicle name" value={v.nickname} onSave={(x) => { if (x) return save({ nickname: x }) }} inputClass="text-[26px] font-bold" />
+        </h1>
+      </div>
+
+      {/* Anya 22:20: header + one meta line with the mileage and an Update button (readings live in Upkeep). */}
+      <div className="flex items-center gap-4 mx-4 mb-3">
+        <span className="w-16 h-16 rounded-[14px] bg-base-300 overflow-hidden shrink-0 flex items-center justify-center">
+          {url ? <img src={url} alt={`Photo of ${v.nickname}`} className="w-full h-full object-cover" /> : <Icon name={kindIcon[v.kind]} size={32} />}
+        </span>
+        <span className="min-w-0">
+          <span className="block text-muted break-words">{describe(v) || 'No details yet'}</span>
+          <span className="flex flex-wrap items-center gap-x-2">
+            {v.reg && <span>{v.reg}</span>}
+            {v.reg && <span aria-hidden="true">·</span>}
+            {editing ? (
+              <form className="inline-flex items-center gap-1" onSubmit={updateMileage}>
+                <input autoFocus aria-label={`Mileage in ${unitWord}`} className="w-28 bg-transparent rounded-[10px] outline outline-1 outline-primary px-2 py-1 tabular" type="number" inputMode="numeric" min="0"
+                  value={reading} placeholder={v.mileage != null ? String(v.mileage) : unitWord}
+                  onChange={(e) => setReading(e.target.value)}
+                  onBlur={() => { if (reading.trim()) void updateMileage(null); else setEditing(false) }}
+                  onKeyDown={(e) => { if (e.key === 'Escape') { if (reading.trim()) void updateMileage(null); else setEditing(false) } }} />
+                <span className="text-muted">{v.unit}</span>
+              </form>
+            ) : (
+              <button type="button" className="tabular min-h-11 rounded-[10px] px-2 -mx-2 hover:bg-base-200" onClick={() => setEditing(true)} aria-label={`Mileage: ${v.mileage != null ? distance(v.mileage, v.unit) : 'none yet'}. Tap to update`}>
+                {v.mileage != null ? distance(v.mileage, v.unit) : <span className="text-muted">Add mileage</span>}
+                <Icon name="edit" size={16} className="inline-block ms-2 align-[-2px] text-muted opacity-60" />
+              </button>
+            )}
+          </span>
+        </span>
+      </div>
+      {(saved || justSaved) && (
+        <div className="mx-4 mb-3">
+          <p role="status" className="text-sm mb-1">{saved}</p>
+          {justSaved && <JustDue vehicleId={v.id} fromReading={justSaved.from} savedAt={justSaved.at} />}
+        </div>
+      )}
+
+      <VehicleNext vehicleId={v.id} />
+
+      <Tabs label="Vehicle sections" value={tab} onChange={setTab} options={[
+        { value: 'board', label: 'Board' }, { value: 'specs', label: 'Specs' }, { value: 'history', label: 'Upkeep' },
+      ]} />
+
+      {tab === 'board' && <VehicleBoard vehicleId={v.id} />}
+
+      {tab === 'specs' && (
+        <>
+
+          <section aria-labelledby="ql-h" className="bg-base-200 rounded-[20px] mx-4 mb-4 px-4 py-2">
+            <h2 id="ql-h" className="section-label pt-2">Quick look</h2>
+            {quickLookKeys.map(([k, label]) => {
+              const f = v.specs?.[k]
+              return f?.value
+                ? <PropRow key={k} label={label} value={f.value} confirmed={f.confirmed} />
+                : <PropRow key={k} label={label} value={<span className="text-muted font-normal">Not added</span>} />
+            })}
+            <p className="text-sm text-muted py-2">"Not confirmed" means it isn't from the maker yet. Where each figure comes from is on the torque and fluids sheet. If a sticker on the vehicle says something different, the sticker wins.</p>
+          </section>
+
+          <SpecSheet vehicleId={v.id} />
+
+          <section aria-labelledby="det-h" className="bg-base-200 rounded-[20px] mx-4 mb-4 px-4 py-2">
+            <h2 id="det-h" className="section-label pt-2">Details</h2>
+            {/* Anya 22:45: each detail edits in place; Undo in the toast is the way back. */}
+            {([['reg', 'Registration'], ['make', 'Make'], ['model', 'Model'], ['fuel', 'Fuel'], ['engineCode', 'Engine code']] as const).map(([k, label]) => (
+              <PropRow key={k} label={label} value={<InlineText label={label} placeholder="Not added" value={v[k]} onSave={(x) => save({ [k]: x || undefined })} />} />
+            ))}
+            <PropRow label="Year" value={<InlineText label="Year" placeholder="Not added" value={v.year ? String(v.year) : ''} onSave={(x) => { const n = Number(x); if (!x || (n > 1885 && n < 2100)) return save({ year: x ? n : undefined }) }} />} />
+            {v.firstRegistered && <PropRow label="First registered" value={new Date(v.firstRegistered).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })} />}
+            <div className="py-2"><span className="block text-muted mb-1">Notes</span>
+              <InlineText multiline label="Notes" placeholder="Add a note" value={v.notes} onSave={(x) => save({ notes: x || undefined })} /></div>
+          </section>
+
+        </>
+      )}
+
+      {tab === 'history' && (
+        <>
+          <ReminderList vehicleId={v.id} />
+          {history && history.length > 0 && (
+            <section aria-labelledby="mi-h" className="bg-base-200 rounded-[20px] mx-4 mb-4 px-4 py-2">
+              <h2 id="mi-h" className="section-label pt-2">Mileage readings</h2>
+              <ul className="divide-y divide-neutral">
+                {history.slice(0, showAll ? undefined : 3).map((h) => (
+                  <li key={h.id} className="flex justify-between items-center min-h-10"><span>{new Date(h.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</span><span className="tabular">{distance(h.reading, h.unit)}</span></li>
+                ))}
+              </ul>
+              {history.length > 3 && !showAll && <button type="button" className="btn btn-text min-h-11 px-0" onClick={() => setShowAll(true)}>See all {history.length} readings</button>}
+            </section>
+          )}
+          <ServiceHistory vehicleId={v.id} />
+          <VehicleSpending vehicleId={v.id} />
+        </>
+      )}
+
+
+
+      <ConfirmDialog open={lowerCheck} title="Lower than last time?"
+        text={`${Number(reading).toLocaleString('en-GB')} is lower than the last reading (${v.mileage?.toLocaleString('en-GB')}). Save it anyway?`}
+        confirm="Save anyway" onConfirm={() => updateMileage(null, true)} onCancel={() => { setLowerCheck(false); setEditing(false); setReading('') }} />
+      {/* Anya 22:45 #3: the one delete that asks first, because its history goes too. */}
+      <ConfirmDialog open={confirmDelete} title="Delete this vehicle?" text={`${v.nickname}, its mileage readings and reminders will be removed. Its jobs move to General. This can't be undone.`}
+        confirm="Delete" onConfirm={remove} onCancel={() => setConfirmDelete(false)} />
+    </>
+  )
+}
+
+/** This vehicle's spending this year, newest first (first 7), then a link to Spending. */
+function VehicleSpending({ vehicleId }: { vehicleId: string }) {
+  const d = useLiveQuery(async () => {
+    const all = await loadSpending(); const y = thisMonth().slice(0, 4)
+    const mine = all.spends.filter((s) => s.vehicleId === vehicleId && s.day.startsWith(y)).sort((a, b) => b.day.localeCompare(a.day))
+    const months = Array.from({ length: Number(thisMonth().slice(5, 7)) }, (_, i) => `${y}-${String(i + 1).padStart(2, '0')}`)
+    const bills = all.bills.filter((b) => b.vehicleId === vehicleId)
+    const billTotal = months.reduce((s, m) => s + monthlyBills(bills, m), 0)
+    return { mine, total: sum(mine) + billTotal, billTotal, y }
+  }, [vehicleId])
+  if (!d) return null
+  return (
+    <>
+      <div className="card bg-base-200 mx-4 mb-3 p-4">
+        <span className="section-label">Spent in {d.y}</span>
+        <span className="text-3xl font-bold tabular">{gbp(d.total)}</span>
+        {d.billTotal > 0 && <span className="text-muted">Includes {gbp(d.billTotal)} of monthly running costs.</span>}
+      </div>
+      {d.mine.length === 0 ? <p className="mx-4 mb-3 text-muted">Nothing bought for this vehicle yet this year.</p> : (
+        <ul className="mx-4 divide-y divide-neutral">
+          {d.mine.slice(0, 7).map((s) => (
+            <li key={`${s.kind}-${s.id}`}><Link to={s.link} className="flex justify-between gap-3 py-2 min-h-12 items-center">
+              <span><span className="block">{s.label}</span><span className="block text-sm text-muted">{s.kind === 'Bills' ? 'Running cost' : s.kind} · {new Date(s.day).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span></span>
+              <b className="tabular">{gbp(s.amount)}</b>
+            </Link></li>
+          ))}
+        </ul>
+      )}
+      <LinkRow to="/spending">All spending</LinkRow>
+    </>
+  )
+}

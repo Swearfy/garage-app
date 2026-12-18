@@ -1,0 +1,26 @@
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import { RouterProvider } from 'react-router'
+import { router } from './router'
+import { applySavedSettings } from './settings'
+import './index.css'
+import { syncNotifications } from './lib/remindersNotify' // Fran: reschedule phone reminders on launch
+import { loadPersonal } from './lib/personal'
+
+applySavedSettings()
+// Mark: the Claude preview opens already filled with the user's own notes (once).
+// Mark v9: then fold any projects into one job with stages (idempotent).
+void (async () => {
+  if (import.meta.env.VITE_PREVIEW === '1') await (await loadPersonal())?.fillFromNotes()
+  await import('./lib/mergeProjects').then((m) => m.mergeProjects())
+  await import('./lib/tidyImport').then((m) => m.tidyImport()) // Mao: QA U2/U3, idempotent
+})()
+void loadPersonal().then((p) => p?.applyReminderFixes()).then(syncNotifications)
+// Mark: keep the Obsidian-style notes folder up to date (only if one was chosen).
+void import('./lib/vault').then((m) => m.startVaultMirror())
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <RouterProvider router={router} />
+  </StrictMode>,
+)
