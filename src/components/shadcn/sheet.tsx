@@ -2,13 +2,17 @@ import * as React from 'react'
 import * as SheetPrimitive from '@radix-ui/react-dialog'
 import { cn } from '../../lib/utils'
 import { Icon } from '../Icon'
+import { useBackCloses } from '../../lib/backCloses'
 
 /*
  * shadcn/ui Sheet (copied in, step 1 of the move; user OK 18 Dec 10:06). Radix Dialog underneath: focus trap,
  * focus returns to the opener, Escape closes, page scroll locked, labelled for screen readers.
  * Styled with our own daisy tokens (Anya's Night themes), not shadcn's colour variables. Bottom side only for now.
  */
-export const Sheet = SheetPrimitive.Root
+export function Sheet(props: React.ComponentProps<typeof SheetPrimitive.Root>) {
+  useBackCloses(props.open, () => props.onOpenChange?.(false))
+  return <SheetPrimitive.Root {...props} />
+}
 export const SheetTrigger = SheetPrimitive.Trigger
 export const SheetClose = SheetPrimitive.Close
 

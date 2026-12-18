@@ -28,7 +28,7 @@ export function JotDown({ open, onClose }: { open: boolean; onClose: () => void 
 
   if (!open) return null
   const vName = vehicles?.find((v) => v.id === vid)?.nickname
-  const where = kind === 'idea' ? (vName ? `Goes to ${vName}'s board, under Ideas.` : 'Goes to the General board, under Ideas.') : `Goes on your Kit shopping list${vName ? ` (for ${vName})` : ''}.`
+  const where = kind === 'idea' ? (vName ? tr("Goes to {x}'s board, under Ideas.", { x: vName }) : tr('Goes to the General board, under Ideas.')) : (vName ? tr('Goes on your Kit shopping list (for {x}).', { x: vName }) : tr('Goes on your Kit shopping list.'))
 
   async function save(e: FormEvent) {
     e.preventDefault()
@@ -83,7 +83,7 @@ export function JotDown({ open, onClose }: { open: boolean; onClose: () => void 
           </div>
         )}
         <p className="text-muted mb-4">{where}</p>
-        <button className="btn btn-primary w-full">{kind === 'idea' ? `Save to ${vName ? `${vName}'s` : 'General'} ideas` : tr("Add to Kit shopping")}</button>
+        <button className="btn btn-primary w-full">{kind === 'idea' ? (vName ? tr("Save to {x}'s ideas", { x: vName }) : tr('Save to General ideas')) : tr("Add to Kit shopping")}</button>
       </form>
     </Sheet>
   )

@@ -9,12 +9,14 @@ import { newTemplateKey, toMiles, upsertTemplates } from '../lib/remindersTempla
 import { TopBar, Field, ConfirmDialog, NotConfirmed } from '../components/ui'
 import { locale } from '../i18n'
 import { tr } from '../i18n'
+import { useDiscardGuard } from '../lib/discardGuard'
 
 const kinds: ReminderKind[] = ['mot', 'tax', 'insurance', 'service', 'mileage', 'other']
 const num = (s: string) => (s.trim() === '' ? undefined : Number(s))
 const str = (n?: number) => n?.toString() ?? ''
 
 export function ReminderEditPage() {
+  const guard = useDiscardGuard() // Mark (Anya S2)
   const { id } = useParams()
   const [params] = useSearchParams()
   const navigate = useNavigate()
@@ -34,10 +36,10 @@ export function ReminderEditPage() {
   const isOther = r.kind === 'other'
   const win = soonWindow(r, v)
   const repeats = isService || (isOther && !r.dueDate)
-  const soonHint = `Shows as due soon ${[
-    (!repeats || r.everyMonths || !r.every) && `${win.days} day${win.days === 1 ? '' : 's'} before`,
-    repeats && r.every && `with ${win.distance.toLocaleString(locale())} ${unit} to go`,
-  ].filter(Boolean).join(' or ')}${repeats && (r.every || r.everyMonths) ? ' (about a fifth of the interval, never more than this)' : ''}.`
+  const soonHint = tr('Shows as due soon {x}', { x: [
+    (!repeats || r.everyMonths || !r.every) && tr('{n} day before', { n: win.days }),
+    repeats && r.every && tr('with {x} to go', { x: `${win.distance.toLocaleString(locale())} ${unit}` }),
+  ].filter(Boolean).join(tr(' or ')) }) + (repeats && (r.every || r.everyMonths) ? tr(' (about a fifth of the interval, never more than this)') : '') + '.'
   const back = r.vehicleId ? `/garage/${r.vehicleId}` : '/reminders'
 
   function setKind(kind: ReminderKind) {
@@ -60,7 +62,8 @@ export function ReminderEditPage() {
   return (
     <>
       <TopBar title={id ? tr("Edit reminder") : tr("Add reminder")} back={back} />
-      <form onSubmit={save} className="px-4 pt-2">
+      <form onInput={guard.touch} onChange={guard.touch} onSubmit={(e) => { guard.release(); void save(e) }} className="px-4 pt-2">
+        {guard.dialog}
         <Field label={tr('Type')}>
           <select className="select w-full" value={r.kind} onChange={(e) => setKind(e.target.value as ReminderKind)}>
             {kinds.map((k) => <option key={k} value={k}>{k === 'service' ? tr("Service or check (by miles or months)") : kindLabel[k]}</option>)}
@@ -159,7 +162,7 @@ export function ReminderEditPage() {
         </div>
       </form>
       <ConfirmDialog open={confirmDelete} title={tr('Delete this reminder?')} text={`“${r.title}” will be removed. This can't be undone.`}
-        confirm="Delete" onConfirm={remove} onCancel={() => setConfirmDelete(false)} />
+        confirm="Delete" onConfirm={() => { guard.release(); void remove() }} onCancel={() => setConfirmDelete(false)} />
     </>
   )
 }

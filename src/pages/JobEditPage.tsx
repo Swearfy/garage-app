@@ -4,8 +4,10 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, jobStatuses, newId, now, today, type Job, type JobStatus } from '../db'
 import { TopBar, Field, ConfirmDialog } from '../components/ui'
 import { tr } from '../i18n'
+import { useDiscardGuard } from '../lib/discardGuard'
 
 export function JobEditPage() {
+  const guard = useDiscardGuard() // Mark (Anya S2)
   const { id } = useParams()
   const [params] = useSearchParams()
   const navigate = useNavigate()
@@ -69,7 +71,8 @@ export function JobEditPage() {
   return (
     <>
       <TopBar title={id ? tr("Edit job") : tr("Add job")} back={back} />
-      <form onSubmit={save} className="px-4 pt-2">
+      <form onInput={guard.touch} onChange={guard.touch} onSubmit={(e) => { guard.release(); void save(e) }} className="px-4 pt-2">
+        {guard.dialog}
         <Field label={tr('What\'s the job?')} hint={tr('One piece of work, e.g. Oil and filter change.')}>
           <input className="input w-full" required value={title} onChange={(e) => setTitle(e.target.value)} />
         </Field>
@@ -122,7 +125,7 @@ export function JobEditPage() {
         </div>
       </form>
       <ConfirmDialog open={confirmDelete} title={tr('Delete this job?')} text={`“${title}” with its steps and parts list will be removed. Tools stay in your locker. This can't be undone.`}
-        confirm="Delete" onConfirm={remove} onCancel={() => setConfirmDelete(false)} />
+        confirm="Delete" onConfirm={() => { guard.release(); void remove() }} onCancel={() => setConfirmDelete(false)} />
     </>
   )
 }

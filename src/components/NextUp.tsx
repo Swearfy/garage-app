@@ -36,7 +36,7 @@ export function NextUp() {
       if (j.status === 'In progress') {
         const next = j.steps.find((s) => !s.done)
         out.push({ key: `j-${j.id}`, to: `/jobs/${j.id}`, icon: 'build', tint: 'blue', rank: 1, title: label,
-          detail: next ? `Next step: ${next.text}` : j.steps.length ? 'All steps done. Finish the job?' : 'In progress' })
+          detail: next ? tr('Next step: {x}', { x: next.text }) : j.steps.length ? tr('All steps done. Finish the job?') : tr('In progress') })
       }
       // Kit 22:12: no per-job "Get N things" rows; shopping is summed per vehicle below.
       if (counts(j, vehicles)) {
@@ -46,7 +46,7 @@ export function NextUp() {
     }
     for (const [k, s] of shop) {
       out.push({ key: `s-${k}`, to: `/stuff?tab=buy&v=${k}`, icon: 'cart', tint: 'amber', rank: s.busy ? 3 : 4,
-        title: `Shopping for ${k === 'general' ? 'General' : name(k) ?? 'a vehicle'}`, detail: `${s.things} thing${s.things === 1 ? '' : 's'} · ${s.jobs} job${s.jobs === 1 ? '' : 's'}` })
+        title: tr('Shopping for {x}', { x: k === 'general' ? tr('General') : name(k) ?? tr('a vehicle') }), detail: `${tr('{n} thing', { n: s.things })} · ${tr('{n} job', { n: s.jobs })}` })
     }
     return out.sort((a, b) => a.rank - b.rank).slice(0, MAX)
   }, [])

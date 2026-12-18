@@ -1,7 +1,7 @@
 import { inDemo } from './demoMode'
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import { addDays, loadDue, soonWindow, parseDay, todayDay } from './reminders'
-import { locale } from '../i18n'
+import { locale, tr } from '../i18n'
 
 /**
  * Phone notifications for date reminders.
@@ -43,8 +43,8 @@ export async function planNotices(): Promise<PlannedNotice[]> {
     const name = v ? `${v.nickname}: ${r.title}` : r.title
     const ends = r.kind === 'tax' || r.kind === 'insurance'
     const heads = r.snoozedUntil && r.snoozedUntil > todayDay() ? r.snoozedUntil : addDays(when, -soonWindow(r, v).days)
-    out.push({ id: noticeId(r.id, 0), title: name, body: `${ends ? 'Ends' : about ? 'Due in about' : 'Due'}${about ? ` ${due.distanceLeft?.toLocaleString(locale())} ${v?.unit === 'km' ? 'km' : 'miles'}, around` : ' on'} ${parseDay(when).toLocaleDateString(locale(), { day: 'numeric', month: 'long' })}`, at: at9(heads) })
-    if (!about) out.push({ id: noticeId(r.id, 1), title: name, body: ends ? 'Ends today' : 'Due today', at: at9(when) })
+    out.push({ id: noticeId(r.id, 0), title: name, body: ((date: string) => about ? tr('Due in about {x}, around {date}', { x: `${due.distanceLeft?.toLocaleString(locale())} ${v?.unit === 'km' ? 'km' : tr('miles')}`, date }) : tr(ends ? 'Ends on {date}' : 'Due on {date}', { date }))(parseDay(when).toLocaleDateString(locale(), { day: 'numeric', month: 'long' })), at: at9(heads) })
+    if (!about) out.push({ id: noticeId(r.id, 1), title: name, body: ends ? tr('Ends today') : tr('Due today'), at: at9(when) })
   }
   return out.filter((n) => n.at.getTime() > t).sort((a, b) => a.at.getTime() - b.at.getTime()).slice(0, 60)
 }
@@ -61,6 +61,6 @@ export async function syncNotifications() {
     const plan = await planNotices()
     if (plan.length) await LocalNotifications.schedule({ notifications: plan.map((n) => ({ id: n.id, title: n.title, body: n.body, schedule: { at: n.at, allowWhileIdle: true } })) })
   } catch (e) {
-    console.warn('Could not schedule reminders', e)
+    console.warn(tr('Could not schedule reminders'), e)
   }
 }

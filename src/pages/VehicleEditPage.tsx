@@ -10,6 +10,7 @@ import { Icon } from '../components/Icon'
 import { TopBar, Field, ConfirmDialog } from '../components/ui'
 import { locale } from '../i18n'
 import { tr } from '../i18n'
+import { useDiscardGuard } from '../lib/discardGuard'
 
 const kinds: { value: VehicleKind; label: string }[] = [
   { value: 'car', label: tr('Car') }, { value: 'van', label: tr('Van') }, { value: 'motorbike', label: tr('Motorbike') }, { value: 'other', label: tr('Other') },
@@ -20,6 +21,7 @@ type Form = Record<'nickname' | 'reg' | 'make' | 'model' | 'year' | 'fuel' | 'en
 const blank: Form = { nickname: '', reg: '', make: '', model: '', year: '', fuel: '', engineCode: '', firstRegistered: '', mileage: '', notes: '' }
 
 export function VehicleEditPage() {
+  const guard = useDiscardGuard() // Mark (Anya S2)
   const { id } = useParams()
   const navigate = useNavigate()
   const existing = useLiveQuery(() => (id ? db.vehicles.get(id) : undefined), [id])
@@ -99,7 +101,8 @@ export function VehicleEditPage() {
   return (
     <>
       <TopBar title={id ? tr("Edit vehicle") : tr("Add vehicle")} back={id ? `/garage/${id}` : '/'} />
-      <form onSubmit={save} className="px-4 pt-2">
+      <form onInput={guard.touch} onChange={guard.touch} onSubmit={(e) => { guard.release(); void save(e) }} className="px-4 pt-2">
+        {guard.dialog}
         <fieldset className="mb-5">
           <legend className="text-sm font-bold mb-1">{tr('Type')}</legend>
           <div className="flex flex-wrap gap-2">
@@ -225,10 +228,10 @@ export function VehicleEditPage() {
           {id && <button type="button" className="btn btn-ghost text-error" onClick={() => setConfirmDelete(true)}>{tr('Delete')}</button>}
         </div>
       </form>
-      <ConfirmDialog open={confirmDelete} title={tr('Delete this vehicle?')} text={`“${f.nickname}” and its mileage history will be removed.${jobCount ? ` Its ${jobCount} ${jobCount === 1 ? 'job stays' : 'jobs stay'} on the Jobs page under “Not for a vehicle”.` : ''} This can't be undone.`}
-        confirm="Delete" onConfirm={remove} onCancel={() => setConfirmDelete(false)} />
-      <ConfirmDialog open={lowerCheck} title={tr('Lower than last time?')} text={`The new mileage is lower than the last reading (${existing?.mileage?.toLocaleString(locale())}). Save it anyway?`}
-        confirm="Save anyway" onConfirm={() => save(null, true)} onCancel={() => setLowerCheck(false)} />
+      <ConfirmDialog open={confirmDelete} title={tr('Delete this vehicle?')} text={tr('“{name}” and its mileage history will be removed.', { name: f.nickname }) + (jobCount ? tr(' Its {n} job stays on the Jobs page under “Not for a vehicle”.', { n: jobCount }) : '') + tr(" This can't be undone.")}
+        confirm="Delete" onConfirm={() => { guard.release(); void remove() }} onCancel={() => setConfirmDelete(false)} />
+      <ConfirmDialog open={lowerCheck} title={tr('Lower than last time?')} text={tr('The new mileage is lower than the last reading ({x}). Save it anyway?', { x: existing?.mileage?.toLocaleString(locale()) ?? '' })}
+        confirm="Save anyway" onConfirm={() => { guard.release(); void save(null, true) }} onCancel={() => setLowerCheck(false)} />
     </>
   )
 }

@@ -43,13 +43,13 @@ export function KitItemSheet({ id, onClose }: { id: string | null; onClose: () =
       </div>
 
       <div className="flex flex-wrap gap-[10px] mb-4">
-        {t.state === 'wishlist' && <button type="button" className="btn btn-primary" onClick={() => save({ state: 'owned', wishStatus: undefined, later: undefined, boughtAt: t.boughtAt ?? today() }, 'Moved to Owned')}><Icon name="check" />{tr('I own it now')}</button>}
+        {t.state === 'wishlist' && <button type="button" className="btn btn-primary" onClick={() => save({ state: 'owned', wishStatus: undefined, later: undefined, boughtAt: t.boughtAt ?? today() }, tr('Moved to Owned'))}><Icon name="check" />{tr('I own it now')}</button>}
         {kindOf(t) === 'tool' && t.state === 'owned' && (
           t.lentTo
-            ? <button type="button" className="btn btn-tonal" onClick={() => save({ lentTo: undefined }, 'Got it back')}>{tr('Got it back')}</button>
+            ? <button type="button" className="btn btn-tonal" onClick={() => save({ lentTo: undefined }, tr('Got it back'))}>{tr('Got it back')}</button>
             : lendTo == null
               ? <button type="button" className="btn btn-tonal" onClick={() => setLendTo('')}>{tr('Lend it')}</button>
-              : <form className="flex gap-2 w-full items-end" onSubmit={(e) => { e.preventDefault(); if (lendTo.trim()) { void save({ lentTo: { name: lendTo.trim(), since: today() } }, `Lent to ${lendTo.trim()}`); setLendTo(null) } }}>
+              : <form className="flex gap-2 w-full items-end" onSubmit={(e) => { e.preventDefault(); if (lendTo.trim()) { void save({ lentTo: { name: lendTo.trim(), since: today() } }, tr('Lent to {x}', { x: lendTo.trim() })); setLendTo(null) } }}>
                   <label className="flex-1"><span className="block text-sm font-bold mb-1">{tr('Lent to')}</span>
                   <input className="input w-full" placeholder={tr('e.g. Dave')} autoFocus value={lendTo} onChange={(e) => setLendTo(e.target.value)} /></label>
                   <button className="btn btn-primary">{tr('Save')}</button>

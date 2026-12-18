@@ -40,7 +40,7 @@ export function SettingsPage() {
     a.download = backupFileName()
     a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 10000)
-    setBackupMsg(`Backup made: ${a.download} (${Math.round(blob.size / 1024)} KB). If nothing downloaded, this screen can't save files; use the app on your phone or PC.`)
+    setBackupMsg(tr("Backup made: {file} ({kb} KB). If nothing downloaded, this screen can't save files; use the app on your phone or PC.", { file: a.download, kb: Math.round(blob.size / 1024) }))
   }
   const update = (next: Settings) => { setS(next); saveSettings(next) }
   // Mark: Obsidian-style vault

@@ -7,6 +7,7 @@ import { Icon } from '../components/Icon'
 import { kindOf, kindWord, linkOf, lookOf, matchStuff, mergeItems, priceOf, shopOf, statusOf, toneClass } from '../lib/stuff'
 import { IconTile } from '../components/IconTile'
 import { tr } from '../i18n'
+import { useDiscardGuard } from '../lib/discardGuard'
 
 const NEW_CATEGORY = '__new'
 const commonPlaces = ['Toolbox', 'Garage shelf', 'Shed', 'In the van', 'In the car']
@@ -16,6 +17,7 @@ const commonPlaces = ['Toolbox', 'Garage shelf', 'Shed', 'In the van', 'In the c
  * Older fields (wish status, deal, upgrade, notes) are kept as they are, just not shown, except notes.
  */
 export function StuffEditPage() {
+  const guard = useDiscardGuard() // Mark (Anya S2)
   const { id } = useParams()
   const [params] = useSearchParams()
   const navigate = useNavigate()
@@ -143,7 +145,8 @@ export function StuffEditPage() {
   return (
     <>
       <TopBar title={id ? `Edit ${words}` : tr("Add to your stuff")} back={back} search={false} />
-      <form onSubmit={save} className="px-4 pt-2">
+      <form onInput={guard.touch} onChange={guard.touch} onSubmit={(e) => { guard.release(); void save(e) }} className="px-4 pt-2">
+        {guard.dialog}
         <Field label={tr('Name')}><input className="input w-full" required value={f.name} onChange={set('name')} placeholder={tr('e.g. Torque wrench 40–200 Nm')} /></Field>
 
         {!id && didYouMean && (
@@ -284,9 +287,9 @@ export function StuffEditPage() {
       </form>
       <ConfirmDialog open={!!mergeInto} title={`Merge into ${mergeInto?.name ?? ''}?`}
         text={`“${existing?.name ?? ''}” becomes part of “${mergeInto?.name ?? ''}”. Amounts add up and jobs move over. This can't be undone.`}
-        confirm="Merge" onConfirm={async () => { if (existing && mergeInto) { await mergeItems(existing, mergeInto); navigate(`/stuff/${mergeInto.id}`) } }} onCancel={() => setMergeInto(null)} />
+        confirm="Merge" onConfirm={async () => { guard.release(); if (existing && mergeInto) { await mergeItems(existing, mergeInto); navigate(`/stuff/${mergeInto.id}`) } }} onCancel={() => setMergeInto(null)} />
       <ConfirmDialog open={confirmDelete} title={`Delete this ${words}?`} text={`“${f.name}” will be removed from your stuff. Jobs keep their own line for it. This can't be undone.`}
-        confirm="Delete" onConfirm={remove} onCancel={() => setConfirmDelete(false)} />
+        confirm="Delete" onConfirm={() => { guard.release(); void remove() }} onCancel={() => setConfirmDelete(false)} />
     </>
   )
 }

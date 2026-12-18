@@ -13,12 +13,8 @@ applySavedSettings()
 // Mark v9: then fold any projects into one job with stages (idempotent).
 void (async () => {
   if (inDemo) await import('./lib/demo').then((m) => m.loadDemo())
+  else await import('./lib/demo').then((m) => m.cleanOldDemoRows())
   if (!inDemo && import.meta.env.VITE_PREVIEW === '1') await (await loadPersonal())?.fillFromNotes()
-  // Biboo: the old demo wrote demo- rows into real data; clear them once.
-  if (!inDemo && localStorage.getItem('garage.demoCleaned') !== '1') {
-    await import('./lib/demo').then((m) => m.clearDemo())
-    localStorage.setItem('garage.demoCleaned', '1')
-  }
   await import('./lib/mergeProjects').then((m) => m.mergeProjects())
   await import('./lib/tidyImport').then((m) => m.tidyImport()) // Mao: QA U2/U3, idempotent
 })()

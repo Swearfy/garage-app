@@ -6,6 +6,7 @@ import { GaragePage } from './pages/GaragePage'
 import { hasPersonal, loadPersonal } from './lib/personal'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { tr } from './i18n'
+import { setNavBusy } from './lib/navBusy'
 // Fran: reminders
 
 // Mark (QA 18): pages load on demand so the app starts faster. Garage stays in the main bundle.
@@ -60,3 +61,5 @@ export const router = createHashRouter([
     ],
   },
 ])
+
+setNavBusy(() => router.state.navigation.state !== 'idle')

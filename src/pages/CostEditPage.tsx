@@ -4,6 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, newId, now, today, type ExtraSpend } from '../db'
 import { TopBar, Field, ConfirmDialog, Segmented } from '../components/ui'
 import { tr } from '../i18n'
+import { useDiscardGuard } from '../lib/discardGuard'
 
 type Kind = ExtraSpend['kind']
 const kinds: { value: Kind; label: string }[] = [
@@ -13,6 +14,7 @@ const kinds: { value: Kind; label: string }[] = [
 
 /** Mark (review #1): log a one-off cost without making a job, e.g. chain lube or a garage bill. */
 export function CostEditPage() {
+  const guard = useDiscardGuard() // Mark (Anya S2)
   const { id } = useParams()
   const nav = useNavigate()
   const existing = useLiveQuery(() => (id ? db.spends.get(id) : undefined), [id])
@@ -51,7 +53,8 @@ export function CostEditPage() {
   return (
     <>
       <TopBar title={id ? tr("Edit cost") : tr("Add a cost")} back="/spending" search={false} />
-      <form onSubmit={save} className="px-4 pb-8">
+      <form onInput={guard.touch} onChange={guard.touch} onSubmit={(e) => { guard.release(); void save(e) }} className="px-4 pb-8">
+        {guard.dialog}
         <Field label={tr('What was it?')} hint={tr('For example: chain lube, garage bill for brakes.')}>
           <input className="input w-full" required value={label} onChange={(e) => setLabel(e.target.value)} autoFocus={!id} />
         </Field>
@@ -83,7 +86,7 @@ export function CostEditPage() {
       </form>
       <ConfirmDialog open={confirmDelete} title={tr('Delete this cost?')} text={tr('It comes off your spending totals.')} confirm="Delete"
         onCancel={() => setConfirmDelete(false)}
-        onConfirm={async () => { if (id) await db.spends.delete(id); nav('/spending', { replace: true }) }} />
+        onConfirm={async () => { guard.release(); if (id) await db.spends.delete(id); nav('/spending', { replace: true }) }} />
     </>
   )
 }

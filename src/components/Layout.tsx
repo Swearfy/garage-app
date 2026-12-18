@@ -3,6 +3,7 @@ import { ReminderSheetHost } from './ReminderSheet'
 import { useTrackHistory } from '../lib/backStack'
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router'
+import { useScrollKeep } from '../lib/scrollKeep'
 import { JotDown } from './JotDown'
 import { Icon, type IconName } from './Icon'
 import { tr } from '../i18n'
@@ -16,6 +17,7 @@ const sections: { to: string; label: string; icon: IconName; active: IconName; e
 
 export function Layout() {
   useTrackHistory()
+  useScrollKeep()
   const [jot, setJot] = useState(false)
   return (
     <div className="min-h-dvh flex flex-col bg-base-100 text-base-content">

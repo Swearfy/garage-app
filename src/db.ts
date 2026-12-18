@@ -2,7 +2,7 @@ import { dbName } from './lib/demoMode'
 import Dexie, { type EntityTable } from 'dexie'
 import { plainSource, type Manual, type SpecRow } from './lib/specSheet'
 import type { Reminder } from './lib/reminders'
-import { money, trv } from './i18n'
+import { money, tr, trv } from './i18n'
 
 export type DistanceUnit = 'mi' | 'km'
 export type ToolState = 'owned' | 'wishlist'
@@ -13,12 +13,12 @@ export type VehicleKind = 'car' | 'van' | 'motorbike' | 'other'
 /** A figure with where it came from. Unconfirmed figures show ❓. Never guess: leave value empty. */
 export interface Fact { value: string; source?: string; confirmed: boolean }
 export const quickLookKeys = [
-  ['oilGrade', 'Oil grade', 'e.g. 0W-20'],
-  ['oilSpec', 'Oil must say', 'e.g. VW 508 00'],
-  ['oilCapacity', 'Oil with filter', 'e.g. 4.0 L'],
-  ['tyreFront', 'Front tyres', 'e.g. 36 psi'],
-  ['tyreRear', 'Rear tyres', 'e.g. 42 psi'],
-  ['wheelTorque', 'Wheel bolts', 'e.g. 120 Nm'],
+  ['oilGrade', tr('Oil grade'), 'e.g. 0W-20'],
+  ['oilSpec', tr('Oil must say'), 'e.g. VW 508 00'],
+  ['oilCapacity', tr('Oil with filter'), tr('e.g. 4.0 L')],
+  ['tyreFront', tr('Front tyres'), 'e.g. 36 psi'],
+  ['tyreRear', tr('Rear tyres'), 'e.g. 42 psi'],
+  ['wheelTorque', tr('Wheel bolts'), 'e.g. 120 Nm'],
 ] as const
 export type QuickLookKey = (typeof quickLookKeys)[number][0]
 

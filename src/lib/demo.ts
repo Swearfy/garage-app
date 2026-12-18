@@ -8,7 +8,6 @@ import { tr } from '../i18n'
  * Nothing here comes from the owner's own notes (those live only in the gitignored src/personal/).
  */
 const D = 'demo-'
-const isDemo = (id: string) => id.startsWith(D)
 
 export async function hasDemo(): Promise<boolean> {
   return (await db.vehicles.where('id').startsWith(D).count()) > 0
@@ -76,16 +75,21 @@ export async function loadDemo(): Promise<void> {
   })
 }
 
-/** One-off tidy for the old load/clear demo: removes only demo rows (ids starting "demo-"). Anything you added yourself stays. */
-export async function clearDemo(): Promise<void> {
+/**
+ * Mark: PR 1 briefly put demo rows (ids "demo-") into the REAL database. Remove them once, outside demo mode.
+ * Only demo ever made "demo-" ids, so this never touches the user's own rows.
+ */
+export async function cleanOldDemoRows(): Promise<void> {
+  if (localStorage.getItem('garage.demoCleaned') === '1') return
+  const isDemo = (id?: string) => !!id && id.startsWith(D)
   await db.transaction('rw', [db.vehicles, db.tools, db.jobs, db.reminders, db.categories, db.spends, db.mileage, db.specRows, db.photos], async () => {
     for (const table of [db.vehicles, db.tools, db.jobs, db.reminders, db.categories, db.spends, db.mileage, db.specRows, db.photos] as const) {
       await (table as typeof db.tools).where('id').startsWith(D).delete()
     }
-    // Things you added to a demo vehicle go with it.
-    await db.jobs.filter((j) => !!j.vehicleId && isDemo(j.vehicleId)).delete()
-    await db.reminders.filter((r) => !!r.vehicleId && isDemo(r.vehicleId)).delete()
-    await db.spends.filter((s) => !!s.vehicleId && isDemo(s.vehicleId)).delete()
-    await db.tools.filter((x) => !!x.vehicleId && isDemo(x.vehicleId)).delete()
+    await db.jobs.filter((j) => isDemo(j.vehicleId)).delete()
+    await db.reminders.filter((r) => isDemo(r.vehicleId)).delete()
+    await db.spends.filter((s) => isDemo(s.vehicleId)).delete()
+    await db.tools.filter((x) => isDemo(x.vehicleId)).delete()
   })
+  localStorage.setItem('garage.demoCleaned', '1')
 }

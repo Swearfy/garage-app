@@ -25,7 +25,7 @@ export function ReminderList({ vehicleId }: { vehicleId: string }) {
   const rest = [...noDate, ...coming, ...later, ...off]
   return (
     <section aria-labelledby={`rem-${vehicleId}`} className="mx-4 mb-4">
-      <h2 id={`rem-${vehicleId}`} className="section-label mb-2 flex items-center gap-2"><Icon name="bell" size={18} />{tr('Reminders')}{due.length ? ` · ${due.length} due soon` : ''}</h2>
+      <h2 id={`rem-${vehicleId}`} className="section-label mb-2 flex items-center gap-2"><Icon name="bell" size={18} />{tr('Reminders')}{due.length ? tr(' · {n} due soon', { n: due.length }) : ''}</h2>
       {v?.laidUp && (
         <div className="card bg-base-200 p-4 mb-3">
           <p className="flex items-center gap-2 font-bold"><Icon name="pause" />{tr('Laid up since')}{' '}{longDate(v.laidUp.since)}{v.laidUp.sorn ? tr(" (SORN)") : ''}</p>

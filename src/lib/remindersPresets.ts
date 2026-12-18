@@ -10,7 +10,7 @@ export interface Preset {
   /** Off by default: only some vehicles need it. */ optIn?: boolean
 }
 
-export const presetSource = 'Suggested from RAC, Haynes, Carwow and maker schedules (research/service-intervals.md). Check your handbook.'
+export const presetSource = tr('Suggested from RAC, Haynes, Carwow and maker schedules (research/service-intervals.md). Check your handbook.')
 
 export const presets: Preset[] = [
   // Cars and vans
