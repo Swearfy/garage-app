@@ -837,10 +837,22 @@ export const en = {
   "Tap a figure to change it.": "Tap a figure to change it.",
   "{n} of these": "{n} of these",
   "{n} things": { one: "{n} thing", other: "{n} things" },
+<<<<<<< HEAD
   "Cost added": "Cost added",
   "Deleted": "Deleted",
   "Added to Owned": "Added to Owned",
   "Added to Shopping": "Added to Shopping",
   "Reminder added": "Reminder added",
+=======
+  "Exchange rates": "Exchange rates",
+  "Typed by hand. Used only for totals in Spending. Each cost keeps the money it was paid in.": "Typed by hand. Used only for totals in Spending. Each cost keeps the money it was paid in.",
+  "How many {cur} for 1 €": "How many {cur} for 1 €",
+  "Last changed {date}": "Last changed {date}",
+  "Starting guesses. Check them and set your own.": "Starting guesses. Check them and set your own.",
+  "Money for each vehicle": "Money for each vehicle",
+  "New costs on a vehicle count in its money. Spending shows totals in your Settings money.": "New costs on a vehicle count in its money. Spending shows totals in your Settings money.",
+  "Your main money. Spending totals are shown in it.": "Your main money. Spending totals are shown in it.",
+  "{n} costs are in another currency with no rate, so they are counted as they are. Add a rate in Settings.": { one: "{n} cost is in another money with no rate, so it is counted as it is. Add a rate in Settings.", other: "{n} costs are in another money with no rate, so they are counted as they are. Add a rate in Settings." },
+>>>>>>> aea6bee11ecdb3513bf19fc51514176217aa9088
 } satisfies Record<string, Entry>
 export type Key = keyof typeof en

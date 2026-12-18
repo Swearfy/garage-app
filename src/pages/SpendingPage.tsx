@@ -7,6 +7,7 @@ import { TopBar, Segmented, Field, FilterChips, SplitBar, FoldSection } from '..
 import { Icon } from '../components/Icon'
 import { billCountsIn, loadSpending, monthlyBills, setBudget, spendKinds, sum, type Spend } from '../lib/spending'
 import { locale } from '../i18n'
+import { moneyIn } from '../lib/currency'
 import { tr } from '../i18n'
 
 type Period = 'month' | 'year' | 'all'
@@ -35,7 +36,7 @@ export function SpendingPage() {
   const [editBudget, setEditBudget] = useState<string | null>(null)
 
   if (!data) return <TopBar title={tr('Spending')} back="/" />
-  const { spends, bills, toBuy, noPrice, budget } = data
+  const { spends, bills, toBuy, noPrice, budget, unconverted } = data
   const key = period === 'month' ? ym : period === 'year' ? ym.slice(0, 4) : ''
   const inPeriod = spends.filter((s) => s.day.startsWith(key)).sort((a, b) => b.day.localeCompare(a.day))
   const firstMonth = [...spends.map((s) => s.day.slice(0, 7)), ...bills.map((b) => b.from)].sort()[0] ?? today().slice(0, 7)
@@ -97,6 +98,7 @@ export function SpendingPage() {
               <button className="btn btn-primary mb-5">{tr('Save budget')}</button>
             </form>
           )}
+          {unconverted > 0 && <p className="text-sm">{tr('{n} costs are in another currency with no rate, so they are counted as they are. Add a rate in Settings.', { n: unconverted })}</p>}
           {noPrice > 0 && <p className="text-sm">{noPrice} bought {noPrice === 1 ? 'item has' : 'items have'}{' '}{tr('no price, so')}{' '}{noPrice === 1 ? tr("it isn't") : tr("they aren't")} counted.</p>}
         </div>
       </section>
@@ -175,7 +177,7 @@ export function SpendingPage() {
                 <li key={`${s.kind}-${s.id}`}><OpenLink to={s.link} className="flex items-center gap-3 py-2 min-h-14">
                   <IconTile name={s.kind === 'Tools' ? 'handyman' : s.kind === 'Parts' ? 'drop' : s.kind === 'Bills' ? 'receipt' : 'storefront'} tint={s.kind === 'Tools' ? 'blue' : s.kind === 'Parts' ? 'orange' : s.kind === 'Bills' ? 'violet' : 'amber'} />
                   <span className="flex-1"><span className="block">{s.label}</span><span className="block text-sm text-muted">{s.kind}{s.vehicleId ? ` · ${vName(s.vehicleId)}` : ''}</span></span>
-                  <b className="tabular">{gbp(s.amount)}</b>
+                  <span className="text-right"><b className="tabular block">{gbp(s.amount)}</b>{s.orig && <span className="block text-sm text-muted tabular">{moneyIn(s.orig.amount, s.orig.cur)}</span>}</span>
                 </OpenLink></li>
               ))}
             </ul>

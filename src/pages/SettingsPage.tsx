@@ -9,6 +9,7 @@ import { hasPersonal } from '../lib/personal'
 import { CURRENCIES, LANGS, currency, lang, saveLangSettings } from '../i18n'
 import { loadSettings, saveSettings, type Settings, type ThemeChoice, type TextSize } from '../settings'
 import { tr } from '../i18n'
+import { CurrencySettings } from '../components/CurrencySettings'
 
 // Mark: Anya's darker set (DESIGN-SYSTEM.md, Themes). Swatch = [background, accent].
 const themes: { value: ThemeChoice; label: string; sw: [string, string] }[] = [
@@ -106,7 +107,7 @@ export function SettingsPage() {
 
       <h2 id="g-lang" className="section-label mt-6 mb-2 first:mt-2">{tr('Language and region')}</h2>
       {/* Mark: language and money (18 Dec). Segmented look, never join (spacing rule). */}
-      {([['lang', tr('Language'), tr('Changes words, dates and numbers. The app restarts.'), LANGS, lang], ['currency', tr('Money'), tr('Only the symbol changes. Your amounts are not converted.'), CURRENCIES, currency]] as const).map(([name, label, hint, opts, cur]) => (
+      {([['lang', tr('Language'), tr('Changes words, dates and numbers. The app restarts.'), LANGS, lang], ['currency', tr('Money'), tr('Your main money. Spending totals are shown in it.'), CURRENCIES, currency]] as const).map(([name, label, hint, opts, cur]) => (
         <fieldset key={name} className="fieldset bg-base-200 rounded-box p-4 mb-4 min-w-0">
           <legend className="fieldset-legend text-lg">{label}</legend>
           <div className="flex gap-1 p-1 rounded-2xl bg-base-300/50">
@@ -121,6 +122,7 @@ export function SettingsPage() {
           <p className="text-sm text-muted mt-1">{hint}</p>
         </fieldset>
       ))}
+      <CurrencySettings />
       <h2 id="g-data" className="section-label mt-6 mb-2 first:mt-2">{tr('Your data')}</h2>
 
       <section aria-labelledby="backup-h" className="bg-base-200 rounded-box p-4 mt-4">
