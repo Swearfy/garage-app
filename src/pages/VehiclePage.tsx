@@ -15,6 +15,7 @@ import { SpecSheet } from '../components/SpecSheet'
 import { ServiceHistory } from '../components/ServiceHistory'
 import { locale } from '../i18n'
 import { tr } from '../i18n'
+import { UnitChangeSheet } from '../components/UnitChangeSheet'
 
 
 export function VehiclePage() {
@@ -23,6 +24,7 @@ export function VehiclePage() {
   const history = useLiveQuery(() => db.mileage.where('vehicleId').equals(id).reverse().sortBy('at'), [id])
   const [reading, setReading] = useState('')
   const [saved, setSaved] = useState('')
+  const [unitOpen, setUnitOpen] = useState(false) // Mark: miles ↔ km
   const [lowerCheck, setLowerCheck] = useState(false)
   const [editing, setEditing] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -65,10 +67,12 @@ export function VehiclePage() {
     <>
       {/* Anya 22:45: no Edit page link; change things where you see them. ⋯ holds the rest. */}
       <TopBar parent title={tr('Garage')} back="/" search={false} action={<MoreMenu title={v.nickname} actions={[
-        { label: v.photoId ? 'Change photo' : 'Add a photo', onClick: () => navigate(`/garage/${v.id}/edit`) },
+        { label: v.photoId ? tr('Change photo') : tr('Add a photo'), onClick: () => navigate(`/garage/${v.id}/edit`) },
+        { label: v.unit === 'mi' ? tr('Change to km') : tr('Change to miles'), onClick: () => setUnitOpen(true) },
         { label: tr('Quick look figures and off the road'), onClick: () => navigate(`/garage/${v.id}/edit`) },
         { label: tr('Delete this vehicle'), onClick: () => setConfirmDelete(true) },
       ]} />} />
+      <UnitChangeSheet v={v} open={unitOpen} onClose={() => setUnitOpen(false)} />
       <div className="px-4">
         <h1 className="text-[26px] leading-tight font-bold">
           <InlineText quiet label={tr('Vehicle name')} value={v.nickname} onSave={(x) => { if (x) return save({ nickname: x }) }} inputClass="text-[26px] font-bold" />

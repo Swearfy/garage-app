@@ -44,11 +44,9 @@ export function GaragePage() {
           <h2 id="welcome-h" className="text-xl font-bold mb-1">{tr('Welcome to your garage')}</h2>
           <p className="mb-4">{tr('Add a car, van or motorbike. Add a photo and the key figures you check most.')}</p>
           <Link to="/garage/new" className="btn btn-primary w-full min-h-12">{tr('Add your first vehicle')}</Link>
-          <div className="flex flex-wrap gap-x-4 gap-y-2 mt-3">
-            <button type="button" className="btn btn-text px-0 min-h-11" onClick={enterDemo}>{tr('Try the demo')}</button>
-            {hasPersonal && <Link to="/import" className="btn btn-text px-0 min-h-11">{tr('Bring in my notes')}</Link>}
-          </div>
+          <button type="button" className="btn btn-text px-0 min-h-11 mt-3" onClick={enterDemo}>{tr('Try the demo')}</button>
           <p className="text-sm text-muted">{tr('Made-up vehicles, jobs and kit in a separate space. Exit any time; your own data is never touched.')}</p>
+          {hasPersonal && <Link to="/import" className="btn btn-text px-0 min-h-11 mt-2">{tr('Bring in my notes')}</Link>}
         </section>
       ) : <NowCard />}
 

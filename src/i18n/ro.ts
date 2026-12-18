@@ -798,4 +798,9 @@ export const ro: Record<Key, Entry> = {
   "Install on this phone": "Instalează pe acest telefon",
   "Welcome to your garage": "Bine ai venit în garajul tău",
   "Add your first vehicle": "Adaugă primul vehicul",
+  "Change to km": "Schimbă în km",
+  "Change to miles": "Schimbă în mile",
+  "Now in {x}": "Acum în {x}",
+  "Check the new numbers. Intervals are rounded; change any before you apply.": "Verifică numerele noi. Intervalele sunt rotunjite; schimbă oricare înainte să aplici.",
+  "More looks": "Mai multe aspecte",
 }

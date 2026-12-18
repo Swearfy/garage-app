@@ -169,6 +169,8 @@ export function VehicleEditPage() {
           <Field label={tr('Current mileage')}>
             <input className="input w-full" type="number" inputMode="numeric" min="0" value={f.mileage} onChange={set('mileage')} />
           </Field>
+          {/* Mark: an existing vehicle changes unit from ⋯ › Change to km, which also converts its reminders. */}
+          {id ? <p className="mb-5 min-h-11 flex items-center text-muted">{unit === 'mi' ? tr('Miles') : tr('Km')}</p> : <>
           <fieldset className="mb-5">
             <legend className="sr-only">{tr('Unit')}</legend>
             {/* AN15: Segmented look (track, 4 px gap), never daisyUI join. */}
@@ -181,6 +183,7 @@ export function VehicleEditPage() {
               ))}
             </div>
           </fieldset>
+          </>}
         </div>
 
         {full && (<>

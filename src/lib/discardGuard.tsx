@@ -18,8 +18,9 @@ export function useDiscardGuard() {
     <AlertDialog open={blocker.state === 'blocked'} onOpenChange={(o) => { if (!o && blocker.state === 'blocked') blocker.reset() }}>
       <AlertDialogContent title={tr('Discard changes?')} description={tr("What you typed here hasn't been saved.")}>
         <div className="flex flex-wrap gap-2 justify-end mt-4">
-          <button type="button" className="btn btn-tonal min-h-11" onClick={() => blocker.reset?.()}>{tr('Keep editing')}</button>
-          <button type="button" className="btn btn-primary min-h-11" onClick={() => { dirty.current = false; blocker.proceed?.() }}>{tr('Discard')}</button>
+          {/* Anya AN20: the safe choice is the prominent one. */}
+          <button type="button" className="btn btn-tonal min-h-11" onClick={() => { dirty.current = false; blocker.proceed?.() }}>{tr('Discard')}</button>
+          <button type="button" className="btn btn-primary min-h-11" onClick={() => blocker.reset?.()}>{tr('Keep editing')}</button>
         </div>
       </AlertDialogContent>
     </AlertDialog>

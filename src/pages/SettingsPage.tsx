@@ -67,7 +67,8 @@ export function SettingsPage() {
       <h2 id="g-look" className="section-label mt-6 mb-2 first:mt-2">{tr('Appearance')}</h2>
       <fieldset className="fieldset bg-base-200 rounded-box p-4 mb-4 min-w-0">
         <legend className="fieldset-legend text-lg">{tr('Look')}</legend>
-        {themes.map((t) => (
+        {/* Anya AN21: the five Night looks first; the rest fold under "More looks" (open if one of them is chosen). */}
+        {themes.filter((t) => t.value.startsWith('night-')).map((t) => (
           <label key={t.value} className="label min-h-12 gap-3 text-base-content text-base">
             <input type="radio" name="theme" className="radio radio-primary" checked={s.theme === t.value}
               onChange={() => update({ ...s, theme: t.value })} />
@@ -77,6 +78,19 @@ export function SettingsPage() {
             <span className="whitespace-normal min-w-0">{t.label}</span>
           </label>
         ))}
+        <details className="mt-1" open={!s.theme.startsWith('night-')}>
+          <summary className="min-h-12 flex items-center font-bold cursor-pointer">{tr('More looks')}</summary>
+          {themes.filter((t) => !t.value.startsWith('night-')).map((t) => (
+          <label key={t.value} className="label min-h-12 gap-3 text-base-content text-base">
+            <input type="radio" name="theme" className="radio radio-primary" checked={s.theme === t.value}
+              onChange={() => update({ ...s, theme: t.value })} />
+            <span aria-hidden className="inline-flex w-9 h-6 rounded-md overflow-hidden border border-neutral shrink-0">
+              <span className="flex-1" style={{ background: t.sw[0] }} /><span className="flex-1" style={{ background: t.sw[1] }} />
+            </span>
+            <span className="whitespace-normal min-w-0">{t.label}</span>
+          </label>
+          ))}
+        </details>
       </fieldset>
 
       <fieldset className="fieldset bg-base-200 rounded-box p-4">

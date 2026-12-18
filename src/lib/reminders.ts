@@ -1,4 +1,5 @@
 import { db, newId, now, type Vehicle } from '../db'
+import { convertReading } from './units'
 import { locale } from '../i18n'
 import { tr } from '../i18n'
 
@@ -177,7 +178,7 @@ export async function loadDue(vehicleId?: string) {
   ])
   const byId = new Map(vs.map((v) => [v.id, v]))
   const rates = new Map<string, number | undefined>()
-  for (const v of vs) rates.set(v.id, ratePerDay(miles.filter((m) => m.vehicleId === v.id && m.unit === v.unit)))
+  for (const v of vs) rates.set(v.id, ratePerDay(miles.filter((m) => m.vehicleId === v.id).map((m) => ({ ...m, reading: convertReading(m.reading, m.unit, v.unit) }))))
   // Skip reminders for archived or deleted vehicles.
   return sortByDue(rs.filter((r) => { if (!r.vehicleId) return true; const v = byId.get(r.vehicleId); return !!v && !v.archived })
     .map((r) => { const v = r.vehicleId ? byId.get(r.vehicleId) : undefined; return { r, v, due: dueOf(r, v, undefined, v ? rates.get(v.id) : undefined) } }))

@@ -797,5 +797,10 @@ export const en = {
   "Install on this phone": "Install on this phone",
   "Welcome to your garage": "Welcome to your garage",
   "Add your first vehicle": "Add your first vehicle",
+  "Change to km": "Change to km",
+  "Change to miles": "Change to miles",
+  "Now in {x}": "Now in {x}",
+  "Check the new numbers. Intervals are rounded; change any before you apply.": "Check the new numbers. Intervals are rounded; change any before you apply.",
+  "More looks": "More looks",
 } satisfies Record<string, Entry>
 export type Key = keyof typeof en
