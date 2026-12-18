@@ -838,13 +838,11 @@ export const ro: Record<Key, Entry> = {
   "Tap a figure to change it.": "Atinge o cifră ca s-o schimbi.",
   "{n} of these": "{n} la fel",
   "{n} things": { one: "{n} lucru", few: "{n} lucruri", other: "{n} de lucruri" },
-<<<<<<< HEAD
   "Cost added": "Cost adăugat",
   "Deleted": "Șters",
   "Added to Owned": "Adăugat la Le am",
   "Added to Shopping": "Adăugat la Cumpărături",
   "Reminder added": "Memento adăugat",
-=======
   "Exchange rates": "Cursuri de schimb",
   "Typed by hand. Used only for totals in Spending. Each cost keeps the money it was paid in.": "Scrise de mână. Se folosesc doar pentru totalurile din Cheltuieli. Fiecare cost rămâne în moneda în care a fost plătit.",
   "How many {cur} for 1 €": "Câți {cur} la 1 €",
@@ -854,5 +852,4 @@ export const ro: Record<Key, Entry> = {
   "New costs on a vehicle count in its money. Spending shows totals in your Settings money.": "Costurile noi ale unui vehicul se socotesc în moneda lui. Cheltuielile arată totalurile în moneda din Setări.",
   "Your main money. Spending totals are shown in it.": "Moneda ta principală. Totalurile din Cheltuieli apar în ea.",
   "{n} costs are in another currency with no rate, so they are counted as they are. Add a rate in Settings.": { one: "{n} cost e în altă monedă, fără curs, așa că e socotit ca atare. Adaugă un curs în Setări.", few: "{n} costuri sunt în altă monedă, fără curs, așa că sunt socotite ca atare. Adaugă un curs în Setări.", other: "{n} de costuri sunt în altă monedă, fără curs, așa că sunt socotite ca atare. Adaugă un curs în Setări." },
->>>>>>> aea6bee11ecdb3513bf19fc51514176217aa9088
 }
