@@ -10,7 +10,8 @@ import { inDemo } from './lib/demoMode'
 import { reloadOnce, watchForUpdates } from './pages/ErrorPage'
 
 // A new deploy removes old chunks: reload once to get the new version.
-window.addEventListener('vite:preloadError', (e) => { if (reloadOnce()) e.preventDefault() })
+// Not in the Claude preview: it has no deploys, and a reload there only looks like the page flickering.
+if (import.meta.env.VITE_PREVIEW !== '1') window.addEventListener('vite:preloadError', (e) => { if (reloadOnce()) e.preventDefault() })
 
 if (import.meta.env.PROD && import.meta.env.VITE_PREVIEW !== '1') watchForUpdates()
 applySavedSettings()

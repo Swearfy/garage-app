@@ -3,6 +3,7 @@ import * as DialogPrimitive from '@radix-ui/react-dialog'
 import * as AlertPrimitive from '@radix-ui/react-alert-dialog'
 import { cn } from '../../lib/utils'
 import { useBackCloses } from '../../lib/backCloses'
+import { useScrollLock } from '../../lib/scrollLock'
 
 /*
  * shadcn/ui Dialog and AlertDialog (copied in, step 1). Radix underneath; daisy tokens on top so the look is unchanged.
@@ -13,12 +14,13 @@ const overlay = 'fixed inset-0 z-40 bg-black/60'
 
 export function Dialog(props: React.ComponentProps<typeof DialogPrimitive.Root>) {
   useBackCloses(props.open, () => props.onOpenChange?.(false))
-  return <DialogPrimitive.Root {...props} />
+  useScrollLock(!!props.open)
+  return <DialogPrimitive.Root modal={false} {...props} />
 }
 export function DialogContent({ className, children, title, ...props }: React.ComponentProps<typeof DialogPrimitive.Content> & { title: string }) {
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className={overlay} />
+      <div aria-hidden className={overlay} />
       <DialogPrimitive.Content aria-describedby={undefined} className={cn(box, className)} {...props}>
         <DialogPrimitive.Title className="text-xl font-bold mb-2">{title}</DialogPrimitive.Title>
         {children}

@@ -5,7 +5,7 @@ import { db, gbp, today } from '../db'
 import { IconTile } from '../components/IconTile'
 import { TopBar, Segmented, Field, FilterChips, SplitBar, FoldSection } from '../components/ui'
 import { Icon } from '../components/Icon'
-import { billCountsIn, loadSpending, monthlyBills, setBudget, spendKinds, sum, type Spend } from '../lib/spending'
+import { billCountsIn, loadSpending, monthlyBills, sane, setBudget, spendKinds, sum, type Spend } from '../lib/spending'
 import { locale } from '../i18n'
 import { moneyIn } from '../lib/currency'
 import { tr } from '../i18n'
@@ -39,7 +39,8 @@ export function SpendingPage() {
   const { spends, bills, toBuy, noPrice, budget, unconverted } = data
   const key = period === 'month' ? ym : period === 'year' ? ym.slice(0, 4) : ''
   const inPeriod = spends.filter((s) => s.day.startsWith(key)).sort((a, b) => b.day.localeCompare(a.day))
-  const firstMonth = [...spends.map((s) => s.day.slice(0, 7)), ...bills.map((b) => b.from)].sort()[0] ?? today().slice(0, 7)
+  // A mistyped date (year 0020, or a blank) must not stretch All time over centuries of months, each with its monthly bills.
+  const firstMonth = [...spends.map((s) => s.day.slice(0, 7)), ...bills.map((b) => b.from)].filter(sane).sort()[0] ?? today().slice(0, 7)
   const allMonths: string[] = []
   for (let m = firstMonth; m <= today().slice(0, 7); m = shiftMonth(m, 1)) allMonths.push(m)
   const periodMonths = period === 'month' ? [ym] : period === 'year' ? Array.from({ length: 12 }, (_, i) => `${key}-${String(i + 1).padStart(2, '0')}`) : allMonths

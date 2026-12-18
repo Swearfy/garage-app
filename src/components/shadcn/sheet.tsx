@@ -3,6 +3,7 @@ import * as SheetPrimitive from '@radix-ui/react-dialog'
 import { cn } from '../../lib/utils'
 import { Icon } from '../Icon'
 import { useBackCloses } from '../../lib/backCloses'
+import { useScrollLock } from '../../lib/scrollLock'
 
 /*
  * shadcn/ui Sheet (copied in, step 1 of the move; user OK 18 Dec 10:06). Radix Dialog underneath: focus trap,
@@ -11,7 +12,10 @@ import { useBackCloses } from '../../lib/backCloses'
  */
 export function Sheet(props: React.ComponentProps<typeof SheetPrimitive.Root>) {
   useBackCloses(props.open, () => props.onOpenChange?.(false))
-  return <SheetPrimitive.Root {...props} />
+  useScrollLock(!!props.open)
+  // Not modal: Radix's modal mode locks wheel scrolling and sets pointer-events:none on the page, which broke
+  // dropdowns and the mouse wheel inside sheets. The overlay and our own scroll lock do the same job.
+  return <SheetPrimitive.Root modal={false} {...props} />
 }
 export const SheetTrigger = SheetPrimitive.Trigger
 export const SheetClose = SheetPrimitive.Close
@@ -19,7 +23,7 @@ export const SheetClose = SheetPrimitive.Close
 export function SheetContent({ className, children, title, description, ...props }: React.ComponentProps<typeof SheetPrimitive.Content> & { title: string; description?: string }) {
   return (
     <SheetPrimitive.Portal>
-      <SheetPrimitive.Overlay className="fixed inset-0 z-30 bg-black/60" />
+      <div aria-hidden data-sheet-overlay className="fixed inset-0 z-30 bg-black/60" />
       <SheetPrimitive.Content
         {...(description ? {} : { 'aria-describedby': undefined })}
         className={cn('fixed inset-x-0 bottom-0 z-30 mx-auto w-full max-w-2xl max-h-[85dvh] overflow-y-auto bg-base-200 rounded-t-[20px] p-4 pb-[calc(16px+env(safe-area-inset-bottom))] outline-none focus:outline-none focus-visible:outline-none', className)}

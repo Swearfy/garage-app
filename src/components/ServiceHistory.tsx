@@ -5,12 +5,15 @@ import { distance } from '../lib/vehicles'
 import { kindLabel, longDate } from '../lib/reminders'
 import { useState } from 'react'
 import { tr } from '../i18n'
+import { HistoryEditSheet, type HistoryTarget } from './HistoryEditSheet'
+import { Icon } from './Icon'
 
-type Row = { key: string; at: string; title: string; who?: string; reading?: number; approx?: boolean; cost?: number; to?: string; kind: 'job' | 'reminder' | 'mileage' }
+type Row = { key: string; at: string; title: string; who?: string; reading?: number; approx?: boolean; cost?: number; to?: string; kind: 'job' | 'reminder' | 'mileage'; edit?: HistoryTarget }
 
 /** Service history: finished jobs and reminders marked done, newest first. Mileage readings have their own section. */
 export function ServiceHistory({ vehicleId }: { vehicleId: string }) {
   const [all, setAll] = useState(false)
+  const [editing, setEditing] = useState<HistoryTarget | null>(null)
   const data = useLiveQuery(async () => {
     const [v, jobs, rems, miles] = await Promise.all([
       db.vehicles.get(vehicleId),
@@ -29,7 +32,7 @@ export function ServiceHistory({ vehicleId }: { vehicleId: string }) {
     }
     for (const r of rems) for (const [i, h] of (r.history ?? []).entries()) {
       const title = r.kind === 'service' || r.kind === 'other' ? r.title : `${kindLabel[r.kind]} ${r.kind === 'mot' ? 'passed' : 'renewed'}${h.newDate ? `, next ${longDate(h.newDate)}` : ''}`
-      rows.push({ key: `${r.id}-${i}`, kind: 'reminder', at: h.at, title, reading: h.reading, cost: h.cost, to: `/reminders/${r.id}` })
+      rows.push({ key: `${r.id}-${i}`, kind: 'reminder', at: h.at, title, reading: h.reading, cost: h.cost, to: `/reminders/${r.id}`, edit: { kind: 'done', reminderId: r.id, index: i, entry: h } })
     }
     rows.sort((a, b) => b.at.localeCompare(a.at))
     return { v, rows }
@@ -58,11 +61,17 @@ export function ServiceHistory({ vehicleId }: { vehicleId: string }) {
               </span>
             )
             const cls = 'flex items-center gap-3 min-h-14 py-2'
-            return <li key={r.key} className="border-b border-neutral last:border-b-0">{r.to ? <Link to={r.to} className={cls}>{body}</Link> : <div className={cls}>{body}</div>}</li>
+            return (
+              <li key={r.key} className="border-b border-neutral last:border-b-0 flex items-center gap-2">
+                <div className="flex-1 min-w-0">{r.to ? <Link to={r.to} className={cls}>{body}</Link> : <div className={cls}>{body}</div>}</div>
+                {r.edit && <button type="button" className="btn btn-ghost btn-circle" aria-label={`${tr('Edit')}: ${r.title}`} onClick={() => setEditing(r.edit!)}><Icon name="edit" /></button>}
+              </li>
+            )
           })}
         </ol>
         {rows.length > 6 && !all && <button className="btn btn-text min-h-12 px-0" onClick={() => setAll(true)}>{tr('Show all')}{' '}{rows.length}</button>}
       </div>
+      <HistoryEditSheet target={editing} onClose={() => setEditing(null)} />
     </section>
   )
 }

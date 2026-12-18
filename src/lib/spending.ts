@@ -91,4 +91,6 @@ export const billCountsIn = (b: Bill, ym: string) => b.payment === 'monthly' && 
 /** The month before YYYY-MM: on SORN, bills stop from the month it went off the road. */
 const prevMonth = (ym: string) => { const [y, m] = ym.split('-').map(Number); return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}` }
 export const monthlyBills = (bills: Bill[], ym: string) => bills.filter((b) => billCountsIn(b, ym)).reduce((s, b) => s + b.amount, 0)
+/** A plausible YYYY-MM: from 1990 up to this month. */
+export const sane = (ym: string) => /^\d{4}-\d{2}$/.test(ym) && ym >= '1990-01' && ym <= thisMonth()
 export const sum = (xs: { amount: number }[]) => xs.reduce((s, x) => s + x.amount, 0)
