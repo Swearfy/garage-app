@@ -860,4 +860,11 @@ export const ro: Record<Key, Entry> = {
   "Alerts on this phone": "Alerte pe acest telefon",
   "Alert me for {name}'s vehicles": "Alertează-mă pentru vehiculele lui {name}",
   "Your own vehicles always alert. Reminders still show in the app when alerts are off.": "Vehiculele tale alertează mereu. Cu alertele oprite, mementourile tot apar în aplicație.",
+  "Add steps": "Adaugă pași",
+  "Vehicles use different currencies": "Vehiculele folosesc monede diferite",
+  "Off: every amount is in your money above.": "Oprit: toate sumele sunt în moneda de mai sus.",
+  "Drag to move it. Zoom to fit what you want on the card.": "Trage ca s-o muți. Mărește ca să încapă ce vrei pe card.",
+  "Zoom": "Mărire",
+  "Use photo": "Folosește poza",
+  "Choose another": "Alege alta",
 }

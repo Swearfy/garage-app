@@ -859,5 +859,12 @@ export const en = {
   "Alerts on this phone": "Alerts on this phone",
   "Alert me for {name}'s vehicles": "Alert me for {name}'s vehicles",
   "Your own vehicles always alert. Reminders still show in the app when alerts are off.": "Your own vehicles always alert. Reminders still show in the app when alerts are off.",
+  "Add steps": "Add steps",
+  "Vehicles use different currencies": "Vehicles use different currencies",
+  "Off: every amount is in your money above.": "Off: every amount is in your money above.",
+  "Drag to move it. Zoom to fit what you want on the card.": "Drag to move it. Zoom to fit what you want on the card.",
+  "Zoom": "Zoom",
+  "Use photo": "Use photo",
+  "Choose another": "Choose another",
 } satisfies Record<string, Entry>
 export type Key = keyof typeof en

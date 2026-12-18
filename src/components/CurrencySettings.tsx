@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db'
 import { CURRENCIES, currency as settingsCurrency, longDay, tr, type Currency } from '../i18n'
-import { loadRates, saveRates, vehicleCurrency, type Rates } from '../lib/currency'
+import { loadRates, multiCurrency, saveRates, setMultiCurrency, vehicleCurrency, type Rates } from '../lib/currency'
 
 /** Mao: Settings blocks for money per vehicle and the hand-typed € rates. Nothing is fetched online. */
 const label = (c: Currency) => CURRENCIES.find((x) => x.value === c)!.label
@@ -11,6 +11,7 @@ export function CurrencySettings() {
   const vehicles = useLiveQuery(() => db.vehicles.filter((v) => !v.archived).toArray(), [])
   const saved = useLiveQuery(() => loadRates(), [])
   const [draft, setDraft] = useState<Record<string, string>>({})
+  const [multi, setMulti] = useState(multiCurrency)
   useEffect(() => { if (saved) setDraft(Object.fromEntries((Object.keys(saved.rates) as Currency[]).filter((c) => c !== 'EUR').map((c) => [c, String(saved.rates[c])]))) }, [saved])
   if (!vehicles || !saved) return null
   const others = CURRENCIES.filter((c) => c.value !== 'EUR')
@@ -20,8 +21,18 @@ export function CurrencySettings() {
     await saveRates(rates)
   }
 
+  const toggle = (
+    <label className="flex items-center gap-3 min-h-12 bg-base-200 rounded-box px-4 py-2 mb-4 cursor-pointer">
+      <input type="checkbox" className="toggle toggle-primary" checked={multi} onChange={(e) => { setMultiCurrency(e.target.checked); setMulti(e.target.checked) }} />
+      <span className="flex-1"><span className="block font-bold">{tr('Vehicles use different currencies')}</span>
+        <span className="block text-sm text-muted">{tr('Off: every amount is in your money above.')}</span></span>
+    </label>
+  )
+  if (!multi) return toggle
+
   return (
     <>
+      {toggle}
       <fieldset className="fieldset bg-base-200 rounded-box p-4 mb-4 min-w-0">
         <legend className="fieldset-legend text-lg">{tr('Exchange rates')}</legend>
         <p className="text-sm text-muted mb-2">{tr('Typed by hand. Used only for totals in Spending. Each cost keeps the money it was paid in.')}</p>

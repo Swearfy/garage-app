@@ -42,6 +42,7 @@ export function JobPage() {
   const [savedAt, setSavedAt] = useState('')
   const [finishing, setFinishing] = useState(false)
   const [moving, setMoving] = useState(false)
+  const [wantSteps, setWantSteps] = useState(false)
   const vehicles = useLiveQuery(() => db.vehicles.filter((v) => !v.archived).sortBy('nickname'), [])
   const navigate = useNavigate()
 
@@ -53,6 +54,9 @@ export function JobPage() {
     setSavedAt(new Date().toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }))
   }
   const pickTab = (t: Tab) => { setForced(false); setTab(t) }
+  // Mark (K's feedback): a small job is just a title. No steps or stages yet = no Steps tab, only a quiet "+ Add steps".
+  const small = !wantSteps && j.steps.length === 0 && !(j.stages?.length)
+  const shownTab: Tab = small && tab === 'steps' ? 'ready' : tab
 
   const doneSteps = j.steps.filter((s) => s.done).length
   const info = nextStepInfo(j)
@@ -101,6 +105,7 @@ export function JobPage() {
         {j.status === 'Paused' && <p className="mb-2"><b>{tr('Paused')}</b>{j.pausedReason ? `: ${j.pausedReason}` : ''}</p>}
         <div className="mb-2"><InlineText label={tr('Notes')} multiline value={j.notes} placeholder={tr('Add notes')} onSave={(v) => saveWithUndo(db.jobs, j.id, { notes: v || undefined })} /></div>
         <JobStatusButtons j={j} update={update} onFinish={() => setFinishing(true)} />
+        {small && j.status !== 'Done' && <button type="button" className="btn btn-text px-2 -ms-2 mt-1" onClick={() => { setWantSteps(true); pickTab('steps') }}><Icon name="add" />{tr('Add steps')}</button>}
         {j.steps.length > 0 && <ProgressBar done={doneSteps} total={j.steps.length} label="steps" />}
       </div>
 
@@ -115,18 +120,18 @@ export function JobPage() {
           action={<button className="btn btn-primary" onClick={() => setFinishing(true)}>{tr('Finish job')}</button>} />
       )}
 
-      <Tabs label={tr('Job sections')} value={tab} onChange={pickTab} options={[
-        { value: 'steps', label: j.steps.length ? tr('Steps {done}/{n}', { done: doneSteps, n: j.steps.length }) : tr('Steps') },
+      <Tabs label={tr('Job sections')} value={shownTab} onChange={pickTab} options={[
+        ...(small ? [] : [{ value: 'steps' as Tab, label: j.steps.length ? tr('Steps {done}/{n}', { done: doneSteps, n: j.steps.length }) : tr('Steps') }]),
         { value: 'ready', label: tr('Kit'), count: needsCount(j, tools) },
         { value: 'photos', label: tr('Photos'), count: photos?.length ?? 0 },
       ]} />
 
-      {tab === 'steps' && <JobSteps j={j} update={update} />}
+      {shownTab === 'steps' && <JobSteps j={j} update={update} startAdding={wantSteps && j.steps.length === 0} />}
       <FinishJob job={j} open={finishing} onClose={() => setFinishing(false)} onFinished={(addPhoto) => { if (addPhoto) pickTab('photos') }} />
 
-      {tab === 'ready' && <JobNeeds job={j} />}
+      {shownTab === 'ready' && <JobNeeds job={j} />}
 
-      {tab === 'photos' && (
+      {shownTab === 'photos' && (
         <div className="px-4">
           {photos?.length ? <ul className="grid grid-cols-2 gap-3 mb-3">{photos.map((p) => <li key={p.id}><PhotoThumb p={p} jobId={j.id} /></li>)}</ul>
             : <p className="text-muted py-2">{tr('No photos yet. Take a few as you go, so you remember how it went back together.')}</p>}

@@ -27,5 +27,9 @@ export function convert(n: number, from: Currency, rates: Rates, to: Currency = 
 }
 
 export const moneyIn = (n: number, cur: Currency) => n.toLocaleString(locale(), { style: 'currency', currency: cur })
-/** A vehicle's own currency; falls back to the Settings one. */
-export const vehicleCurrency = (v?: { currency?: Currency }): Currency => v?.currency ?? settingsCurrency
+/** Mark (K's feedback, user 18 Dec 20:47): per-vehicle money is off unless Settings › "Vehicles use different currencies" is on. Saved on this device. */
+const MULTI = 'garage.multiCurrency'
+export const multiCurrency = () => localStorage.getItem(MULTI) === '1'
+export const setMultiCurrency = (on: boolean) => { if (on) localStorage.setItem(MULTI, '1'); else localStorage.removeItem(MULTI) }
+/** A vehicle's own currency; falls back to the Settings one (always, while the switch is off). */
+export const vehicleCurrency = (v?: { currency?: Currency }): Currency => (multiCurrency() && v?.currency) || settingsCurrency

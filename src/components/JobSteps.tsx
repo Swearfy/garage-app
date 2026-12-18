@@ -16,13 +16,13 @@ import { tr } from '../i18n'
  * - Rename by tapping the text, reorder steps with ⋮⋮, clear a step's text to delete it (Undo).
  * - Stage rename, move and delete live in the stage heading (tap the name, or ⋯).
  */
-export function JobSteps({ j, update }: { j: Job; update: (patch: Partial<Job>) => Promise<void> }) {
+export function JobSteps({ j, update, startAdding }: { j: Job; update: (patch: Partial<Job>) => Promise<void>; startAdding?: boolean }) {
   const stages = j.stages ?? []
   const groups = stageGroups(j)
   const current = currentGroupKey(j)
   const [picked, setPicked] = useState<string | null>(null)
   const sel = groups.find((g) => g.key === picked) ?? groups.find((g) => g.key === current) ?? groups[0]
-  const [stepSheet, setStepSheet] = useState(false)
+  const [stepSheet, setStepSheet] = useState(!!startAdding) // "+ Add steps" on a small job opens the add sheet straight away
   const [stageSheet, setStageSheet] = useState(false)
   const [text, setText] = useState('')
   const [newStage, setNewStage] = useState('')

@@ -1,7 +1,8 @@
+import { usePhotoUrl } from '../lib/usePhoto'
+import { PhotoCrop } from './PhotoCrop'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { db, newId, now, today, type Fact, type Vehicle, type VehicleKind } from '../db'
-import { shrinkImage } from '../lib/image'
 import { syncNotifications } from '../lib/remindersNotify'
 import { similarName } from '../lib/dupes'
 import { Sheet, saveWithUndo, showToast } from './inplace'
@@ -14,16 +15,17 @@ import { tr } from '../i18n'
  */
 
 export function PhotoSheet({ v, open, onClose }: { v: Vehicle; open: boolean; onClose: () => void }) {
-  async function pick(file?: File) {
-    if (!file) return
-    const blob = await shrinkImage(file)
+  // Mark (K's feedback): a picked photo goes through a crop step first.
+  const [file, setFile] = useState<File | null>(null)
+  const close = () => { setFile(null); onClose() }
+  async function pick(blob: Blob) {
     const id = newId()
     await db.photos.add({ id, blob, createdAt: now() })
     const old = v.photoId
     await db.vehicles.update(v.id, { photoId: id, updatedAt: now() })
     if (old) await db.photos.delete(old)
     showToast(tr('Photo saved'))
-    onClose()
+    close()
   }
   async function remove() {
     if (!v.photoId) return
@@ -31,16 +33,16 @@ export function PhotoSheet({ v, open, onClose }: { v: Vehicle; open: boolean; on
     await db.vehicles.update(v.id, { photoId: undefined, updatedAt: now() })
     await db.photos.delete(v.photoId)
     showToast(tr('Photo removed'), photo ? async () => { await db.photos.put(photo); await db.vehicles.update(v.id, { photoId: photo.id }) } : undefined)
-    onClose()
+    close()
   }
   const row = 'flex items-center gap-3 w-full min-h-14 font-bold cursor-pointer'
   return (
-    <Sheet open={open} title={v.photoId ? tr('Change photo') : tr('Add a photo')} onClose={onClose}>
-      <ul className="divide-y divide-neutral mb-2">
-        <li><label className={row}><Icon name="camera" />{tr('Take a photo')}<input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => void pick(e.target.files?.[0])} /></label></li>
-        <li><label className={row}><Icon name="image" />{tr('Choose a photo')}<input type="file" accept="image/*" className="sr-only" onChange={(e) => void pick(e.target.files?.[0])} /></label></li>
+    <Sheet open={open} title={v.photoId ? tr('Change photo') : tr('Add a photo')} onClose={close}>
+      {file ? <PhotoCrop file={file} onDone={(b) => void pick(b)} onCancel={() => setFile(null)} /> : <ul className="divide-y divide-neutral mb-2">
+        <li><label className={row}><Icon name="camera" />{tr('Take a photo')}<input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label></li>
+        <li><label className={row}><Icon name="image" />{tr('Choose a photo')}<input type="file" accept="image/*" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label></li>
         {v.photoId && <li><button type="button" className={`${row} text-error`} onClick={() => void remove()}><Icon name="trash" />{tr('Remove photo')}</button></li>}
-      </ul>
+      </ul>}
     </Sheet>
   )
 }
@@ -154,4 +156,17 @@ export function NewVehicleSheet({ open, onClose }: { open: boolean; onClose: () 
       </form>
     </Sheet>
   )
+}
+
+/** The vehicle page's photo: tap to change it. Without one, a dashed "Add a photo" area in the same place. */
+export function VehiclePhoto({ v, onOpen }: { v: Vehicle; onOpen: () => void }) {
+  const url = usePhotoUrl(v.photoId)
+  if (v.photoId && !url) return <div className="mx-4 mb-3 aspect-video rounded-[20px] bg-base-200" />
+  return url
+    ? <button type="button" onClick={onOpen} aria-label={tr('Change photo')} className="block mx-4 mb-3 w-[calc(100%-2rem)] aspect-video rounded-[20px] overflow-hidden bg-neutral">
+        <img src={url} alt="" className="w-full h-full object-cover" />
+      </button>
+    : <button type="button" onClick={onOpen} className="mx-4 mb-3 w-[calc(100%-2rem)] min-h-24 flex items-center justify-center gap-2 rounded-[20px] border-2 border-dashed border-neutral text-muted font-bold">
+        <Icon name="camera" />{tr('Add a photo')}
+      </button>
 }

@@ -19,7 +19,7 @@ import { ServiceHistory } from '../components/ServiceHistory'
 import { locale } from '../i18n'
 import { tr } from '../i18n'
 import { UnitChangeSheet } from '../components/UnitChangeSheet'
-import { PhotoSheet, FigureSheet, RoadStatus } from '../components/VehicleSheets'
+import { PhotoSheet, FigureSheet, RoadStatus, VehiclePhoto } from '../components/VehicleSheets'
 
 
 export function VehiclePage() {
@@ -73,13 +73,14 @@ export function VehiclePage() {
     <>
       {/* Anya 22:45: no Edit page link; change things where you see them. ⋯ holds the rest. */}
       <TopBar parent title={tr('Garage')} back="/" search={false} action={<MoreMenu title={v.nickname} actions={[
-        { label: v.photoId ? tr('Change photo') : tr('Add a photo'), onClick: () => setPhotoOpen(true) },
         { label: v.unit === 'mi' ? tr('Change to km') : tr('Change to miles'), onClick: () => setUnitOpen(true) },
         { label: tr('Delete this vehicle'), onClick: () => setConfirmDelete(true) },
       ]} />} />
       <UnitChangeSheet v={v} open={unitOpen} onClose={() => setUnitOpen(false)} />
       <PhotoSheet v={v} open={photoOpen} onClose={() => setPhotoOpen(false)} />
       <FigureSheet v={v} k={fig?.[0] ?? null} label={fig?.[1] ?? ''} placeholder={fig?.[2] ?? ''} onClose={() => setFig(null)} />
+      {/* Mark (K's feedback: "cant add picture", hidden under ⋯): the photo, or a clear place to add one, on top. */}
+      <VehiclePhoto v={v} onOpen={() => setPhotoOpen(true)} />
       <div className="px-4">
         <h1 className="text-[26px] leading-tight font-bold">
           <InlineText quiet label={tr('Vehicle name')} value={v.nickname} onSave={(x) => { if (x) return save({ nickname: x }) }} inputClass="text-[26px] font-bold" />

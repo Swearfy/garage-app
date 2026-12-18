@@ -1,6 +1,6 @@
 import { db } from '../db'
 import { buyLines } from './stuff'
-import { convert, loadRates, type Rates } from './currency'
+import { convert, loadRates, type Rates, vehicleCurrency } from './currency'
 import { currency as settingsCurrency, type Currency } from '../i18n'
 
 /** Mark F1: everything money-related, worked out from what's already saved. Nothing is guessed. */
@@ -63,7 +63,7 @@ export async function loadSpending() {
 
   // Mao: totals are in the Settings currency. Each vehicle has its own; items with no vehicle use Settings. No rate = counted as is, and flagged.
   const { rates } = await loadRates()
-  const curOf = new Map(vehicles.map((v) => [v.id, v.currency ?? settingsCurrency]))
+  const curOf = new Map(vehicles.map((v) => [v.id, vehicleCurrency(v)]))
   let unconverted = 0
   const conv = (n: number, vehicleId?: string): { n: number; orig?: { amount: number; cur: Currency } } => {
     const cur = (vehicleId && curOf.get(vehicleId)) || settingsCurrency
