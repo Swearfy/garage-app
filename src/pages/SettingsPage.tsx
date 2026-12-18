@@ -9,6 +9,8 @@ import { hasPersonal } from '../lib/personal'
 import { CURRENCIES, LANGS, currency, lang, saveLangSettings } from '../i18n'
 import { loadSettings, saveSettings, type Settings, type ThemeChoice, type TextSize } from '../settings'
 import { tr } from '../i18n'
+import { syncNotifications } from '../lib/remindersNotify'
+import { setOwnerAlerts, useMutedOwners, useOwners } from '../lib/owners'
 import { CurrencySettings } from '../components/CurrencySettings'
 
 // Mark: Anya's darker set (DESIGN-SYSTEM.md, Themes). Swatch = [background, accent].
@@ -32,6 +34,7 @@ const sizes: { value: TextSize; label: string }[] = [
 
 export function SettingsPage() {
   const [s, setS] = useState<Settings>(loadSettings)
+  const owners = useOwners(), muted = useMutedOwners()
   const [backupMsg, setBackupMsg] = useState('')
   async function download() {
     setBackupMsg('Making the backup…')
@@ -123,6 +126,22 @@ export function SettingsPage() {
         </fieldset>
       ))}
       <CurrencySettings />
+      {/* Fran: per-owner phone alerts. Shown only once a vehicle has an owner tag. Stored on this phone only. */}
+      {owners.length > 0 && (
+        <fieldset className="fieldset bg-base-200 rounded-box p-4 mb-4 min-w-0">
+          <legend className="fieldset-legend text-lg">{tr('Alerts on this phone')}</legend>
+          <ul className="grid gap-2">
+            {owners.map((o) => (
+              <li key={o}><label className="flex items-center gap-3 min-h-11 cursor-pointer">
+                <input type="checkbox" className="toggle toggle-primary" checked={!muted.includes(o)}
+                  onChange={(e) => { setOwnerAlerts(o, e.target.checked); void syncNotifications() }} />
+                <span>{tr('Alert me for {name}\'s vehicles', { name: o })}</span>
+              </label></li>
+            ))}
+          </ul>
+          <p className="text-sm text-muted mt-1">{tr('Your own vehicles always alert. Reminders still show in the app when alerts are off.')}</p>
+        </fieldset>
+      )}
       <h2 id="g-data" className="section-label mt-6 mb-2 first:mt-2">{tr('Your data')}</h2>
 
       <section aria-labelledby="backup-h" className="bg-base-200 rounded-box p-4 mt-4">

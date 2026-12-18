@@ -15,6 +15,7 @@ import { loadDue } from '../lib/reminders'
 import { loadSpending, monthlyBills, sum, thisMonth } from '../lib/spending'
 import { locale } from '../i18n'
 import { tr } from '../i18n'
+import { loadOwnerFilter, ownersOf, saveOwnerFilter } from '../lib/owners'
 
 const kinds = [
   { name: 'Tools', color: '#8DBDF2', of: ['Tools'] },
@@ -24,7 +25,13 @@ const kinds = [
 
 export function GaragePage() {
   const [adding, setAdding] = useState(false)
-  const vehicles = useLiveQuery(() => db.vehicles.filter((v) => !v.archived).sortBy('nickname'), [])
+  const [ownerFilter, setOwnerFilter] = useState<string | null>(loadOwnerFilter)
+  const allVehicles = useLiveQuery(() => db.vehicles.filter((v) => !v.archived).sortBy('nickname'), [])
+  const owners = ownersOf(allVehicles ?? [])
+  // Fran: the filter row only exists once someone else owns a vehicle. A stale choice (owner gone) shows everything.
+  const filter = owners.length && ownerFilter !== null && (ownerFilter === '' || owners.includes(ownerFilter)) ? ownerFilter : null
+  const vehicles = allVehicles && (filter === null ? allVehicles : allVehicles.filter((v) => (v.owner ?? '') === filter))
+  const pick = (f: string | null) => { setOwnerFilter(f); saveOwnerFilter(f) }
   const dueCount = useLiveQuery(async () => (await loadDue()).filter((x) => x.due.state === 'overdue' || x.due.state === 'soon').length, [])
   const month = useLiveQuery(async () => {
     const d = await loadSpending(); const ym = thisMonth()
@@ -34,8 +41,8 @@ export function GaragePage() {
   }, [])
 
   const general = useLiveQuery(() => boardSummary(GENERAL), [])
-  const n = vehicles?.length ?? 0
-  const sub = vehicles?.length ? tr('{n} vehicle', { n }) + (dueCount ? ` · ${tr('{n} thing due', { n: dueCount })}` : '') : undefined
+  const n = allVehicles?.length ?? 0
+  const sub = allVehicles?.length ? tr('{n} vehicle', { n }) + (dueCount ? ` · ${tr('{n} thing due', { n: dueCount })}` : '') : undefined
 
   return (
     <>
@@ -53,7 +60,15 @@ export function GaragePage() {
         </section>
       ) : <NowCard />}
 
-      {!!vehicles?.length && <h2 className="section-label px-4 mt-4 mb-2">{tr('Vehicles')}</h2>}
+      {!!allVehicles?.length && <h2 className="section-label px-4 mt-4 mb-2">{tr('Vehicles')}</h2>}
+      {owners.length > 0 && (
+        <div role="group" aria-label={tr('Show vehicles of')} className="px-4 mb-3 flex flex-wrap gap-2">
+          {([[null, tr('All')], ['', tr('Mine')], ...owners.map((o) => [o, tr('{name}\'s', { name: o })] as const)] as const).map(([val, label]) => (
+            <button key={String(val)} type="button" aria-pressed={filter === val} onClick={() => pick(val)}
+              className={`min-h-11 px-4 rounded-xl font-bold ${filter === val ? 'bg-base-300 text-base-content' : 'bg-base-200 text-muted'}`}>{label}</button>
+          ))}
+        </div>
+      )}
       <ul className="px-4 grid grid-cols-[minmax(0,1fr)] gap-3 mb-3">
         {vehicles?.map((v) => <li key={v.id}><VehicleRow v={v} /></li>)}
         <li>

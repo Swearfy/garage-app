@@ -2,6 +2,7 @@ import { inDemo } from './demoMode'
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import { addDays, loadDue, soonWindow, parseDay, todayDay } from './reminders'
 import { locale, tr } from '../i18n'
+import { alertsFor } from './owners'
 
 /**
  * Phone notifications for date reminders.
@@ -36,6 +37,7 @@ export async function planNotices(): Promise<PlannedNotice[]> {
   const out: PlannedNotice[] = []
   const t = Date.now()
   for (const { r, v, due } of list) {
+    if (!alertsFor(v)) continue // Fran: this owner's alerts are off on this phone
     // Distance reminders use the estimate from usual mileage, worded as "about".
     const when = due.date ?? due.estDate
     if (!when) continue

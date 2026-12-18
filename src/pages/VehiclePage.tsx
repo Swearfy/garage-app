@@ -3,6 +3,8 @@ import { useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, gbp, newId, now, quickLookKeys, type Vehicle } from '../db'
+import { syncNotifications } from '../lib/remindersNotify'
+import { canonicalOwner } from '../lib/owners'
 import { InlineText, MoreMenu, saveWithUndo } from '../components/inplace'
 import { removeRemindersFor } from '../lib/reminders'
 import { TopBar, ConfirmDialog, PropRow, Tabs, LinkRow, useRemembered } from '../components/ui'
@@ -152,6 +154,7 @@ export function VehiclePage() {
             {([['reg', tr('Registration')], ['make', tr('Make')], ['model', tr('Model')], ['fuel', tr('Fuel')], ['engineCode', tr('Engine code')]] as const).map(([k, label]) => (
               <PropRow key={k} label={label} value={<InlineText label={label} placeholder={tr('Not added')} value={v[k]} onSave={(x) => save({ [k]: x || undefined })} />} />
             ))}
+            <PropRow label={tr('Owner')} value={<InlineText label={tr('Owner')} placeholder={tr('Me')} value={v.owner} onSave={async (x) => { await save({ owner: await canonicalOwner(x) }); void syncNotifications() }} />} />
             <PropRow label={tr('Year')} value={<InlineText label={tr('Year')} placeholder={tr('Not added')} value={v.year ? String(v.year) : ''} onSave={(x) => { const n = Number(x); if (!x || (n > 1885 && n < 2100)) return save({ year: x ? n : undefined }) }} />} />
             {v.firstRegistered && <PropRow label={tr('First registered')} value={new Date(v.firstRegistered).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' })} />}
             <div className="py-2"><span className="block text-muted mb-1">{tr('Notes')}</span>

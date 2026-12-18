@@ -61,6 +61,8 @@ export interface Vehicle {
   firstRegistered?: string; unit: DistanceUnit; mileage?: number; mileageAt?: string
   notes?: string; archived: boolean; createdAt: string; updatedAt: string
   photoId?: string
+  /** Fran: whose vehicle. Free text; empty = mine. Not indexed, so no schema change. */
+  owner?: string
   /** Mao: the currency this vehicle's costs are in. Empty = the Settings money. */
   currency?: Currency
   specs?: Partial<Record<QuickLookKey, Fact>>

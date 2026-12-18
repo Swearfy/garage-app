@@ -29,6 +29,7 @@ export function VehicleRow({ v }: { v: Vehicle }) {
       <span className="flex items-center gap-3 px-2 pt-2 pb-1">
         <span className="flex-1 min-w-0">
           <span className="block text-[19px] font-bold line-clamp-2">{v.nickname}</span>
+          {v.owner && <span className="block text-sm text-muted">{tr('{name}\'s', { name: v.owner })}</span>}
           <span className={`block text-sm line-clamp-2 ${nearest && nearest.due.state !== 'ok' ? 'text-primary font-bold' : 'text-muted'}`}>{line}</span>
         </span>
         <Icon name="chevron" />

@@ -852,4 +852,12 @@ export const ro: Record<Key, Entry> = {
   "New costs on a vehicle count in its money. Spending shows totals in your Settings money.": "Costurile noi ale unui vehicul se socotesc în moneda lui. Cheltuielile arată totalurile în moneda din Setări.",
   "Your main money. Spending totals are shown in it.": "Moneda ta principală. Totalurile din Cheltuieli apar în ea.",
   "{n} costs are in another currency with no rate, so they are counted as they are. Add a rate in Settings.": { one: "{n} cost e în altă monedă, fără curs, așa că e socotit ca atare. Adaugă un curs în Setări.", few: "{n} costuri sunt în altă monedă, fără curs, așa că sunt socotite ca atare. Adaugă un curs în Setări.", other: "{n} de costuri sunt în altă monedă, fără curs, așa că sunt socotite ca atare. Adaugă un curs în Setări." },
+  "Owner": "Proprietar",
+  "Me": "Eu",
+  "Mine": "Ale mele",
+  "Show vehicles of": "Arată vehiculele lui",
+  "{name}'s": "ale lui {name}",
+  "Alerts on this phone": "Alerte pe acest telefon",
+  "Alert me for {name}'s vehicles": "Alertează-mă pentru vehiculele lui {name}",
+  "Your own vehicles always alert. Reminders still show in the app when alerts are off.": "Vehiculele tale alertează mereu. Cu alertele oprite, mementourile tot apar în aplicație.",
 }

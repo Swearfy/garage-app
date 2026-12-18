@@ -851,5 +851,13 @@ export const en = {
   "New costs on a vehicle count in its money. Spending shows totals in your Settings money.": "New costs on a vehicle count in its money. Spending shows totals in your Settings money.",
   "Your main money. Spending totals are shown in it.": "Your main money. Spending totals are shown in it.",
   "{n} costs are in another currency with no rate, so they are counted as they are. Add a rate in Settings.": { one: "{n} cost is in another money with no rate, so it is counted as it is. Add a rate in Settings.", other: "{n} costs are in another money with no rate, so they are counted as they are. Add a rate in Settings." },
+  "Owner": "Owner",
+  "Me": "Me",
+  "Mine": "Mine",
+  "Show vehicles of": "Show vehicles of",
+  "{name}'s": "{name}'s",
+  "Alerts on this phone": "Alerts on this phone",
+  "Alert me for {name}'s vehicles": "Alert me for {name}'s vehicles",
+  "Your own vehicles always alert. Reminders still show in the app when alerts are off.": "Your own vehicles always alert. Reminders still show in the app when alerts are off.",
 } satisfies Record<string, Entry>
 export type Key = keyof typeof en

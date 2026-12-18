@@ -94,7 +94,7 @@ function vehicleNote(v: Vehicle, n: string, projects: Project[], jobs: Job[], pN
   const looseJobs = jobs.filter((j) => j.vehicleId === v.id && !j.projectId)
   return [
     frontMatter({ id: v.id, type: 'vehicle', kind: v.kind, reg: v.reg, make: v.make, model: v.model, year: v.year, fuel: v.fuel,
-      engineCode: v.engineCode, firstRegistered: v.firstRegistered, unit: v.unit, mileage: v.mileage, mileageAt: v.mileageAt,
+      engineCode: v.engineCode, firstRegistered: v.firstRegistered, owner: v.owner, unit: v.unit, mileage: v.mileage, mileageAt: v.mileageAt,
       archived: v.archived || undefined, tags: ['vehicle'] }),
     `# ${n}`,
     v.photoId && photoFile.get(v.photoId) ? `![[${photoFile.get(v.photoId)}]]` : '',
