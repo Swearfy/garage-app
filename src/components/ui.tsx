@@ -9,7 +9,8 @@ import { tr } from '../i18n'
  * Top bar (Calm workshop). Tab pages: big left title, optional "+ Add" text action top right.
  * Sub-pages (back set): back arrow and a smaller title. Search button unless search={false} (Mao).
  */
-export function TopBar({ title, back, action, search = true, add, sub, parent }: {
+/* Anya S5: one global search, on Garage only (pass search there). Long lists have their own filter field. */
+export function TopBar({ title, back, action, search = false, add, sub, parent }: {
   title: string; back?: string; action?: ReactNode; search?: boolean
   /** Anya 22:45: the bar shows the parent's name (a back link), the page puts its own H1 below. */
   parent?: boolean

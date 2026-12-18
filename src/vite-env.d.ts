@@ -5,3 +5,4 @@ interface ImportMetaEnv {
   readonly VITE_PUBLIC_BUILD?: string
   readonly VITE_PREVIEW?: string
 }
+declare const __APP_BUILD__: string

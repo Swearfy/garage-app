@@ -788,5 +788,14 @@ export const en = {
   "What you typed here hasn't been saved.": "What you typed here hasn't been saved.",
   "Keep editing": "Keep editing",
   "Discard": "Discard",
+  "Appearance": "Appearance",
+  "Language and region": "Language and region",
+  "Your data": "Your data",
+  "About": "About",
+  "Everything stays on this device. Nothing is sent anywhere unless you make a backup or choose a notes folder.": "Everything stays on this device. Nothing is sent anywhere unless you make a backup or choose a notes folder.",
+  "Version": "Version",
+  "Install on this phone": "Install on this phone",
+  "Welcome to your garage": "Welcome to your garage",
+  "Add your first vehicle": "Add your first vehicle",
 } satisfies Record<string, Entry>
 export type Key = keyof typeof en

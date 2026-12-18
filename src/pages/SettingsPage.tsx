@@ -42,6 +42,13 @@ export function SettingsPage() {
     setTimeout(() => URL.revokeObjectURL(a.href), 10000)
     setBackupMsg(tr("Backup made: {file} ({kb} KB). If nothing downloaded, this screen can't save files; use the app on your phone or PC.", { file: a.download, kb: Math.round(blob.size / 1024) }))
   }
+  // Anya S8: an install entry only when the browser offers it; no banners.
+  const [install, setInstall] = useState<{ prompt: () => Promise<void> } | null>(null)
+  useEffect(() => {
+    const on = (e: Event) => { e.preventDefault(); setInstall(e as unknown as { prompt: () => Promise<void> }) }
+    addEventListener('beforeinstallprompt', on)
+    return () => removeEventListener('beforeinstallprompt', on)
+  }, [])
   const update = (next: Settings) => { setS(next); saveSettings(next) }
   // Mark: Obsidian-style vault
   const [vault, setVault] = useState<{ name: string; ok: boolean } | undefined>()
@@ -57,23 +64,7 @@ export function SettingsPage() {
       <TopBar title={tr('Settings')} back="/" />
       <div className="px-4">
 
-      {/* Mark: language and money (18 Dec). Segmented look, never join (spacing rule). */}
-      {([['lang', tr('Language'), tr('Changes words, dates and numbers. The app restarts.'), LANGS, lang], ['currency', tr('Money'), tr('Only the symbol changes. Your amounts are not converted.'), CURRENCIES, currency]] as const).map(([name, label, hint, opts, cur]) => (
-        <fieldset key={name} className="fieldset bg-base-200 rounded-box p-4 mb-4 min-w-0">
-          <legend className="fieldset-legend text-lg">{label}</legend>
-          <div className="flex gap-1 p-1 rounded-2xl bg-base-300/50">
-            {opts.map((o) => (
-              <label key={o.value} className={`flex-1 flex items-center justify-center min-h-11 px-3 rounded-xl font-bold cursor-pointer text-base has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-primary ${cur === o.value ? 'bg-base-300 text-base-content' : 'text-muted'}`}>
-                <input type="radio" name={name} className="sr-only" checked={cur === o.value}
-                  onChange={() => saveLangSettings(name === 'lang' ? { lang: o.value as typeof lang } : { currency: o.value as typeof currency })} />
-                {o.label}
-              </label>
-            ))}
-          </div>
-          <p className="text-sm text-muted mt-1">{hint}</p>
-        </fieldset>
-      ))}
-
+      <h2 id="g-look" className="section-label mt-6 mb-2 first:mt-2">{tr('Appearance')}</h2>
       <fieldset className="fieldset bg-base-200 rounded-box p-4 mb-4 min-w-0">
         <legend className="fieldset-legend text-lg">{tr('Look')}</legend>
         {themes.map((t) => (
@@ -98,6 +89,25 @@ export function SettingsPage() {
           </label>
         ))}
       </fieldset>
+
+      <h2 id="g-lang" className="section-label mt-6 mb-2 first:mt-2">{tr('Language and region')}</h2>
+      {/* Mark: language and money (18 Dec). Segmented look, never join (spacing rule). */}
+      {([['lang', tr('Language'), tr('Changes words, dates and numbers. The app restarts.'), LANGS, lang], ['currency', tr('Money'), tr('Only the symbol changes. Your amounts are not converted.'), CURRENCIES, currency]] as const).map(([name, label, hint, opts, cur]) => (
+        <fieldset key={name} className="fieldset bg-base-200 rounded-box p-4 mb-4 min-w-0">
+          <legend className="fieldset-legend text-lg">{label}</legend>
+          <div className="flex gap-1 p-1 rounded-2xl bg-base-300/50">
+            {opts.map((o) => (
+              <label key={o.value} className={`flex-1 flex items-center justify-center min-h-11 px-3 rounded-xl font-bold cursor-pointer text-base has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-primary ${cur === o.value ? 'bg-base-300 text-base-content' : 'text-muted'}`}>
+                <input type="radio" name={name} className="sr-only" checked={cur === o.value}
+                  onChange={() => saveLangSettings(name === 'lang' ? { lang: o.value as typeof lang } : { currency: o.value as typeof currency })} />
+                {o.label}
+              </label>
+            ))}
+          </div>
+          <p className="text-sm text-muted mt-1">{hint}</p>
+        </fieldset>
+      ))}
+      <h2 id="g-data" className="section-label mt-6 mb-2 first:mt-2">{tr('Your data')}</h2>
 
       <section aria-labelledby="backup-h" className="bg-base-200 rounded-box p-4 mt-4">
         <h2 id="backup-h" className="text-lg font-bold mb-1">{tr('Backup')}</h2>
@@ -155,6 +165,14 @@ export function SettingsPage() {
         <p className="mb-3">{tr('Your vehicles and figures from your own notes, and the tools and projects from your old tool finder.')}</p>
         <Link to="/import" className="btn btn-secondary">{tr('Bring in my notes')}</Link>
       </section>}
+
+      {/* Mark (Anya S6/S8): About. */}
+      <h2 id="g-about" className="section-label mt-6 mb-2">{tr('About')}</h2>
+      <section aria-labelledby="g-about" className="bg-base-200 rounded-box p-4">
+        <p className="mb-2">{tr('Everything stays on this device. Nothing is sent anywhere unless you make a backup or choose a notes folder.')}</p>
+        <p className="text-sm text-muted">{tr('Version')} {__APP_BUILD__}</p>
+        {install && <button type="button" className="btn btn-tonal min-h-11 mt-3" onClick={() => { void install.prompt(); setInstall(null) }}>{tr('Install on this phone')}</button>}
+      </section>
       </div>
     </>
   )

@@ -789,4 +789,13 @@ export const ro: Record<Key, Entry> = {
   "What you typed here hasn't been saved.": "Ce ai scris aici nu a fost salvat.",
   "Keep editing": "Continuă editarea",
   "Discard": "Renunță",
+  "Appearance": "Aspect",
+  "Language and region": "Limbă și regiune",
+  "Your data": "Datele tale",
+  "About": "Despre",
+  "Everything stays on this device. Nothing is sent anywhere unless you make a backup or choose a notes folder.": "Totul rămâne pe acest dispozitiv. Nimic nu e trimis nicăieri, decât dacă faci o copie de siguranță sau alegi un folder de notițe.",
+  "Version": "Versiune",
+  "Install on this phone": "Instalează pe acest telefon",
+  "Welcome to your garage": "Bine ai venit în garajul tău",
+  "Add your first vehicle": "Adaugă primul vehicul",
 }

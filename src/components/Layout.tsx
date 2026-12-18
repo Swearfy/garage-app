@@ -2,7 +2,7 @@ import { ToastHost } from './inplace'
 import { ReminderSheetHost } from './ReminderSheet'
 import { useTrackHistory } from '../lib/backStack'
 import { useState } from 'react'
-import { NavLink, Outlet } from 'react-router'
+import { NavLink, Outlet, useLocation } from 'react-router'
 import { useScrollKeep } from '../lib/scrollKeep'
 import { JotDown } from './JotDown'
 import { Icon, type IconName } from './Icon'
@@ -17,6 +17,7 @@ const sections: { to: string; label: string; icon: IconName; active: IconName; e
 
 export function Layout() {
   useTrackHistory()
+  const here = useLocation().pathname
   useScrollKeep()
   const [jot, setJot] = useState(false)
   return (
@@ -38,7 +39,9 @@ export function Layout() {
         <ul className="mx-auto max-w-2xl grid grid-cols-4">
           {sections.map((s) => (
             <li key={s.to}>
-              <NavLink to={s.to} end={s.end} className="nav-item">
+              <NavLink to={s.to} end={s.end} className="nav-item"
+                // Mark (Anya S4): tapping the tab you're on scrolls to the top instead of doing nothing.
+                onClick={(e) => { if (here === s.to) { e.preventDefault(); scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }) } }}>
                 {({ isActive }) => (
                   <>
                     <span className="nav-pill"><Icon name={isActive ? s.active : s.icon} /></span>

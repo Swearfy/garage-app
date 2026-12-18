@@ -1,13 +1,14 @@
 import { Link } from 'react-router'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, gbp } from '../db'
-import { TopBar, EmptyState } from '../components/ui'
+import { TopBar } from '../components/ui'
 import { Icon } from '../components/Icon'
 import { VehicleRow } from '../components/VehicleRow'
 import { NowCard } from '../components/NowCard'
 import { IconTile } from '../components/IconTile'
 import { boardSummary, GENERAL } from '../lib/board'
 import { enterDemo } from '../lib/demoMode'
+import { hasPersonal } from '../lib/personal'
 import { loadDue } from '../lib/reminders'
 import { loadSpending, monthlyBills, sum, thisMonth } from '../lib/spending'
 import { locale } from '../i18n'
@@ -31,21 +32,27 @@ export function GaragePage() {
 
   const general = useLiveQuery(() => boardSummary(GENERAL), [])
   const n = vehicles?.length ?? 0
-  const sub = vehicles ? tr('{n} vehicle', { n }) + (dueCount ? ` · ${tr('{n} thing due', { n: dueCount })}` : '') : undefined
+  const sub = vehicles?.length ? tr('{n} vehicle', { n }) + (dueCount ? ` · ${tr('{n} thing due', { n: dueCount })}` : '') : undefined
 
   return (
     <>
-      <TopBar title={tr('Garage')} sub={sub}
+      <TopBar title={tr('Garage')} sub={sub} search
         action={<Link to="/settings" className="btn btn-ghost btn-circle" aria-label={tr('Settings')}><Icon name="settings" /></Link>} />
-      <NowCard />
+      {/* Mark (Anya S7): first run leads with one clear action; no empty status cards. */}
+      {vehicles?.length === 0 ? (
+        <section aria-labelledby="welcome-h" className="mx-4 mb-3 p-4 rounded-[20px] bg-base-200">
+          <h2 id="welcome-h" className="text-xl font-bold mb-1">{tr('Welcome to your garage')}</h2>
+          <p className="mb-4">{tr('Add a car, van or motorbike. Add a photo and the key figures you check most.')}</p>
+          <Link to="/garage/new" className="btn btn-primary w-full min-h-12">{tr('Add your first vehicle')}</Link>
+          <div className="flex flex-wrap gap-x-4 gap-y-2 mt-3">
+            <button type="button" className="btn btn-text px-0 min-h-11" onClick={enterDemo}>{tr('Try the demo')}</button>
+            {hasPersonal && <Link to="/import" className="btn btn-text px-0 min-h-11">{tr('Bring in my notes')}</Link>}
+          </div>
+          <p className="text-sm text-muted">{tr('Made-up vehicles, jobs and kit in a separate space. Exit any time; your own data is never touched.')}</p>
+        </section>
+      ) : <NowCard />}
 
-
-      <h2 className="section-label px-4 mt-4 mb-2">{tr('Vehicles')}</h2>
-      {vehicles?.length === 0 && <>
-        <EmptyState title={tr('No vehicles yet')} text={tr('Add a car, van or motorbike. Add a photo and the key figures you check most.')} />
-        <div className="px-4 mb-3"><button className="btn btn-outline w-full" onClick={enterDemo}>{tr('Try the demo')}</button>
-          <p className="text-sm text-muted mt-2 text-center">{tr('Made-up vehicles, jobs and kit in a separate space. Exit any time; your own data is never touched.')}</p></div>
-      </>}
+      {!!vehicles?.length && <h2 className="section-label px-4 mt-4 mb-2">{tr('Vehicles')}</h2>}
       <ul className="px-4 grid grid-cols-[minmax(0,1fr)] gap-3 mb-3">
         {vehicles?.map((v) => <li key={v.id}><VehicleRow v={v} /></li>)}
         <li>
@@ -67,11 +74,11 @@ export function GaragePage() {
             </Link>
           </li>
         )}
-        <li>
+        {!!vehicles?.length && <li>
           <Link to="/garage/new" className="flex items-center justify-center gap-2 min-h-16 rounded-[20px] border-2 border-dashed border-neutral text-muted font-bold">
             <Icon name="add" />{tr('Add a vehicle')}
           </Link>
-        </li>
+        </li>}
       </ul>
     </>
   )
