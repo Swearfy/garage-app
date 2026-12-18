@@ -7,6 +7,10 @@ import './index.css'
 import { syncNotifications } from './lib/remindersNotify' // Fran: reschedule phone reminders on launch
 import { loadPersonal } from './lib/personal'
 import { inDemo } from './lib/demoMode'
+import { reloadOnce } from './pages/ErrorPage'
+
+// A new deploy removes old chunks: reload once to get the new version.
+window.addEventListener('vite:preloadError', (e) => { if (reloadOnce()) e.preventDefault() })
 
 applySavedSettings()
 // Mark: the Claude preview opens already filled with the user's own notes (once).

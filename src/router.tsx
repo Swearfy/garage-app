@@ -5,6 +5,7 @@ import { GaragePage } from './pages/GaragePage'
 // Mao: spec sheet and search
 import { hasPersonal, loadPersonal } from './lib/personal'
 import { NotFoundPage } from './pages/NotFoundPage'
+import { ErrorPage } from './pages/ErrorPage'
 import { tr } from './i18n'
 import { setNavBusy } from './lib/navBusy'
 // Fran: reminders
@@ -14,6 +15,7 @@ export const router = createHashRouter([
   {
     path: '/',
     element: <Layout />,
+    errorElement: <ErrorPage />,
     // Mark (QA 29): shown for a moment while the first page loads.
     HydrateFallback: () => <p className="p-4 text-muted">{tr('Loading…')}</p>,
     children: [
