@@ -7,6 +7,7 @@ import { VehicleRow } from '../components/VehicleRow'
 import { NowCard } from '../components/NowCard'
 import { IconTile } from '../components/IconTile'
 import { boardSummary, GENERAL } from '../lib/board'
+import { loadDemo } from '../lib/demo'
 import { loadDue } from '../lib/reminders'
 import { loadSpending, monthlyBills, sum, thisMonth } from '../lib/spending'
 
@@ -38,7 +39,11 @@ export function GaragePage() {
 
 
       <h2 className="section-label px-4 mt-4 mb-2">Vehicles</h2>
-      {vehicles?.length === 0 && <EmptyState title="No vehicles yet" text="Add a car, van or motorbike. Add a photo and the key figures you check most." />}
+      {vehicles?.length === 0 && <>
+        <EmptyState title="No vehicles yet" text="Add a car, van or motorbike. Add a photo and the key figures you check most." />
+        <div className="px-4 mb-3"><button className="btn btn-outline w-full" onClick={() => void loadDemo()}>Try with demo data</button>
+          <p className="text-sm text-muted mt-2 text-center">Made-up vehicles, jobs and kit. Clear them any time in Settings.</p></div>
+      </>}
       <ul className="px-4 grid grid-cols-[minmax(0,1fr)] gap-3 mb-3">
         {vehicles?.map((v) => <li key={v.id}><VehicleRow v={v} /></li>)}
         <li>
