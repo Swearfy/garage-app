@@ -33,10 +33,10 @@ export const router = createHashRouter([
       { path: 'jobs/:id/edit', loader: ({ params }) => redirect(`/jobs/${params.id}`) },
       ...['stuff', 'tools'].flatMap((p) => [
         { path: `${p}/new`, element: <OpenRoute to="/stuff" open={(q) => openForm({ kind: 'item', q })} /> },
-        { path: `${p}/:id`, Component: () => <OpenRoute to="/stuff" open={(q) => { const id = location.hash.split('/')[2]?.split('?')[0]; if (q.edit) openForm({ kind: 'item', id }); else openKitItem(id) }} /> },
+        { path: `${p}/:id`, element: <OpenRoute to="/stuff" open={(q, id) => { if (q.edit) openForm({ kind: 'item', id }); else openKitItem(id ?? null) }} /> },
       ]),
       { path: 'spending/cost/new', element: <OpenRoute to="/spending" open={() => openForm({ kind: 'cost' })} /> },
-      { path: 'spending/cost/:id', Component: () => <OpenRoute to="/spending" open={() => openForm({ kind: 'cost', id: location.hash.split('/')[3]?.split('?')[0] })} /> },
+      { path: 'spending/cost/:id', element: <OpenRoute to="/spending" open={(_, id) => openForm({ kind: 'cost', id })} /> },
       { path: 'reminders/new', element: <OpenRoute to="/reminders" open={(q) => openForm({ kind: 'reminder', q })} /> },
       { path: 'jobs/:id', lazy: () => import('./pages/JobPage').then((m) => ({ Component: m.JobPage })) },
       { path: 'jobs/:id/photos/:photoId', lazy: () => import('./pages/PhotoPage').then((m) => ({ Component: m.PhotoPage })) },
@@ -60,7 +60,7 @@ export const router = createHashRouter([
       // Fran: reminders
       { path: 'reminders', lazy: () => import('./pages/RemindersPage').then((m) => ({ Component: m.RemindersPage })) },
       { path: 'reminders/later', lazy: () => import('./pages/RemindersLaterPage').then((m) => ({ Component: m.RemindersLaterPage })) },
-      { path: 'reminders/:id', Component: () => <OpenRoute to="/reminders" open={() => openReminder(location.hash.split('/')[2]?.split('?')[0])} /> },
+      { path: 'reminders/:id', element: <OpenRoute to="/reminders" open={(_, id) => openReminder(id ?? null)} /> },
       { path: 'garage/:id/reminders/suggest', lazy: () => import('./pages/ReminderSuggestPage').then((m) => ({ Component: m.ReminderSuggestPage })) },
       { path: '*', element: <NotFoundPage /> },
     ],

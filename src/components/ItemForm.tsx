@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, newId, now, today, type StuffKind, type Tool, type ToolState } from '../db'
 import { Field, ConfirmDialog } from './ui'
@@ -20,6 +20,8 @@ const commonPlaces = ['Toolbox', 'Garage shelf', 'Shed', 'In the van', 'In the c
  */
 export function ItemForm({ id, q, done, guard }: FormProps) {
   const params = { get: (k: string) => q[k] }
+  const here = useLocation().pathname
+  const navigate = useNavigate()
   const categories = useLiveQuery(() => db.categories.orderBy('order').toArray(), [])
   const existing = useLiveQuery(() => (id ? db.tools.get(id) : undefined), [id])
   const places = useLiveQuery(async () => [...new Set([...commonPlaces, ...(await db.tools.toArray()).map((t) => t.where).filter((w): w is string => !!w)])], [])
@@ -84,6 +86,8 @@ export function ItemForm({ id, q, done, guard }: FormProps) {
     await db.tools.put(item)
     done()
     if (id) { openKitItem(id, true); return }
+    // Show the list it went to, so a new item never seems to vanish (QA test 9).
+    if (here === '/stuff') navigate(`/stuff?tab=${owned ? 'have' : 'buy'}`, { replace: true })
     showToast(owned ? tr('Added to Owned') : tr('Added to Shopping'), () => db.tools.delete(item.id))
   }
   async function remove() {

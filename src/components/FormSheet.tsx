@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ComponentProps } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Sheet } from './inplace'
 import { AlertDialogRoot as AlertDialog, AlertDialogContent } from './shadcn/dialog'
 import { openReminder } from './ReminderSheet'
@@ -52,13 +52,14 @@ export function OpenLink({ to, onClick, ...rest }: ComponentProps<typeof Link> &
 }
 
 /** Route element for an old edit-page URL: go to its list, then open the sheet there. */
-export function OpenRoute({ to, open }: { to: string; open: (q: Record<string, string>) => void }) {
+export function OpenRoute({ to, open }: { to: string; open: (q: Record<string, string>, id?: string) => void }) {
   const nav = useNavigate()
   const [params] = useSearchParams()
+  const { id } = useParams()
   useEffect(() => {
     const q = Object.fromEntries(params)
     nav(to, { replace: true })
-    later(() => open(q))
+    later(() => open(q, id))
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   return null
 }
