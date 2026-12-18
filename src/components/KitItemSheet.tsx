@@ -5,6 +5,7 @@ import { db, gbp, now, today, type Tool } from '../db'
 import { kindOf, kindWord, linkOf, lookOf, priceOf, shopOf, statusOf, toneClass } from '../lib/stuff'
 import { InlineText, Sheet, saveWithUndo, showToast } from './inplace'
 import { IconTile } from './IconTile'
+import { openForm } from './FormSheet'
 import { SheetActions } from './ui'
 import { Icon } from './Icon'
 import { tr } from '../i18n'
@@ -12,7 +13,7 @@ import { tr } from '../i18n'
 /**
  * Mark (Anya 22:45, "Where a sheet is still better: a Kit item's details"): tapping a Kit row opens this sheet.
  * Quick actions on top, then each detail edits in place (name, where, shop, price, part number, link, notes) with Undo.
- * Rare fields (kind, category, amounts, keep stocked, fits) stay on the full form behind "More details".
+ * Rare fields (kind, category, amounts, keep stocked, fits) stay on the full form behind "More details" (ItemForm sheet).
  */
 export function KitItemSheet({ id, onClose }: { id: string | null; onClose: () => void }) {
   const t = useLiveQuery(() => (id ? db.tools.get(id) : undefined), [id])
@@ -90,12 +91,12 @@ export function KitItemSheet({ id, onClose }: { id: string | null; onClose: () =
         <p className="mb-4"><span className="text-muted">{tr('Needed for:')}{' '}</span>{neededBy.map((j, i) => <span key={j.id}>{i ? ', ' : ''}<Link className="link" to={`/jobs/${j.id}`} onClick={close}>{j.title}</Link></span>)}</p>
       )}
 
-      <SheetActions actions={[{ label: tr('More details'), icon: 'tune', to: `/stuff/${t.id}?edit=1`, onClick: close }]}
+      <SheetActions actions={[{ label: tr('More details'), icon: 'tune', onClick: () => { close(); openForm({ kind: 'item', id: t.id }, true) } }]}
         onDelete={async () => {
           const before = t
           close()
           await db.tools.delete(t.id)
-          showToast('Deleted', () => db.tools.put({ ...before, updatedAt: now() }))
+          showToast(tr('Deleted'), () => db.tools.put({ ...before, updatedAt: now() }))
         }} />
     </Sheet>
   )

@@ -1,5 +1,5 @@
+import { openForm, OpenLink } from '../components/FormSheet'
 import { useState } from 'react'
-import { Link } from 'react-router'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, gbp, today } from '../db'
 import { IconTile } from '../components/IconTile'
@@ -70,7 +70,7 @@ export function SpendingPage() {
 
   return (
     <>
-      <TopBar title={tr('Spending')} back="/" add={{ to: '/spending/cost/new', label: tr('Add a cost') }} />
+      <TopBar title={tr('Spending')} back="/" add={{ onClick: () => openForm({ kind: 'cost' }), label: tr('Add a cost') }} />
       <Segmented label={tr('Show')} value={period} onChange={setPeriod} options={[{ value: 'month', label: tr('Month') }, { value: 'year', label: tr('Year') }, { value: 'all', label: tr('All time') }]} />
       {period !== 'all' && (
         <div className="flex items-center justify-between px-2 mb-2">
@@ -158,7 +158,7 @@ export function SpendingPage() {
         <p className="text-sm text-muted mb-2">{tr('The same list as Kit › Shopping (not Maybe someday). Prices are your usual or job prices.')}</p>
         <ul className="divide-y divide-neutral">
           {toBuy.map((t) => (
-            <li key={t.id}><Link to={t.link} className="flex justify-between gap-3 py-2 min-h-12 items-center"><span>{t.label}</span><span className="tabular">{t.price != null ? gbp(t.price) : tr("No price")}</span></Link></li>
+            <li key={t.id}><OpenLink to={t.link} className="flex justify-between gap-3 py-2 min-h-12 items-center"><span>{t.label}</span><span className="tabular">{t.price != null ? gbp(t.price) : tr("No price")}</span></OpenLink></li>
           ))}
         </ul>
       </FoldSection>
@@ -172,11 +172,11 @@ export function SpendingPage() {
             <h3 className="text-sm text-muted pt-2">{new Date(day).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })}</h3>
             <ul className="divide-y divide-neutral">
               {inPeriod.filter((s) => s.day === day).map((s: Spend) => (
-                <li key={`${s.kind}-${s.id}`}><Link to={s.link} className="flex items-center gap-3 py-2 min-h-14">
+                <li key={`${s.kind}-${s.id}`}><OpenLink to={s.link} className="flex items-center gap-3 py-2 min-h-14">
                   <IconTile name={s.kind === 'Tools' ? 'handyman' : s.kind === 'Parts' ? 'drop' : s.kind === 'Bills' ? 'receipt' : 'storefront'} tint={s.kind === 'Tools' ? 'blue' : s.kind === 'Parts' ? 'orange' : s.kind === 'Bills' ? 'violet' : 'amber'} />
                   <span className="flex-1"><span className="block">{s.label}</span><span className="block text-sm text-muted">{s.kind}{s.vehicleId ? ` · ${vName(s.vehicleId)}` : ''}</span></span>
                   <b className="tabular">{gbp(s.amount)}</b>
-                </Link></li>
+                </OpenLink></li>
               ))}
             </ul>
           </div>

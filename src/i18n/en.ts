@@ -837,5 +837,10 @@ export const en = {
   "Tap a figure to change it.": "Tap a figure to change it.",
   "{n} of these": "{n} of these",
   "{n} things": { one: "{n} thing", other: "{n} things" },
+  "Cost added": "Cost added",
+  "Deleted": "Deleted",
+  "Added to Owned": "Added to Owned",
+  "Added to Shopping": "Added to Shopping",
+  "Reminder added": "Reminder added",
 } satisfies Record<string, Entry>
 export type Key = keyof typeof en

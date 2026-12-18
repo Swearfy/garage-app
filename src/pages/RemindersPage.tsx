@@ -1,3 +1,4 @@
+import { openForm } from '../components/FormSheet'
 import { useNavigate } from 'react-router'
 import { notificationsAvailable } from '../lib/remindersNotify'
 import { useReminderView } from '../lib/remindersView'
@@ -25,7 +26,7 @@ export function RemindersPage() {
 
   return (
     <>
-      <TopBar title={tr('Reminders')} sub={all ? (due.length ? `${due.length} due soon` : tr("Nothing due soon")) : undefined} add={{ to: `/reminders/new${q}`, label: tr('Add') }} />
+      <TopBar title={tr('Reminders')} sub={all ? (due.length ? `${due.length} due soon` : tr("Nothing due soon")) : undefined} add={{ onClick: () => openForm({ kind: 'reminder', q: Object.fromEntries(new URLSearchParams(q)) }), label: tr('Add') }} />
       {all?.length === 0 && <EmptyState title={tr('No reminders yet')} text={tr('Open a vehicle to add its MOT, tax and insurance dates and pick service reminders.')} />}
       {showChips && <FilterChips label={tr('Vehicle')} value={current} onChange={pick} options={chips} />}
 

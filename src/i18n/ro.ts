@@ -838,4 +838,9 @@ export const ro: Record<Key, Entry> = {
   "Tap a figure to change it.": "Atinge o cifră ca s-o schimbi.",
   "{n} of these": "{n} la fel",
   "{n} things": { one: "{n} lucru", few: "{n} lucruri", other: "{n} de lucruri" },
+  "Cost added": "Cost adăugat",
+  "Deleted": "Șters",
+  "Added to Owned": "Adăugat la Le am",
+  "Added to Shopping": "Adăugat la Cumpărături",
+  "Reminder added": "Memento adăugat",
 }

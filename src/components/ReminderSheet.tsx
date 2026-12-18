@@ -6,6 +6,7 @@ import { syncNotifications } from '../lib/remindersNotify'
 import { InlineText, Sheet, saveWithUndo, showToast } from './inplace'
 import { ReminderIcon } from './ReminderIcon'
 import { SheetActions } from './ui'
+import { openForm } from './FormSheet'
 import { locale } from '../i18n'
 import { tr } from '../i18n'
 
@@ -73,7 +74,7 @@ export function ReminderSheet({ id, onClose }: { id: string | null; onClose: () 
 
       <SheetActions actions={[
         { label: r.off ? 'Turn back on' : 'Not needed', icon: 'bellOff', onClick: () => save({ off: r.off ? undefined : true }) },
-        { label: tr('More details'), icon: 'tune', to: `/reminders/${r.id}`, onClick: onClose },
+        { label: tr('More details'), icon: 'tune', onClick: () => { onClose(); openForm({ kind: 'reminder', id: r.id }, true) } },
       ]} onDelete={async () => {
         const before = r
         onClose()

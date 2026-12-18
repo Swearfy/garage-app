@@ -1,5 +1,6 @@
+import { OpenLink } from '../components/FormSheet'
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { useNavigate, useParams } from 'react-router'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, gbp, newId, now, quickLookKeys, type Vehicle } from '../db'
 import { InlineText, MoreMenu, saveWithUndo } from '../components/inplace'
@@ -212,10 +213,10 @@ function VehicleSpending({ vehicleId }: { vehicleId: string }) {
       {d.mine.length === 0 ? <p className="mx-4 mb-3 text-muted">{tr('Nothing bought for this vehicle yet this year.')}</p> : (
         <ul className="mx-4 divide-y divide-neutral">
           {d.mine.slice(0, 7).map((s) => (
-            <li key={`${s.kind}-${s.id}`}><Link to={s.link} className="flex justify-between gap-3 py-2 min-h-12 items-center">
+            <li key={`${s.kind}-${s.id}`}><OpenLink to={s.link} className="flex justify-between gap-3 py-2 min-h-12 items-center">
               <span><span className="block">{s.label}</span><span className="block text-sm text-muted">{s.kind === 'Bills' ? tr("Running cost") : s.kind} · {new Date(s.day).toLocaleDateString(locale(), { day: 'numeric', month: 'short' })}</span></span>
               <b className="tabular">{gbp(s.amount)}</b>
-            </Link></li>
+            </OpenLink></li>
           ))}
         </ul>
       )}

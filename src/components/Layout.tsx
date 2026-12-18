@@ -1,10 +1,10 @@
 import { ToastHost } from './inplace'
 import { ReminderSheetHost } from './ReminderSheet'
+import { FormSheetHost } from './FormSheet'
 import { useTrackHistory } from '../lib/backStack'
-import { useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import { useScrollKeep } from '../lib/scrollKeep'
-import { JotDown } from './JotDown'
+import { JotDown, closeJotDown, openJotDown, useJotDown } from './JotDown'
 import { Icon, type IconName } from './Icon'
 import { tr } from '../i18n'
 import { exitDemo, inDemo } from '../lib/demoMode'
@@ -19,7 +19,7 @@ export function Layout() {
   useTrackHistory()
   const here = useLocation().pathname
   useScrollKeep()
-  const [jot, setJot] = useState(false)
+  const jot = useJotDown()
   return (
     <div className="min-h-dvh flex flex-col bg-base-100 text-base-content">
       <a href="#main" className="skip-link" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus() }}>{tr('Skip to content')}</a>
@@ -52,16 +52,17 @@ export function Layout() {
             </li>
           ))}
           <li className="min-w-0">
-            <button type="button" className="nav-item w-full" onClick={() => setJot(true)}>
+            <button type="button" className="nav-item w-full" onClick={() => openJotDown()}>
               <span className="nav-pill bg-primary text-primary-content"><Icon name="add" /></span>
               <span className="nav-label">{tr('Jot down')}</span>
             </button>
           </li>
         </ul>
       </nav>
-      <JotDown open={jot} onClose={() => setJot(false)} />
+      <JotDown open={!!jot} preset={jot?.vid} onClose={closeJotDown} />
       <ToastHost />
       <ReminderSheetHost />
+      <FormSheetHost />
     </div>
   )
 }

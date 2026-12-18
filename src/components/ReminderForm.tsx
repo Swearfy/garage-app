@@ -1,35 +1,33 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db'
 import { blankReminder, kindLabel, soonWindow, type Payment, type Reminder, type ReminderKind } from '../lib/reminders'
 import { syncNotifications } from '../lib/remindersNotify'
 import { presets } from '../lib/remindersPresets'
 import { newTemplateKey, toMiles, upsertTemplates } from '../lib/remindersTemplates'
-import { TopBar, Field, ConfirmDialog, NotConfirmed } from '../components/ui'
+import { Field, NotConfirmed } from './ui'
+import { showToast } from './inplace'
+import { openReminder } from './ReminderSheet'
+import type { FormProps } from './FormSheet'
 import { locale } from '../i18n'
 import { tr } from '../i18n'
 import { similarName } from '../lib/dupes'
-import { useDiscardGuard } from '../lib/discardGuard'
 
 const kinds: ReminderKind[] = ['mot', 'tax', 'insurance', 'service', 'mileage', 'other']
 const num = (s: string) => (s.trim() === '' ? undefined : Number(s))
 const str = (n?: number) => n?.toString() ?? ''
 
-export function ReminderEditPage() {
-  const guard = useDiscardGuard() // Mark (Anya S2)
-  const { id } = useParams()
-  const [params] = useSearchParams()
-  const navigate = useNavigate()
+/** Mark (edit in place step 4): the full reminder form, now a sheet (FormSheetHost). The quick view is ReminderSheet. */
+export function ReminderForm({ id, q, done, guard }: FormProps) {
+  const params = { get: (k: string) => q[k] }
   const existing = useLiveQuery(() => (id ? db.reminders.get(id) : undefined), [id])
   const vehicles = useLiveQuery(() => db.vehicles.filter((v) => !v.archived).toArray(), [])
   const [r, setR] = useState<Reminder>(() => blankReminder((params.get('kind') as ReminderKind) ?? 'mot', params.get('vehicle') ?? undefined))
-  const [confirmDelete, setConfirmDelete] = useState(false)
   const [savedTpl, setSavedTpl] = useState('')
   const sameVehicle = useLiveQuery(() => db.reminders.toArray(), [])
   useEffect(() => { if (existing) setR(existing) }, [existing])
 
-  if (id && existing === undefined) return <TopBar title={tr('Reminder')} back="/reminders" />
+  if (id && existing === undefined) return null
   const set = (patch: Partial<Reminder>) => setR((x) => ({ ...x, ...patch }))
   const v = vehicles?.find((x) => x.id === r.vehicleId)
   const unit = v?.unit === 'km' ? 'km' : 'miles'
@@ -44,7 +42,6 @@ export function ReminderEditPage() {
   ].filter(Boolean).join(tr(' or ')) }) + (repeats && (r.every || r.everyMonths) ? tr(' (about a fifth of the interval, never more than this)') : '') + '.'
   // Duplicates are allowed: warn once, saving adds another.
   const twin = !id && r.title.trim().length > 1 ? sameVehicle?.find((x) => x.vehicleId === r.vehicleId && similarName(x.title, r.title)) : undefined
-  const back = r.vehicleId ? `/garage/${r.vehicleId}` : '/reminders'
 
   function setKind(kind: ReminderKind) {
     const wasDefault = !r.title || r.title === kindLabel[r.kind]
@@ -55,19 +52,21 @@ export function ReminderEditPage() {
     e.preventDefault()
     await db.reminders.put({ ...r, title: r.title.trim(), notes: r.notes?.trim() || undefined, updatedAt: now() })
     void syncNotifications()
-    navigate(back, { replace: true })
+    done()
+    showToast(id ? tr('Saved') : tr('Reminder added'))
   }
   async function remove() {
-    await db.reminders.delete(r.id)
+    const before = existing
+    if (!before) return
+    guard.release(); done()
+    await db.reminders.delete(before.id)
     void syncNotifications()
-    navigate(back)
+    showToast(tr('Deleted'), async () => { await db.reminders.put(before); void syncNotifications() })
   }
 
   return (
     <>
-      <TopBar title={id ? tr("Edit reminder") : tr("Add reminder")} back={back} />
-      <form onInput={guard.touch} onChange={guard.touch} onSubmit={(e) => { guard.release(); void save(e) }} className="px-4 pt-2">
-        {guard.dialog}
+      <form onInput={guard.touch} onChange={guard.touch} onSubmit={(e) => { guard.release(); void save(e) }} className="pb-2">
         <Field label={tr('Type')}>
           <select className="select w-full" value={r.kind} onChange={(e) => setKind(e.target.value as ReminderKind)}>
             {kinds.map((k) => <option key={k} value={k}>{k === 'service' ? tr("Service or check (by miles or months)") : kindLabel[k]}</option>)}
@@ -79,7 +78,7 @@ export function ReminderEditPage() {
             {vehicles?.map((x) => <option key={x.id} value={x.id}>{x.nickname}</option>)}
           </select>
         </Field>
-        {twin && <p role="status" className="rounded-xl bg-base-300 p-3 mb-5">{tr('You already have {x}.', { x: twin.title })} <Link className="link font-bold" to={`/reminders/${twin.id}`}>{tr('Open that one')}</Link>. {tr('Saving adds another.')}</p>}
+        {twin && <p role="status" className="rounded-xl bg-base-300 p-3 mb-5">{tr('You already have {x}.', { x: twin.title })} <button type="button" className="link font-bold min-h-11" onClick={() => { guard.release(); done(); setTimeout(() => openReminder(twin.id), 150) }}>{tr('Open that one')}</button>. {tr('Saving adds another.')}</p>}
         <Field label={tr('Name')} hint={isService ? tr("e.g. Oil and filter.") : undefined}>
           <input className="input w-full" required value={r.title} onChange={(e) => set({ title: e.target.value })} />
         </Field>
@@ -153,7 +152,7 @@ export function ReminderEditPage() {
           <textarea className="textarea w-full" rows={3} value={r.notes ?? ''} onChange={(e) => set({ notes: e.target.value })} />
         </Field>
         <p role="status" className="text-sm text-muted mb-2">{savedTpl}</p>
-        <div className="flex flex-wrap gap-2 mb-6">
+        <div className="flex flex-wrap gap-[10px] mb-2">
           <button type="submit" className="btn btn-primary">{tr('Save')}</button>
           {isService && v && (r.every || r.everyMonths) && r.title.trim() && (
             <button type="button" className="btn btn-tonal" onClick={async () => {
@@ -163,11 +162,9 @@ export function ReminderEditPage() {
               setSavedTpl('Saved as your template. It shows first when you add service reminders.')
             }}>{tr('Save as my template')}</button>
           )}
-          {id && <button type="button" className="btn btn-text" onClick={() => setConfirmDelete(true)}>{tr('Delete')}</button>}
+          {id && <button type="button" className="btn btn-text" onClick={() => void remove()}>{tr('Delete')}</button>}
         </div>
       </form>
-      <ConfirmDialog open={confirmDelete} title={tr('Delete this reminder?')} text={`“${r.title}” will be removed. This can't be undone.`}
-        confirm="Delete" onConfirm={() => { guard.release(); void remove() }} onCancel={() => setConfirmDelete(false)} />
     </>
   )
 }

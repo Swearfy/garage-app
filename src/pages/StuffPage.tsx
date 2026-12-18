@@ -4,7 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, gbp, newId, now, today, type Tool } from '../db'
 import { TopBar, Tabs, FilterChips, EmptyState, useRemembered } from '../components/ui'
 import { Icon } from '../components/Icon'
-import { KitItemSheet } from '../components/KitItemSheet'
+import { openForm, openKitItem } from '../components/FormSheet'
 import { IconTile } from '../components/IconTile'
 import { addAmount, buyItem, buyLines, kindOf, lookOf, priceOf, shoppingTotal, statusOf, toneClass, tracked, type ShopLine } from '../lib/stuff'
 import { tr } from '../i18n'
@@ -33,7 +33,6 @@ export function StuffPage() {
   const [maybeKind, setMaybeKind] = useState<'all' | HaveKind>('all')
   const [toJob, setToJob] = useState('')
   const [sheet, setSheet] = useState<{ line: Line; paid: string; amount: string; sure?: boolean } | null>(null)
-  const [itemId, setItemId] = useState<string | null>(null)
   const tools = useLiveQuery(() => db.tools.toArray(), [])
   const jobs = useLiveQuery(() => db.jobs.toArray(), [])
   const vehicles = useLiveQuery(() => db.vehicles.toArray(), [])
@@ -108,7 +107,7 @@ export function StuffPage() {
     return (
       <li key={t.id}>
         {/* Mark (Anya 22:45): a Kit item opens as a sheet; details edit in place. */}
-        <button type="button" onClick={() => setItemId(t.id)} className="w-full text-left flex items-center gap-3 min-h-16 py-2">
+        <button type="button" onClick={() => openKitItem(t.id)} className="w-full text-left flex items-center gap-3 min-h-16 py-2">
           {rowBody(t, t.name, [st.text, t.ownedDetail].filter(Boolean).join(' · '), st.tone)}
           {twins(t) > 1 && <span className="shrink-0 rounded-md bg-base-300 px-2 py-0.5 text-sm font-bold">{tr('{n} of these', { n: twins(t) })}</span>}
           <Icon name="chevron" />
@@ -119,7 +118,7 @@ export function StuffPage() {
 
   return (
     <>
-      <TopBar title={tr('Kit')} search={false} back={tab === 'buy' && later ? '/stuff?tab=buy' : undefined} add={{ to: `/stuff/new?state=${tab === 'buy' ? 'wishlist' : 'owned'}&kind=${tab === 'have' && haveKind !== 'all' ? haveKind : 'tool'}`, label: tr('Add') }} />
+      <TopBar title={tr('Kit')} search={false} back={tab === 'buy' && later ? '/stuff?tab=buy' : undefined} add={{ onClick: () => openForm({ kind: 'item', q: { state: tab === 'buy' ? 'wishlist' : 'owned', kind: tab === 'have' && haveKind !== 'all' ? haveKind : 'tool' } }), label: tr('Add') }} />
       <Tabs label={tr('Show')} value={tab} onChange={pick} options={[{ value: 'buy', label: tr('Shopping'), count: countsTab.buy }, { value: 'have', label: tr('Owned'), count: countsTab.have }]} />
       {tab === 'have' && <FilterChips label={tr('Kind')} value={haveKind} onChange={(k) => { setHaveKind(k); if (params.get('kind')) navigate(`/stuff?tab=${tab}`, { replace: true }) }} options={[{ value: 'all', label: tr('All') }, { value: 'tool', label: tr('Tools') }, { value: 'material', label: tr('Materials') }]} />}
       <div className={`px-4 mb-3 grid gap-2 ${tab === 'have' && haveKind === 'tool' ? 'grid-cols-[1fr_auto]' : ''}`}>
@@ -257,7 +256,7 @@ export function StuffPage() {
               )}
               {sheet.line.maybe && sheet.line.item && <button type="button" className="btn btn-tonal" onClick={async () => { await db.tools.update(sheet.line.item!.id, { later: false, updatedAt: now() }); setSheet(null) }}><Icon name="cart" />{tr('Move to Shopping')}</button>}
               {!sheet.line.maybe && sheet.line.item?.state === 'wishlist' && !sheet.line.short && <button type="button" className="btn btn-tonal" onClick={async () => { await db.tools.update(sheet.line.item!.id, { later: true, updatedAt: now() }); setSheet(null) }}>{tr('Maybe someday')}</button>}
-              {sheet.line.item && <button type="button" className="btn btn-tonal" onClick={() => { const i = sheet.line.item!.id; setSheet(null); setItemId(i) }}>{tr('Item details')}</button>}
+              {sheet.line.item && <button type="button" className="btn btn-tonal" onClick={() => { const i = sheet.line.item!.id; setSheet(null); openKitItem(i, true) }}>{tr('Item details')}</button>}
               {sheet.line.job && <Link to={`/jobs/${sheet.line.job.id}?tab=ready`} className="btn btn-tonal">{tr('Open job')}</Link>}
               {sheet.line.short == null && (sheet.line.low
                 ? <button type="button" className="btn btn-ghost" onClick={() => removeLine(sheet.line)}>{tr('Not low any more')}</button>
@@ -267,7 +266,6 @@ export function StuffPage() {
           </div>
         </div>
       )}
-      <KitItemSheet id={itemId} onClose={() => setItemId(null)} />
     </>
   )
 }

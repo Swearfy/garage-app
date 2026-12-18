@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, newId, now } from '../db'
@@ -7,8 +7,16 @@ import { matchStuff } from '../lib/stuff'
 import { Sheet } from './inplace'
 import { tr } from '../i18n'
 
+// Mark 18 Dec: one Jot down for the app, so "Add job" on a vehicle opens it with that vehicle picked.
+let jotOpen: { vid?: string } | null = null
+const jsubs = new Set<() => void>()
+const jemit = () => jsubs.forEach((f) => f())
+export function openJotDown(vehicleId?: string) { jotOpen = { vid: vehicleId }; jemit() }
+export function closeJotDown() { jotOpen = null; jemit() }
+export function useJotDown() { return useSyncExternalStore((f) => { jsubs.add(f); return () => jsubs.delete(f) }, () => jotOpen) }
+
 /** Mark v9: "Jot down" bottom sheet (Anya v3 item 2). An idea lands on a board's Ideas; something to buy lands on To buy. */
-export function JotDown({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function JotDown({ open, preset, onClose }: { open: boolean; preset?: string; onClose: () => void }) {
   const loc = useLocation()
   const nav = useNavigate()
   const vehicles = useLiveQuery(() => db.vehicles.orderBy('nickname').filter((v) => !v.archived).toArray(), [])
@@ -22,9 +30,9 @@ export function JotDown({ open, onClose }: { open: boolean; onClose: () => void 
   // Opened from a vehicle page: that vehicle is preselected.
   useEffect(() => {
     if (!open) return
-    setVid(((id) => (id === 'general' ? '' : id))(loc.pathname.match(/^\/garage\/([^/]+)$/)?.[1] ?? ''))
+    setVid(preset ?? ((id) => (id === 'general' ? '' : id))(loc.pathname.match(/^\/garage\/([^/]+)$/)?.[1] ?? ''))
     setText(''); setKind('idea')
-  }, [open, loc.pathname])
+  }, [open, preset, loc.pathname])
 
   if (!open) return null
   const vName = vehicles?.find((v) => v.id === vid)?.nickname

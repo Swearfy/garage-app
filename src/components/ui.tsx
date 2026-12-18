@@ -15,7 +15,7 @@ export function TopBar({ title, back, action, search = false, add, sub, parent }
   /** Anya 22:45: the bar shows the parent's name (a back link), the page puts its own H1 below. */
   parent?: boolean
   /** The page's main "add", shown as a text action top right (replaces the floating button). */
-  add?: { to: string; label: string }
+  add?: { to?: string; onClick?: () => void; label: string }
   /** Optional muted line under a tab title, e.g. "3 vehicles · 1 thing due". */
   sub?: string
 }) {
@@ -30,7 +30,9 @@ export function TopBar({ title, back, action, search = false, add, sub, parent }
           : <h1 className={`flex-1 truncate ${back ? 'text-xl font-bold' : 'page-title'}`}>{title}</h1>}
         {search && <Link to="/search" className="btn btn-ghost btn-circle print:hidden" aria-label={tr('Search')}><Icon name="search" /></Link>}
         {action}
-        {add && <Link to={add.to} className="btn btn-text px-3"><Icon name="add" />{add.label}</Link>}
+        {add && (add.to
+          ? <Link to={add.to} className="btn btn-text px-3"><Icon name="add" />{add.label}</Link>
+          : <button type="button" onClick={add.onClick} className="btn btn-text px-3"><Icon name="add" />{add.label}</button>)}
       </div>
       {sub && !back && <p className="text-muted px-4 -mt-1 pb-2">{sub}</p>}
     </header>

@@ -1,3 +1,4 @@
+import { openForm } from './FormSheet'
 import { Link } from 'react-router'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db'
@@ -43,7 +44,7 @@ export function ReminderList({ vehicleId }: { vehicleId: string }) {
       {list.length > due.length + MAX_ROWS && <div className="card bg-base-200 mb-3"><LinkRow to={`/reminders?vehicle=${vehicleId}`}>{tr('All reminders for this vehicle')}</LinkRow></div>}
       {/* AN16: add actions are rows in one card (icon, label, chevron), never mixed-width buttons. */}
       <ul className="card bg-base-200 divide-y divide-neutral">
-        <li><Link to={`/reminders/new?vehicle=${vehicleId}&kind=mot`} className={rowCls}><Icon name="event" /><span className="flex-1">{tr('Add MOT, tax or insurance')}</span><Icon name="chevron" /></Link></li>
+        <li><button type="button" onClick={() => openForm({ kind: 'reminder', q: { vehicle: vehicleId, kind: 'mot' } })} className={`${rowCls} w-full text-left`}><Icon name="event" /><span className="flex-1">{tr('Add MOT, tax or insurance')}</span><Icon name="chevron" /></button></li>
         <li><Link to={`/garage/${vehicleId}/reminders/suggest`} className={rowCls}><Icon name="add" /><span className="flex-1">{tr('Add service reminders')}</span><Icon name="chevron" /></Link></li>
         {!list.some((x) => x.r.kind === 'mileage') && (
           <li><button className={`${rowCls} w-full text-left`} onClick={async () => { await db.reminders.add(blankReminder('mileage', vehicleId)); void syncNotifications() }}>

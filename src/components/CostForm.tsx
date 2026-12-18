@@ -1,10 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { useNavigate, useParams } from 'react-router'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, newId, now, today, type ExtraSpend } from '../db'
-import { TopBar, Field, ConfirmDialog, Segmented } from '../components/ui'
+import { Field, Segmented } from './ui'
+import { showToast } from './inplace'
+import type { FormProps } from './FormSheet'
 import { tr } from '../i18n'
-import { useDiscardGuard } from '../lib/discardGuard'
 
 type Kind = ExtraSpend['kind']
 const kinds: { value: Kind; label: string }[] = [
@@ -12,11 +12,8 @@ const kinds: { value: Kind; label: string }[] = [
   { value: 'Garage work', label: tr('Garage') }, { value: 'Bills', label: tr('Bills') },
 ]
 
-/** Mark (review #1): log a one-off cost without making a job, e.g. chain lube or a garage bill. */
-export function CostEditPage() {
-  const guard = useDiscardGuard() // Mark (Anya S2)
-  const { id } = useParams()
-  const nav = useNavigate()
+/** Mark (review #1): log a one-off cost (a sheet since 18 Dec, opened with openForm({ kind: 'cost' })) without making a job, e.g. chain lube or a garage bill. */
+export function CostForm({ id, done, guard }: FormProps) {
   const existing = useLiveQuery(() => (id ? db.spends.get(id) : undefined), [id])
   const vehicles = useLiveQuery(() => db.vehicles.orderBy('nickname').toArray(), [])
   const projects = useLiveQuery(() => db.projects.toArray(), [])
@@ -26,7 +23,6 @@ export function CostEditPage() {
   const [kind, setKind] = useState<Kind>('Parts')
   const [vehicleId, setVehicleId] = useState('')
   const [projectId, setProjectId] = useState('')
-  const [confirmDelete, setConfirmDelete] = useState(false)
 
   useEffect(() => {
     if (!existing) return
@@ -47,16 +43,22 @@ export function CostEditPage() {
       createdAt: existing?.createdAt ?? now(), updatedAt: now(),
     }
     await db.spends.put(rec)
-    nav('/spending', { replace: true })
+    done()
+    showToast(id ? tr('Saved') : tr('Cost added'))
+  }
+  async function remove() {
+    if (!existing) return
+    const before = existing
+    guard.release(); done()
+    await db.spends.delete(before.id)
+    showToast(tr('Deleted'), () => db.spends.put({ ...before, updatedAt: now() }))
   }
 
   return (
     <>
-      <TopBar title={id ? tr("Edit cost") : tr("Add a cost")} back="/spending" search={false} />
-      <form onInput={guard.touch} onChange={guard.touch} onSubmit={(e) => { guard.release(); void save(e) }} className="px-4 pb-8">
-        {guard.dialog}
+      <form onInput={guard.touch} onChange={guard.touch} onSubmit={(e) => { guard.release(); void save(e) }} className="pb-2">
         <Field label={tr('What was it?')} hint={tr('For example: chain lube, garage bill for brakes.')}>
-          <input className="input w-full" required value={label} onChange={(e) => setLabel(e.target.value)} autoFocus={!id} />
+          <input className="input w-full" required value={label} onChange={(e) => setLabel(e.target.value)}  />
         </Field>
         <Field label={tr('Amount in £')}>
           <input className="input w-full tabular" required inputMode="decimal" type="number" step="0.01" min="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
@@ -79,14 +81,11 @@ export function CostEditPage() {
             </select>
           </Field>
         )}
-        <div className="flex flex-wrap gap-2 mt-2">
+        <div className="flex flex-wrap gap-[10px] mt-2">
           <button type="submit" className="btn btn-primary min-h-12">{tr('Save cost')}</button>
-          {id && <button type="button" className="btn btn-ghost text-error min-h-12" onClick={() => setConfirmDelete(true)}>{tr('Delete')}</button>}
+          {id && <button type="button" className="btn btn-ghost text-error min-h-12" onClick={() => void remove()}>{tr('Delete')}</button>}
         </div>
       </form>
-      <ConfirmDialog open={confirmDelete} title={tr('Delete this cost?')} text={tr('It comes off your spending totals.')} confirm="Delete"
-        onCancel={() => setConfirmDelete(false)}
-        onConfirm={async () => { guard.release(); if (id) await db.spends.delete(id); nav('/spending', { replace: true }) }} />
     </>
   )
 }
