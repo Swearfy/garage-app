@@ -6,6 +6,7 @@ import { NavLink, Outlet } from 'react-router'
 import { JotDown } from './JotDown'
 import { Icon, type IconName } from './Icon'
 import { tr } from '../i18n'
+import { exitDemo, inDemo } from '../lib/demoMode'
 
 const sections: { to: string; label: string; icon: IconName; active: IconName; end?: boolean }[] = [
   { to: '/', label: tr('Garage'), icon: 'garage', active: 'garageFill', end: true },
@@ -20,6 +21,12 @@ export function Layout() {
     <div className="min-h-dvh flex flex-col bg-base-100 text-base-content">
       <a href="#main" className="skip-link" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus() }}>{tr('Skip to content')}</a>
 
+      {inDemo && (
+        <div role="status" className="bg-base-300 px-4 py-2 flex items-center gap-3 mx-auto w-full max-w-2xl">
+          <span className="flex-1 min-w-0 text-sm">{tr('Demo: made-up data. Your own data is untouched.')}</span>
+          <button type="button" className="btn btn-sm btn-primary" onClick={exitDemo}>{tr('Exit demo')}</button>
+        </div>
+      )}
       <main id="main" tabIndex={-1} className="flex-1 mx-auto w-full max-w-2xl pb-44">
         <Outlet />
       </main>

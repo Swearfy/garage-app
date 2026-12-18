@@ -4,7 +4,7 @@ import { TopBar } from '../components/ui'
 import { buildBackup, backupFileName, restoreBackup } from '../lib/export'
 import { canPickFolder, forgetVaultFolder, pickVaultFolder, reconnectVaultFolder, rescanVault, vaultFolder, vaultZip } from '../lib/vault'
 import { today } from '../db'
-import { clearDemo, hasDemo, loadDemo } from '../lib/demo'
+import { enterDemo, exitDemo, inDemo } from '../lib/demoMode'
 import { hasPersonal } from '../lib/personal'
 import { CURRENCIES, LANGS, currency, lang, saveLangSettings } from '../i18n'
 import { loadSettings, saveSettings, type Settings, type ThemeChoice, type TextSize } from '../settings'
@@ -42,8 +42,6 @@ export function SettingsPage() {
     setTimeout(() => URL.revokeObjectURL(a.href), 10000)
     setBackupMsg(`Backup made: ${a.download} (${Math.round(blob.size / 1024)} KB). If nothing downloaded, this screen can't save files; use the app on your phone or PC.`)
   }
-  const [demo, setDemo] = useState(false)
-  useEffect(() => { void hasDemo().then(setDemo) }, [])
   const update = (next: Settings) => { setS(next); saveSettings(next) }
   // Mark: Obsidian-style vault
   const [vault, setVault] = useState<{ name: string; ok: boolean } | undefined>()
@@ -144,11 +142,11 @@ export function SettingsPage() {
       </section>
 
       <section aria-labelledby="demo-h" className="bg-base-200 rounded-box p-4 mt-4">
-        <h2 id="demo-h" className="text-lg font-bold mb-1">{tr('Demo data')}</h2>
-        <p className="mb-3">{tr('Made-up vehicles, jobs, kit and reminders so you can see how the app works. Clearing removes only the demo items, never yours.')}</p>
-        {demo
-          ? <button className="btn btn-outline" onClick={async () => { await clearDemo(); setDemo(false) }}>{tr('Clear demo data')}</button>
-          : <button className="btn btn-outline" onClick={async () => { await loadDemo(); setDemo(true) }}>{tr('Try with demo data')}</button>}
+        <h2 id="demo-h" className="text-lg font-bold mb-1">{tr('Demo')}</h2>
+        <p className="mb-3">{tr('Try the app with made-up vehicles, jobs, kit and reminders in a separate space. Your own data is never touched, and exiting throws the demo away.')}</p>
+        {inDemo
+          ? <button className="btn btn-primary" onClick={exitDemo}>{tr('Exit demo')}</button>
+          : <button className="btn btn-outline" onClick={enterDemo}>{tr('Try the demo')}</button>}
       </section>
 
       {/* Mao: import entry. Only when this copy has src/personal/ (the owner's own notes, never on GitHub). */}
