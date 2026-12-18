@@ -5,7 +5,9 @@ import { db, gbp, now, today, type Tool } from '../db'
 import { kindOf, kindWord, linkOf, lookOf, priceOf, shopOf, statusOf, toneClass } from '../lib/stuff'
 import { InlineText, Sheet, saveWithUndo, showToast } from './inplace'
 import { IconTile } from './IconTile'
+import { SheetActions } from './ui'
 import { Icon } from './Icon'
+import { tr } from '../i18n'
 
 /**
  * Mark (Anya 22:45, "Where a sheet is still better: a Kit item's details"): tapping a Kit row opens this sheet.
@@ -34,68 +36,67 @@ export function KitItemSheet({ id, onClose }: { id: string | null; onClose: () =
         <IconTile name={look[0]} tint={look[1]} size={48} />
         <span className="flex-1 min-w-0">
           <span className="block text-lg font-bold">
-            <InlineText label="Name" value={t.name} onSave={(v) => { if (v) return save({ name: v }) }} inputClass="text-lg font-bold" />
+            <InlineText label={tr('Name')} value={t.name} onSave={(v) => { if (v) return save({ name: v }) }} inputClass="text-lg font-bold" />
           </span>
           <span className={`block font-bold ${toneClass[st.tone]}`}>{st.text}{t.ownedDetail ? <span className="font-normal text-muted"> · {t.ownedDetail}</span> : null}</span>
         </span>
       </div>
 
       <div className="flex flex-wrap gap-[10px] mb-4">
-        {t.state === 'wishlist' && <button type="button" className="btn btn-primary" onClick={() => save({ state: 'owned', wishStatus: undefined, later: undefined, boughtAt: t.boughtAt ?? today() }, 'Moved to Owned')}><Icon name="check" />I own it now</button>}
+        {t.state === 'wishlist' && <button type="button" className="btn btn-primary" onClick={() => save({ state: 'owned', wishStatus: undefined, later: undefined, boughtAt: t.boughtAt ?? today() }, 'Moved to Owned')}><Icon name="check" />{tr('I own it now')}</button>}
         {kindOf(t) === 'tool' && t.state === 'owned' && (
           t.lentTo
-            ? <button type="button" className="btn btn-tonal" onClick={() => save({ lentTo: undefined }, 'Got it back')}>Got it back</button>
+            ? <button type="button" className="btn btn-tonal" onClick={() => save({ lentTo: undefined }, 'Got it back')}>{tr('Got it back')}</button>
             : lendTo == null
-              ? <button type="button" className="btn btn-tonal" onClick={() => setLendTo('')}>Lend it</button>
-              : <form className="flex gap-2 w-full" onSubmit={(e) => { e.preventDefault(); if (lendTo.trim()) { void save({ lentTo: { name: lendTo.trim(), since: today() } }, `Lent to ${lendTo.trim()}`); setLendTo(null) } }}>
-                  <input className="input flex-1" aria-label="Lent to (name)" placeholder="Who has it?" autoFocus value={lendTo} onChange={(e) => setLendTo(e.target.value)} />
-                  <button className="btn btn-primary">Save</button>
+              ? <button type="button" className="btn btn-tonal" onClick={() => setLendTo('')}>{tr('Lend it')}</button>
+              : <form className="flex gap-2 w-full items-end" onSubmit={(e) => { e.preventDefault(); if (lendTo.trim()) { void save({ lentTo: { name: lendTo.trim(), since: today() } }, `Lent to ${lendTo.trim()}`); setLendTo(null) } }}>
+                  <label className="flex-1"><span className="block text-sm font-bold mb-1">{tr('Lent to')}</span>
+                  <input className="input w-full" placeholder={tr('e.g. Dave')} autoFocus value={lendTo} onChange={(e) => setLendTo(e.target.value)} /></label>
+                  <button className="btn btn-primary">{tr('Save')}</button>
                 </form>
         )}
         {kindOf(t) === 'material' && t.keepStocked && t.state === 'owned' && (
-          <button type="button" aria-pressed={!!t.low} className="btn btn-tonal" onClick={() => save({ low: !t.low })}>{t.low ? 'Not low any more' : 'Running low'}</button>
+          <button type="button" aria-pressed={!!t.low} className="btn btn-tonal" onClick={() => save({ low: !t.low })}>{t.low ? tr("Not low any more") : tr("Running low")}</button>
         )}
-        {linkOf(t) && <a className="btn btn-tonal" href={linkOf(t)} target="_blank" rel="noreferrer"><Icon name="cart" />Open link</a>}
+        {linkOf(t) && <a className="btn btn-tonal" href={linkOf(t)} target="_blank" rel="noreferrer"><Icon name="cart" />{tr('Open link')}</a>}
       </div>
 
-      <dl className="card bg-base-100 px-4 mb-4 divide-y divide-neutral">
+      <dl className="mb-4 divide-y divide-neutral border-y border-neutral">
         {rows.map(([label, key, value, ph]) => (
           <div key={key} className="flex items-center gap-3 min-h-12">
             <dt className="text-muted w-[110px] shrink-0">{label}</dt>
-            <dd className="flex-1 min-w-0"><InlineText label={label} value={value} placeholder={ph ?? 'Not added'} onSave={(v) => save({ [key]: v || undefined } as Partial<Tool>)} /></dd>
+            <dd className="flex-1 min-w-0"><InlineText label={label} value={value} placeholder={ph ?? tr("Not added")} onSave={(v) => save({ [key]: v || undefined } as Partial<Tool>)} /></dd>
           </div>
         ))}
         <div className="flex items-center gap-3 min-h-12">
-          <dt className="text-muted w-[110px] shrink-0">Usual price</dt>
-          <dd className="flex-1 min-w-0"><InlineText label="Usual price" value={priceOf(t) != null ? String(priceOf(t)) : ''} placeholder="Not added" format={(v) => gbp(Number(v))}
+          <dt className="text-muted w-[110px] shrink-0">{tr('Usual price')}</dt>
+          <dd className="flex-1 min-w-0"><InlineText label={tr('Usual price')} value={priceOf(t) != null ? String(priceOf(t)) : ''} placeholder={tr('Not added')} format={(v) => gbp(Number(v))}
             onSave={(v) => { const n = Number(v.replace(/[£,\s]/g, '')); if (v && !(n >= 0)) return; return save({ price: v ? n : undefined, ...(t.deal ? { deal: { ...t.deal, price: undefined } } : {}) }) }} /></dd>
         </div>
         <div className="flex items-center gap-3 min-h-12">
-          <dt className="text-muted w-[110px] shrink-0">Link</dt>
-          <dd className="flex-1 min-w-0 break-all"><InlineText label="Link" value={linkOf(t)} placeholder="Paste a shop link"
+          <dt className="text-muted w-[110px] shrink-0">{tr('Link')}</dt>
+          <dd className="flex-1 min-w-0 break-all"><InlineText label={tr('Link')} value={linkOf(t)} placeholder={tr('Paste a shop link')}
             onSave={(v) => save({ url: v || undefined, ...(t.deal ? { deal: { ...t.deal, url: undefined } } : {}) })} /></dd>
         </div>
-        {t.vehicleId && <div className="flex items-center gap-3 min-h-12"><dt className="text-muted w-[110px] shrink-0">Fits</dt><dd>{vehicles?.find((v) => v.id === t.vehicleId)?.nickname}</dd></div>}
+        {t.vehicleId && <div className="flex items-center gap-3 min-h-12"><dt className="text-muted w-[110px] shrink-0">{tr('Fits')}</dt><dd>{vehicles?.find((v) => v.id === t.vehicleId)?.nickname}</dd></div>}
       </dl>
 
       <div className="mb-4">
-        <span className="block text-muted mb-1">Notes</span>
-        <InlineText multiline label="Notes" value={t.notes} placeholder="Add a note" onSave={(v) => save({ notes: v || undefined })} />
+        <span className="block text-muted mb-1">{tr('Notes')}</span>
+        <InlineText multiline label={tr('Notes')} value={t.notes} placeholder={tr('Add a note')} onSave={(v) => save({ notes: v || undefined })} />
       </div>
 
       {!!neededBy?.length && (
-        <p className="mb-4"><span className="text-muted">Needed for: </span>{neededBy.map((j, i) => <span key={j.id}>{i ? ', ' : ''}<Link className="link" to={`/jobs/${j.id}`} onClick={close}>{j.title}</Link></span>)}</p>
+        <p className="mb-4"><span className="text-muted">{tr('Needed for:')}{' '}</span>{neededBy.map((j, i) => <span key={j.id}>{i ? ', ' : ''}<Link className="link" to={`/jobs/${j.id}`} onClick={close}>{j.title}</Link></span>)}</p>
       )}
 
-      <div className="flex flex-wrap gap-[10px] pt-3 border-t border-neutral">
-        <Link className="btn btn-ghost" to={`/stuff/${t.id}?edit=1`} onClick={close}>More details</Link>
-        <button type="button" className="btn btn-ghost" onClick={async () => {
+      <SheetActions actions={[{ label: tr('More details'), icon: 'tune', to: `/stuff/${t.id}?edit=1`, onClick: close }]}
+        onDelete={async () => {
           const before = t
           close()
           await db.tools.delete(t.id)
           showToast('Deleted', () => db.tools.put({ ...before, updatedAt: now() }))
-        }}>Delete</button>
-      </div>
+        }} />
     </Sheet>
   )
 }

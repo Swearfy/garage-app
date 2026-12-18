@@ -3,11 +3,12 @@ import { useNavigate, useParams } from 'react-router'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, newId, now, today, type ExtraSpend } from '../db'
 import { TopBar, Field, ConfirmDialog, Segmented } from '../components/ui'
+import { tr } from '../i18n'
 
 type Kind = ExtraSpend['kind']
 const kinds: { value: Kind; label: string }[] = [
-  { value: 'Parts', label: 'Parts' }, { value: 'Tools', label: 'Tools' },
-  { value: 'Garage work', label: 'Garage' }, { value: 'Bills', label: 'Bills' },
+  { value: 'Parts', label: tr('Parts') }, { value: 'Tools', label: tr('Tools') },
+  { value: 'Garage work', label: tr('Garage') }, { value: 'Bills', label: tr('Bills') },
 ]
 
 /** Mark (review #1): log a one-off cost without making a job, e.g. chain lube or a garage bill. */
@@ -49,38 +50,38 @@ export function CostEditPage() {
 
   return (
     <>
-      <TopBar title={id ? 'Edit cost' : 'Add a cost'} back="/spending" search={false} />
+      <TopBar title={id ? tr("Edit cost") : tr("Add a cost")} back="/spending" search={false} />
       <form onSubmit={save} className="px-4 pb-8">
-        <Field label="What was it?" hint="For example: chain lube, garage bill for brakes.">
+        <Field label={tr('What was it?')} hint={tr('For example: chain lube, garage bill for brakes.')}>
           <input className="input w-full" required value={label} onChange={(e) => setLabel(e.target.value)} autoFocus={!id} />
         </Field>
-        <Field label="Amount in £">
+        <Field label={tr('Amount in £')}>
           <input className="input w-full tabular" required inputMode="decimal" type="number" step="0.01" min="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
         </Field>
-        <Field label="Date">
+        <Field label={tr('Date')}>
           <input className="input w-full" type="date" required value={day} max={today()} onChange={(e) => setDay(e.target.value)} />
         </Field>
-        <div className="-mx-4 mb-2"><Segmented label="Type" value={kind} onChange={setKind} options={kinds} /></div>
-        <Field label="Vehicle" hint="Optional.">
+        <div className="-mx-4 mb-2"><Segmented label={tr('Type')} value={kind} onChange={setKind} options={kinds} /></div>
+        <Field label={tr('Vehicle')} hint={tr('Optional.')}>
           <select className="select w-full" value={vehicleId} onChange={(e) => { setVehicleId(e.target.value); setProjectId('') }}>
-            <option value="">No vehicle</option>
+            <option value="">{tr('No vehicle')}</option>
             {vehicles?.map((v) => <option key={v.id} value={v.id}>{v.nickname}</option>)}
           </select>
         </Field>
         {vehicleProjects.length > 0 && (
-          <Field label="Project" hint="Optional. Counts in that project's costs.">
+          <Field label={tr('Project')} hint={tr('Optional. Counts in that project\'s costs.')}>
             <select className="select w-full" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
-              <option value="">No project</option>
+              <option value="">{tr('No project')}</option>
               {vehicleProjects.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
             </select>
           </Field>
         )}
         <div className="flex flex-wrap gap-2 mt-2">
-          <button type="submit" className="btn btn-primary min-h-12">Save cost</button>
-          {id && <button type="button" className="btn btn-ghost text-error min-h-12" onClick={() => setConfirmDelete(true)}>Delete</button>}
+          <button type="submit" className="btn btn-primary min-h-12">{tr('Save cost')}</button>
+          {id && <button type="button" className="btn btn-ghost text-error min-h-12" onClick={() => setConfirmDelete(true)}>{tr('Delete')}</button>}
         </div>
       </form>
-      <ConfirmDialog open={confirmDelete} title="Delete this cost?" text="It comes off your spending totals." confirm="Delete"
+      <ConfirmDialog open={confirmDelete} title={tr('Delete this cost?')} text={tr('It comes off your spending totals.')} confirm="Delete"
         onCancel={() => setConfirmDelete(false)}
         onConfirm={async () => { if (id) await db.spends.delete(id); nav('/spending', { replace: true }) }} />
     </>

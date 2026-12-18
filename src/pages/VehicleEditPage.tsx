@@ -8,9 +8,11 @@ import { syncNotifications } from '../lib/remindersNotify'
 import { usePhotoUrl } from '../lib/usePhoto'
 import { Icon } from '../components/Icon'
 import { TopBar, Field, ConfirmDialog } from '../components/ui'
+import { locale } from '../i18n'
+import { tr } from '../i18n'
 
 const kinds: { value: VehicleKind; label: string }[] = [
-  { value: 'car', label: 'Car' }, { value: 'van', label: 'Van' }, { value: 'motorbike', label: 'Motorbike' }, { value: 'other', label: 'Other' },
+  { value: 'car', label: tr('Car') }, { value: 'van', label: tr('Van') }, { value: 'motorbike', label: tr('Motorbike') }, { value: 'other', label: tr('Other') },
 ]
 const fuels = ['Petrol', 'Diesel', 'Hybrid', 'Electric', 'Other']
 
@@ -55,7 +57,7 @@ export function VehicleEditPage() {
     })
   }, [existing])
 
-  if (id && existing === undefined) return <TopBar title="Vehicle" back="/" />
+  if (id && existing === undefined) return <TopBar title={tr('Vehicle')} back="/" />
 
   async function save(e: FormEvent | null, force = false) {
     e?.preventDefault()
@@ -96,10 +98,10 @@ export function VehicleEditPage() {
 
   return (
     <>
-      <TopBar title={id ? 'Edit vehicle' : 'Add vehicle'} back={id ? `/garage/${id}` : '/'} />
+      <TopBar title={id ? tr("Edit vehicle") : tr("Add vehicle")} back={id ? `/garage/${id}` : '/'} />
       <form onSubmit={save} className="px-4 pt-2">
         <fieldset className="mb-5">
-          <legend className="text-sm font-bold mb-1">Type</legend>
+          <legend className="text-sm font-bold mb-1">{tr('Type')}</legend>
           <div className="flex flex-wrap gap-2">
             {kinds.map((k) => (
               <label key={k.value} className={`btn ${kind === k.value ? 'btn-secondary' : 'btn-outline'}`}>
@@ -112,13 +114,13 @@ export function VehicleEditPage() {
 
         {full && (
         <div className="mb-5">
-          <span className="block text-sm font-bold mb-1">Photo</span>
+          <span className="block text-sm font-bold mb-1">{tr('Photo')}</span>
           <div className="rounded-box overflow-hidden bg-base-200 h-44 flex items-center justify-center mb-2">
-            {(pickedUrl ?? savedUrl) ? <img src={pickedUrl ?? savedUrl} alt="Vehicle photo" className="w-full h-full object-cover" /> : <span className="opacity-60">No photo</span>}
+            {(pickedUrl ?? savedUrl) ? <img src={pickedUrl ?? savedUrl} alt={tr('Vehicle photo')} className="w-full h-full object-cover" /> : <span className="opacity-60">{tr('No photo')}</span>}
           </div>
           <div className="flex flex-wrap gap-2">
             <label className="btn btn-outline">
-              <Icon name="camera" />{pickedUrl || savedUrl ? 'Change photo' : 'Add photo'}
+              <Icon name="camera" />{pickedUrl || savedUrl ? tr("Change photo") : tr("Add photo")}
               <input type="file" accept="image/*" className="sr-only" onChange={async (e) => {
                 const file = e.target.files?.[0]
                 if (!file) return
@@ -128,49 +130,50 @@ export function VehicleEditPage() {
                 setPickedUrl(URL.createObjectURL(b))
               }} />
             </label>
-            {(pickedUrl || savedUrl) && <button type="button" className="btn btn-ghost" onClick={() => { setPhoto(null); setPickedUrl(undefined); setRemovePhoto(true) }}>Remove photo</button>}
+            {(pickedUrl || savedUrl) && <button type="button" className="btn btn-ghost" onClick={() => { setPhoto(null); setPickedUrl(undefined); setRemovePhoto(true) }}>{tr('Remove photo')}</button>}
           </div>
         </div>
 
         )}
 
-        <Field label="Name" hint="What you call it, e.g. The van.">
+        <Field label={tr('Name')} hint={tr('What you call it, e.g. The van.')}>
           <input className="input w-full" required value={f.nickname} onChange={set('nickname')} />
         </Field>
-        <Field label="Registration" hint="Optional.">
+        <Field label={tr('Registration')} hint={tr('Optional.')}>
           <input className="input w-full font-mono uppercase" value={f.reg} onChange={set('reg')} autoCapitalize="characters" />
         </Field>
         {full && (<>
         <div className="grid grid-cols-2 gap-x-3">
-          <Field label="Make"><input className="input w-full" value={f.make} onChange={set('make')} placeholder="e.g. Mercedes" /></Field>
-          <Field label="Model"><input className="input w-full" value={f.model} onChange={set('model')} placeholder="e.g. Vito 111 CDI" /></Field>
-          <Field label="Year"><input className="input w-full" type="number" inputMode="numeric" min="1900" max="2100" value={f.year} onChange={set('year')} /></Field>
-          <Field label="Fuel">
+          <Field label={tr('Make')}><input className="input w-full" value={f.make} onChange={set('make')} placeholder={tr('e.g. Mercedes')} /></Field>
+          <Field label={tr('Model')}><input className="input w-full" value={f.model} onChange={set('model')} placeholder={tr('e.g. Vito 111 CDI')} /></Field>
+          <Field label={tr('Year')}><input className="input w-full" type="number" inputMode="numeric" min="1900" max="2100" value={f.year} onChange={set('year')} /></Field>
+          <Field label={tr('Fuel')}>
             <select className="select w-full" value={f.fuel} onChange={set('fuel')}>
-              <option value="">Not set</option>
+              <option value="">{tr('Not set')}</option>
               {fuels.map((x) => <option key={x}>{x}</option>)}
             </select>
           </Field>
         </div>
-        <Field label="Engine code" hint="From the logbook or engine. It decides the right oil and parts. Optional.">
+        <Field label={tr('Engine code')} hint={tr('From the logbook or engine. It decides the right oil and parts. Optional.')}>
           <input className="input w-full font-mono" value={f.engineCode} onChange={set('engineCode')} />
         </Field>
-        <Field label="First registered" hint="Used for the first MOT date. Optional.">
+        <Field label={tr('First registered')} hint={tr('Used for the first MOT date. Optional.')}>
           <input className="input w-full" type="date" value={f.firstRegistered} onChange={set('firstRegistered')} />
         </Field>
         </>)}
 
         <div className="grid grid-cols-[1fr_auto] gap-3 items-end">
-          <Field label="Current mileage">
+          <Field label={tr('Current mileage')}>
             <input className="input w-full" type="number" inputMode="numeric" min="0" value={f.mileage} onChange={set('mileage')} />
           </Field>
           <fieldset className="mb-5">
-            <legend className="sr-only">Unit</legend>
-            <div className="join">
+            <legend className="sr-only">{tr('Unit')}</legend>
+            {/* AN15: Segmented look (track, 4 px gap), never daisyUI join. */}
+            <div className="flex gap-1 p-1 rounded-2xl bg-base-200">
               {(['mi', 'km'] as const).map((u) => (
-                <label key={u} className={`join-item btn ${unit === u ? 'btn-secondary' : 'btn-outline'}`}>
+                <label key={u} className={`flex items-center justify-center min-h-11 px-4 rounded-xl font-bold cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-primary ${unit === u ? 'bg-base-300 text-base-content' : 'text-muted'}`}>
                   <input type="radio" name="unit" className="sr-only" checked={unit === u} onChange={() => setUnit(u)} />
-                  {u === 'mi' ? 'Miles' : 'Km'}
+                  {u === 'mi' ? tr("Miles") : tr("Km")}
                 </label>
               ))}
             </div>
@@ -179,52 +182,52 @@ export function VehicleEditPage() {
 
         {full && (<>
         <details className="collapse collapse-arrow bg-base-200 mb-5" open={!id}>
-          <summary className="collapse-title font-bold">Quick look figures</summary>
+          <summary className="collapse-title font-bold">{tr('Quick look figures')}</summary>
           <div className="collapse-content">
-            <p className="text-sm mb-4">Only add figures you have checked. Leave a box empty rather than guess. Tick "Confirmed" when it comes from the maker's manual or the sticker on the vehicle; otherwise it shows ❓.</p>
+            <p className="text-sm mb-4">{tr('Only add figures you have checked. Leave a box empty rather than guess. Tick "Confirmed" when it comes from the maker\'s manual or the sticker on the vehicle; otherwise it shows "Not confirmed".')}</p>
             {quickLookKeys.map(([k, label, ph]) => (
               <fieldset key={k} className="mb-4 pb-3 border-b border-base-300">
                 <legend className="font-bold mb-1">{label}</legend>
                 <input className="input w-full mb-2" aria-label={label} placeholder={ph} value={specs[k]?.value ?? ''} onChange={(e) => setSpec(k, { value: e.target.value })} />
-                <input className="input w-full mb-2" aria-label={`${label} source`} placeholder="Source: link or where you read it" value={specs[k]?.source ?? ''} onChange={(e) => setSpec(k, { source: e.target.value })} />
+                <input className="input w-full mb-2" aria-label={`${label} source`} placeholder={tr('Source: link or where you read it')} value={specs[k]?.source ?? ''} onChange={(e) => setSpec(k, { source: e.target.value })} />
                 <label className="flex items-center gap-3 min-h-12">
                   <input type="checkbox" className="checkbox checkbox-primary" checked={specs[k]?.confirmed ?? false} onChange={(e) => setSpec(k, { confirmed: e.target.checked })} />
-                  Confirmed
+                  {tr('Confirmed')}
                 </label>
               </fieldset>
             ))}
           </div>
         </details>
 
-        <Field label="Notes" hint="Optional.">
+        <Field label={tr('Notes')} hint={tr('Optional.')}>
           <textarea className="textarea w-full" rows={3} value={f.notes} onChange={set('notes')} />
         </Field>
 
         <section aria-labelledby="laidup" className="card bg-base-200 p-4 mb-5">
-          <h2 id="laidup" className="font-bold flex items-center gap-2"><Icon name="pause" />Off the road</h2>
+          <h2 id="laidup" className="font-bold flex items-center gap-2"><Icon name="pause" />{tr('Off the road')}</h2>
           <label className="flex items-center gap-3 min-h-12">
             <input type="checkbox" className="checkbox" checked={laid} onChange={(e) => { setLaid(e.target.checked); if (!e.target.checked) setSorn(false) }} />
-            Laid up (stored, not being used)
+            {tr('Laid up (stored, not being used)')}
           </label>
           {laid && (
             <label className="flex items-center gap-3 min-h-12">
               <input type="checkbox" className="checkbox" checked={sorn} onChange={(e) => setSorn(e.target.checked)} />
-              Declared SORN
+              {tr('Declared SORN')}
             </label>
           )}
-          <p className="text-sm text-muted">{!laid ? 'Reminders run as normal.' : sorn ? 'All reminders pause.' : 'Service reminders pause. MOT, tax and insurance still remind you.'}</p>
+          <p className="text-sm text-muted">{!laid ? tr("Reminders run as normal.") : sorn ? tr("All reminders pause.") : tr("Service reminders pause. MOT, tax and insurance still remind you.")}</p>
         </section>
         </>)}
 
-        {!full && <p className="text-sm text-muted mb-4">You can add a photo, make, model, MOT date and quick look figures afterwards from Edit.</p>}
+        {!full && <p className="text-sm text-muted mb-4">{tr('You can add a photo, make, model, MOT date and quick look figures afterwards from Edit.')}</p>}
         <div className="flex flex-wrap gap-2 mb-6">
-          <button type="submit" className="btn btn-primary">{full ? 'Save' : 'Add vehicle'}</button>
-          {id && <button type="button" className="btn btn-ghost text-error" onClick={() => setConfirmDelete(true)}>Delete</button>}
+          <button type="submit" className="btn btn-primary">{full ? tr("Save") : tr("Add vehicle")}</button>
+          {id && <button type="button" className="btn btn-ghost text-error" onClick={() => setConfirmDelete(true)}>{tr('Delete')}</button>}
         </div>
       </form>
-      <ConfirmDialog open={confirmDelete} title="Delete this vehicle?" text={`“${f.nickname}” and its mileage history will be removed.${jobCount ? ` Its ${jobCount} ${jobCount === 1 ? 'job stays' : 'jobs stay'} on the Jobs page under “Not for a vehicle”.` : ''} This can't be undone.`}
+      <ConfirmDialog open={confirmDelete} title={tr('Delete this vehicle?')} text={`“${f.nickname}” and its mileage history will be removed.${jobCount ? ` Its ${jobCount} ${jobCount === 1 ? 'job stays' : 'jobs stay'} on the Jobs page under “Not for a vehicle”.` : ''} This can't be undone.`}
         confirm="Delete" onConfirm={remove} onCancel={() => setConfirmDelete(false)} />
-      <ConfirmDialog open={lowerCheck} title="Lower than last time?" text={`The new mileage is lower than the last reading (${existing?.mileage?.toLocaleString('en-GB')}). Save it anyway?`}
+      <ConfirmDialog open={lowerCheck} title={tr('Lower than last time?')} text={`The new mileage is lower than the last reading (${existing?.mileage?.toLocaleString(locale())}). Save it anyway?`}
         confirm="Save anyway" onConfirm={() => save(null, true)} onCancel={() => setLowerCheck(false)} />
     </>
   )

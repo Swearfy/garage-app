@@ -3,6 +3,7 @@ import type { Job, JobStatus, Tool } from '../db'
 import { Icon, type IconName } from './Icon'
 import { IconTile, type Tint } from './IconTile'
 import { needsOf } from '../lib/stuff'
+import { tr, trv } from '../i18n'
 
 /** Progress bar with words beside it ("3 of 10 jobs"). Colour is never the only signal. */
 export function ProgressBar({ done, total, label }: { done: number; total: number; label: string }) {
@@ -60,9 +61,9 @@ export function JobCardRow({ j, vehicle, project, tools, number }: { j: Job; veh
       <span className="flex-1 min-w-0">
         <span className="block font-bold">{j.title}</span>
         {(vehicle || project) && <span className="flex flex-wrap gap-1 my-1">{vehicle && <Chip>{vehicle}</Chip>}{project && <Chip outline>{project}</Chip>}</span>}
-        {waiting ? <span className="block text-sm">Waiting for: {waiting}</span>
+        {waiting ? <span className="block text-sm">{tr('Waiting for:')}{' '}{waiting}</span>
           : j.steps.length > 0 && j.status !== 'Done' ? <ProgressBar done={done} total={j.steps.length} label="steps" />
-          : <span className="block text-sm text-muted">{j.status}</span>}
+          : <span className="block text-sm text-muted">{trv(j.status)}</span>}
       </span>
       <Icon name="chevron" />
     </Link>

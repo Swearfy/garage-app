@@ -4,6 +4,7 @@ import { db, gbp, type Job } from '../db'
 import { distance } from '../lib/vehicles'
 import { kindLabel, longDate } from '../lib/reminders'
 import { useState } from 'react'
+import { tr } from '../i18n'
 
 type Row = { key: string; at: string; title: string; who?: string; reading?: number; approx?: boolean; cost?: number; to?: string; kind: 'job' | 'reminder' | 'mileage' }
 
@@ -39,9 +40,9 @@ export function ServiceHistory({ vehicleId }: { vehicleId: string }) {
 
   return (
     <section aria-labelledby={`hist-${vehicleId}`} className="mx-4 mb-4">
-      <h2 id={`hist-${vehicleId}`} className="section-label mb-2">Service history{work ? ` · ${work} done` : ''}</h2>
+      <h2 id={`hist-${vehicleId}`} className="section-label mb-2">{tr('Service history')}{work ? ` · ${work} done` : ''}</h2>
       <div className="card bg-base-200 px-4">
-        {rows.length === 0 && <p className="text-muted py-3">Nothing yet. Finished jobs and reminders you mark done show here.</p>}
+        {rows.length === 0 && <p className="text-muted py-3">{tr('Nothing yet. Finished jobs and reminders you mark done show here.')}</p>}
         <ol>
           {(all ? rows : rows.slice(0, 6)).map((r) => {
             const meta = [
@@ -60,7 +61,7 @@ export function ServiceHistory({ vehicleId }: { vehicleId: string }) {
             return <li key={r.key} className="border-b border-neutral last:border-b-0">{r.to ? <Link to={r.to} className={cls}>{body}</Link> : <div className={cls}>{body}</div>}</li>
           })}
         </ol>
-        {rows.length > 6 && !all && <button className="btn btn-text min-h-12 px-0" onClick={() => setAll(true)}>Show all {rows.length}</button>}
+        {rows.length > 6 && !all && <button className="btn btn-text min-h-12 px-0" onClick={() => setAll(true)}>{tr('Show all')}{' '}{rows.length}</button>}
       </div>
     </section>
   )

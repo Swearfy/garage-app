@@ -3,6 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, jobStatuses, newId, now, today, type Job, type JobStatus } from '../db'
 import { TopBar, Field, ConfirmDialog } from '../components/ui'
+import { tr } from '../i18n'
 
 export function JobEditPage() {
   const { id } = useParams()
@@ -34,7 +35,7 @@ export function JobEditPage() {
     setByShop(!!existing.doneBy); setDoneBy(existing.doneBy ?? ''); setShopCost(existing.shopCost?.toString() ?? ''); setDoneAt(existing.doneAt ?? '')
   }, [existing])
 
-  if (id && existing === undefined) return <TopBar title="Job" back="/jobs" />
+  if (id && existing === undefined) return <TopBar title={tr('Job')} back="/jobs" />
   const back = id ? `/jobs/${id}` : projectId ? `/projects/${projectId}` : vehicleId ? `/garage/${vehicleId}` : '/jobs'
 
   async function save(e: FormEvent) {
@@ -67,60 +68,60 @@ export function JobEditPage() {
 
   return (
     <>
-      <TopBar title={id ? 'Edit job' : 'Add job'} back={back} />
+      <TopBar title={id ? tr("Edit job") : tr("Add job")} back={back} />
       <form onSubmit={save} className="px-4 pt-2">
-        <Field label="What's the job?" hint="One piece of work, e.g. Oil and filter change.">
+        <Field label={tr('What\'s the job?')} hint={tr('One piece of work, e.g. Oil and filter change.')}>
           <input className="input w-full" required value={title} onChange={(e) => setTitle(e.target.value)} />
         </Field>
-        <Field label="Vehicle">
+        <Field label={tr('Vehicle')}>
           <select className="select w-full" value={vehicleId} onChange={(e) => setVehicleId(e.target.value)}>
-            <option value="">Not for a vehicle</option>
+            <option value="">{tr('Not for a vehicle')}</option>
             {vehicles?.map((v) => <option key={v.id} value={v.id}>{v.nickname}</option>)}
           </select>
         </Field>
         {!!projects?.length && (
-          <Field label="Project" hint="Optional. A project holds several jobs, like a camper build.">
+          <Field label={tr('Project')} hint={tr('Optional. A project holds several jobs, like a camper build.')}>
             <select className="select w-full" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
-              <option value="">Not part of a project</option>
+              <option value="">{tr('Not part of a project')}</option>
               {projects.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
             </select>
           </Field>
         )}
-        <Field label="Status">
+        <Field label={tr('Status')}>
           <select className="select w-full" value={status} onChange={(e) => setStatus(e.target.value as JobStatus)}>
             {jobStatuses.map((s) => <option key={s}>{s}</option>)}
           </select>
         </Field>
         {status === 'Paused' && (
-          <Field label="Why is it paused?" hint="Optional, e.g. Waiting for warmer weather.">
+          <Field label={tr('Why is it paused?')} hint={tr('Optional, e.g. Waiting for warmer weather.')}>
             <input className="input w-full" value={pausedReason} onChange={(e) => setPausedReason(e.target.value)} />
           </Field>
         )}
         {/* User 22:40: no "Do after" field; order jobs by moving them on the vehicle board. Old 'after' data is kept as is. */}
         <fieldset className="mb-5">
-          <legend className="text-sm font-bold mb-1">Who does it?</legend>
-          <label className="flex items-center gap-3 min-h-12"><input type="radio" name="who" className="radio radio-primary" checked={!byShop} onChange={() => setByShop(false)} />Done by me</label>
-          <label className="flex items-center gap-3 min-h-12"><input type="radio" name="who" className="radio radio-primary" checked={byShop} onChange={() => setByShop(true)} />Done by a garage or someone else</label>
+          <legend className="text-sm font-bold mb-1">{tr('Who does it?')}</legend>
+          <label className="flex items-center gap-3 min-h-12"><input type="radio" name="who" className="radio radio-primary" checked={!byShop} onChange={() => setByShop(false)} />{tr('Done by me')}</label>
+          <label className="flex items-center gap-3 min-h-12"><input type="radio" name="who" className="radio radio-primary" checked={byShop} onChange={() => setByShop(true)} />{tr('Done by a garage or someone else')}</label>
         </fieldset>
         {byShop && (
           <div className="grid grid-cols-[1fr_9rem] gap-3">
-            <Field label="Done by"><input className="input w-full" required value={doneBy} onChange={(e) => setDoneBy(e.target.value)} placeholder="e.g. Halfords" /></Field>
-            <Field label="Cost in £"><input className="input w-full" type="number" step="0.01" min="0" inputMode="decimal" value={shopCost} onChange={(e) => setShopCost(e.target.value)} /></Field>
+            <Field label={tr('Done by')}><input className="input w-full" required value={doneBy} onChange={(e) => setDoneBy(e.target.value)} placeholder={tr('e.g. Halfords')} /></Field>
+            <Field label={tr('Cost in £')}><input className="input w-full" type="number" step="0.01" min="0" inputMode="decimal" value={shopCost} onChange={(e) => setShopCost(e.target.value)} /></Field>
           </div>
         )}
         {status === 'Done' && (
-          <Field label="Finished on"><input className="input w-full" type="date" value={doneAt || today()} onChange={(e) => setDoneAt(e.target.value)} /></Field>
+          <Field label={tr('Finished on')}><input className="input w-full" type="date" value={doneAt || today()} onChange={(e) => setDoneAt(e.target.value)} /></Field>
         )}
-        <Field label="Notes" hint="Optional.">
+        <Field label={tr('Notes')} hint={tr('Optional.')}>
           <textarea className="textarea w-full" rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} />
         </Field>
-        <p className="mb-4 text-sm opacity-80">{id ? '' : 'After saving you can add steps, tools and parts.'}</p>
+        <p className="mb-4 text-sm opacity-80">{id ? '' : tr("After saving you can add steps, tools and parts.")}</p>
         <div className="flex flex-wrap gap-2 mb-6">
-          <button type="submit" className="btn btn-primary">Save</button>
-          {id && <button type="button" className="btn btn-ghost text-error" onClick={() => setConfirmDelete(true)}>Delete</button>}
+          <button type="submit" className="btn btn-primary">{tr('Save')}</button>
+          {id && <button type="button" className="btn btn-ghost text-error" onClick={() => setConfirmDelete(true)}>{tr('Delete')}</button>}
         </div>
       </form>
-      <ConfirmDialog open={confirmDelete} title="Delete this job?" text={`“${title}” with its steps and parts list will be removed. Tools stay in your locker. This can't be undone.`}
+      <ConfirmDialog open={confirmDelete} title={tr('Delete this job?')} text={`“${title}” with its steps and parts list will be removed. Tools stay in your locker. This can't be undone.`}
         confirm="Delete" onConfirm={remove} onCancel={() => setConfirmDelete(false)} />
     </>
   )

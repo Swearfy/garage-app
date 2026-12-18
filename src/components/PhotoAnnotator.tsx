@@ -1,11 +1,12 @@
 import { useRef, useState, type PointerEvent } from 'react'
 import type { Mark } from '../db'
 import { PhotoMarks } from './PhotoMarks'
+import { tr } from '../i18n'
 
 type Tool = 'move' | 'arrow' | 'circle' | 'text' | 'pen'
 const tools: { v: Tool; label: string }[] = [
-  { v: 'move', label: 'Move or edit' },
-  { v: 'arrow', label: 'Arrow' }, { v: 'circle', label: 'Circle' }, { v: 'text', label: 'Text' }, { v: 'pen', label: 'Pen' },
+  { v: 'move', label: tr('Move or edit') },
+  { v: 'arrow', label: tr('Arrow') }, { v: 'circle', label: tr('Circle') }, { v: 'text', label: tr('Text') }, { v: 'pen', label: tr('Pen') },
 ]
 /** Rough box around a mark, in photo pixels, for tapping and dragging it. */
 function bbox(m: Mark, fs: number) {
@@ -22,7 +23,7 @@ function shift(m: Mark, dx: number, dy: number): Mark {
   return { ...m, points: m.points.map((v, i) => v + (i % 2 ? dy : dx)) }
 }
 
-const colors = [{ v: '#ffd400', label: 'Yellow' }, { v: '#ff3b30', label: 'Red' }, { v: '#ffffff', label: 'White' }]
+const colors = [{ v: '#ffd400', label: tr('Yellow') }, { v: '#ff3b30', label: tr('Red') }, { v: '#ffffff', label: tr('White') }]
 
 /** Draw on a photo with a finger or mouse. Nothing changes the photo itself; marks are saved separately. */
 export function PhotoAnnotator({ url, width, height, initial, onSave, onCancel }: {
@@ -92,12 +93,12 @@ export function PhotoAnnotator({ url, width, height, initial, onSave, onCancel }
 
   return (
     <div>
-      <div className="flex flex-wrap gap-2 px-4 mb-2" role="group" aria-label="Drawing tool">
+      <div className="flex flex-wrap gap-2 px-4 mb-2" role="group" aria-label={tr('Drawing tool')}>
         {tools.map((t) => (
           <button key={t.v} type="button" aria-pressed={tool === t.v} className={`btn ${tool === t.v ? 'btn-secondary' : 'btn-outline'}`} onClick={() => { setTool(t.v); setTextAt(null); if (t.v !== 'move') setSel(null) }}>{t.label}</button>
         ))}
       </div>
-      <div className="flex flex-wrap gap-2 px-4 mb-3" role="group" aria-label="Colour">
+      <div className="flex flex-wrap gap-2 px-4 mb-3" role="group" aria-label={tr('Colour')}>
         {colors.map((c) => (
           <button key={c.v} type="button" aria-pressed={color === c.v} className={`btn ${color === c.v ? 'btn-secondary' : 'btn-outline'}`} onClick={() => { setColor(c.v); if (sel != null) update(sel, { ...marks[sel], color: c.v }) }}>
             <span className="inline-block w-5 h-5 rounded-xl border border-neutral" style={{ background: c.v }} />{c.label}
@@ -117,14 +118,14 @@ export function PhotoAnnotator({ url, width, height, initial, onSave, onCancel }
 
       {sel != null && marks[sel] && (
         <div className="card bg-base-200 mx-4 mt-3 p-3">
-          <p className="text-sm text-muted mb-2">Selected {marks[sel].kind === 'text' ? 'label' : marks[sel].kind}. Drag it on the photo to move it, or pick a colour above.</p>
+          <p className="text-sm text-muted mb-2">{tr('Selected')}{' '}{marks[sel].kind === 'text' ? 'label' : marks[sel].kind}{tr('. Drag it on the photo to move it, or pick a colour above.')}</p>
           {marks[sel].kind === 'text' && (
-            <input className="input w-full mb-2" aria-label="Edit label text" value={(marks[sel] as Extract<Mark, { kind: 'text' }>).text}
+            <input className="input w-full mb-2" aria-label={tr('Edit label text')} value={(marks[sel] as Extract<Mark, { kind: 'text' }>).text}
               onChange={(e) => update(sel, { ...(marks[sel] as Extract<Mark, { kind: 'text' }>), text: e.target.value })} />
           )}
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn btn-ghost text-error" onClick={() => { setMarks(marks.filter((_, k) => k !== sel)); setSel(null) }}>Delete this mark</button>
-            <button type="button" className="btn btn-ghost" onClick={() => setSel(null)}>Done</button>
+            <button type="button" className="btn btn-ghost text-error" onClick={() => { setMarks(marks.filter((_, k) => k !== sel)); setSel(null) }}>{tr('Delete this mark')}</button>
+            <button type="button" className="btn btn-ghost" onClick={() => setSel(null)}>{tr('Done')}</button>
           </div>
         </div>
       )}
@@ -135,16 +136,16 @@ export function PhotoAnnotator({ url, width, height, initial, onSave, onCancel }
           if (text.trim()) { setMarks([...marks, { kind: 'text', color, x: textAt.x, y: textAt.y, text: text.trim() }]); setSel(marks.length); setTool('move') }
           setText(''); setTextAt(null)
         }}>
-          <input autoFocus className="input flex-1" aria-label="Label text" placeholder="Label, e.g. Snapped stud" value={text} onChange={(e) => setText(e.target.value)} />
-          <button className="btn btn-secondary">Add label</button>
+          <input autoFocus className="input flex-1" aria-label={tr('Label text')} placeholder={tr('Label, e.g. Snapped stud')} value={text} onChange={(e) => setText(e.target.value)} />
+          <button className="btn btn-secondary">{tr('Add label')}</button>
         </form>
       )}
-      <p className="px-4 mt-2 text-sm opacity-80">{tool === 'move' ? 'Tap a mark to select it, then drag to move it.' : tool === 'text' ? 'Tap where the label should go, or tap a label to edit it.' : 'Drag on the photo to draw.'} {marks.length} marks.</p>
+      <p className="px-4 mt-2 text-sm opacity-80">{tool === 'move' ? tr("Tap a mark to select it, then drag to move it.") : tool === 'text' ? tr("Tap where the label should go, or tap a label to edit it.") : tr("Drag on the photo to draw.")} {marks.length} marks.</p>
 
       <div className="flex flex-wrap gap-2 px-4 mt-3 mb-6">
-        <button type="button" className="btn btn-primary" onClick={() => onSave(marks)}>Save drawing</button>
-        <button type="button" className="btn btn-outline" disabled={!marks.length} onClick={() => { setMarks(marks.slice(0, -1)); setSel(null) }}>Undo</button>
-        <button type="button" className="btn btn-ghost" onClick={onCancel}>Cancel</button>
+        <button type="button" className="btn btn-primary" onClick={() => onSave(marks)}>{tr('Save drawing')}</button>
+        <button type="button" className="btn btn-outline" disabled={!marks.length} onClick={() => { setMarks(marks.slice(0, -1)); setSel(null) }}>{tr('Undo')}</button>
+        <button type="button" className="btn btn-ghost" onClick={onCancel}>{tr('Cancel')}</button>
       </div>
     </div>
   )

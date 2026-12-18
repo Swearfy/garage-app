@@ -4,6 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db'
 import { TopBar } from '../components/ui'
 import { Icon } from '../components/Icon'
+import { tr } from '../i18n'
 
 type Hit = { key: string; to: string; title: string; sub?: string }
 const MAX = 15
@@ -36,22 +37,22 @@ export function SearchPage() {
       { name: 'Tools', hits: data.tools.filter((t) => matches(words, t.name, t.notes, t.ownedDetail, t.deal?.name, t.upgrade?.name))
         .map((t) => ({ key: t.id, to: `/tools/${t.id}`, title: t.name, sub: t.state === 'owned' ? `You own this${t.ownedDetail ? `: ${t.ownedDetail}` : ''}` : `Wish list · ${t.wishStatus ?? ''}` })) },
       { name: 'Torque and fluids', hits: data.specs.filter((s) => matches(words, s.item, s.value, s.group, vName(s.vehicleId)))
-        .map((s) => ({ key: s.id, to: `/garage/${s.vehicleId}/specs`, title: `${s.item}: ${s.value}${s.confirmed ? '' : ' ❓'}`, sub: vName(s.vehicleId) })) },
+        .map((s) => ({ key: s.id, to: `/garage/${s.vehicleId}/specs`, title: `${s.item}: ${s.value}${s.confirmed ? '' : ' (not confirmed)'}`, sub: vName(s.vehicleId) })) },
     ].filter((g) => g.hits.length)
   }
   const total = groups.reduce((n, g) => n + g.hits.length, 0)
 
   return (
     <>
-      <TopBar title="Search" back="/" search={false} />
+      <TopBar title={tr('Search')} back="/" search={false} />
       <div className="px-4">
         <label className="input w-full mb-2">
           <Icon name="search" />
-          <span className="sr-only">Search everything</span>
-          <input type="search" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="e.g. drain plug, Vito, torque wrench" />
+          <span className="sr-only">{tr('Search everything')}</span>
+          <input type="search" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('e.g. drain plug, Vito, torque wrench')} />
         </label>
         <p role="status" className="text-sm opacity-80 mb-2">
-          {!words.length ? 'Searches vehicles, jobs, parts, tools and torque and fluids sheets.' : total ? `${total} found` : 'Nothing found. Try fewer words.'}
+          {!words.length ? tr("Searches vehicles, jobs, parts, tools and torque and fluids sheets.") : total ? `${total} found` : tr("Nothing found. Try fewer words.")}
         </p>
       </div>
       {groups.map((g) => (
@@ -67,7 +68,7 @@ export function SearchPage() {
               </li>
             ))}
           </ul>
-          {g.hits.length > MAX && <p className="px-4 text-sm opacity-80">{g.hits.length - MAX} more. Add a word to narrow it down.</p>}
+          {g.hits.length > MAX && <p className="px-4 text-sm opacity-80">{g.hits.length - MAX}{' '}{tr('more. Add a word to narrow it down.')}</p>}
         </section>
       ))}
     </>

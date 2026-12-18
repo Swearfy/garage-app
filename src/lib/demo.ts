@@ -1,5 +1,6 @@
 import { db, newId, now, type Category, type Job, type Tool, type Vehicle } from '../db'
 import { addDays, addMonths, todayDay, type Reminder } from './reminders'
+import { tr } from '../i18n'
 
 /**
  * Mao: demo data. Made-up vehicles, jobs, Kit and reminders so anyone can try the app.
@@ -71,7 +72,7 @@ export async function loadDemo(): Promise<void> {
     await db.tools.bulkAdd(kit)
     await db.jobs.bulkAdd(jobs)
     await db.reminders.bulkAdd(reminders)
-    await db.spends.add({ id: D + 'spend', day, amount: 18, kind: 'Parts', label: 'Wiper blades (demo)', vehicleId: D + 'fiesta', createdAt: t, updatedAt: t })
+    await db.spends.add({ id: D + 'spend', day, amount: 18, kind: 'Parts', label: tr('Wiper blades (demo)'), vehicleId: D + 'fiesta', createdAt: t, updatedAt: t })
   })
 }
 

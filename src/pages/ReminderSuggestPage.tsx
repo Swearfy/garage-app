@@ -6,8 +6,10 @@ import { blankReminder, todayDay } from '../lib/reminders'
 import { presetDistance, presetSource } from '../lib/remindersPresets'
 import { getTemplates, newTemplateKey, pickerItems, toMiles, toVehicleUnit, upsertTemplates, type PickerItem } from '../lib/remindersTemplates'
 import { syncNotifications } from '../lib/remindersNotify'
-import { TopBar } from '../components/ui'
+import { TopBar, NotConfirmed } from '../components/ui'
 import { Icon } from '../components/Icon'
+import { locale } from '../i18n'
+import { tr } from '../i18n'
 
 type Row = PickerItem & { on: boolean; dist: string; mon: string }
 const s = (n?: number) => (n == null ? '' : String(n))
@@ -39,7 +41,7 @@ export function ReminderSuggestPage() {
     })))
   }, [v, have, templates, rows])
 
-  if (!v || !rows) return <TopBar title="Service reminders" back={`/garage/${id}`} search={false} />
+  if (!v || !rows) return <TopBar title={tr('Service reminders')} back={`/garage/${id}`} search={false} />
   const unit = v.unit === 'km' ? 'km' : 'miles'
   const already = new Set(have?.map((r) => r.title.toLowerCase()))
   const set = (key: string, patch: Partial<Row>) => setRows((rs) => rs!.map((r) => (r.key === key ? { ...r, ...patch } : r)))
@@ -72,10 +74,10 @@ export function ReminderSuggestPage() {
 
   return (
     <>
-      <TopBar title="Service reminders" back={`/garage/${v.id}`} search={false} />
+      <TopBar title={tr('Service reminders')} back={`/garage/${v.id}`} search={false} />
       <div className="px-4">
-        <p className="mb-2">General intervals for any {v.kind === 'motorbike' ? 'motorbike' : 'car or van'}, not for one model. Change any number to suit how you do it. Your handbook wins.</p>
-        <p className="mb-4 text-sm text-muted">Leave miles or months empty to use just one. ❓ = suggested, not confirmed. "Yours" = your own numbers from last time.</p>
+        <p className="mb-2">{tr('General intervals for any')}{' '}{v.kind === 'motorbike' ? 'motorbike' : 'car or van'}{tr(', not for one model. Change any number to suit how you do it. Your handbook wins.')}</p>
+        <p className="mb-4 text-sm text-muted">{tr('Leave miles or months empty to use just one. "Not confirmed" = a suggested interval. "Yours" = your own numbers from last time.')}</p>
 
         {[['Main items', rows.filter((p) => p.mine || CORE.has(p.key))], ['More checks (for DIYers)', rows.filter((p) => !p.mine && !CORE.has(p.key))]].map(([label, list]) => (list as Row[]).length > 0 && (
           <section key={label as string} className="mb-4">
@@ -88,15 +90,15 @@ export function ReminderSuggestPage() {
                   <label className="flex items-start gap-3 min-h-12">
                     <input type="checkbox" className="checkbox mt-1" disabled={has} checked={p.on && !has} onChange={(e) => set(p.key, { on: e.target.checked })} />
                     <span className="flex-1">
-                      <span className="block font-bold">{p.title}{!p.mine && p.preset && p.preset.confidence !== 'high' && ' ❓'}</span>
+                      <span className="block font-bold">{p.title}{!p.mine && p.preset && p.preset.confidence !== 'high' && <> <NotConfirmed /></>}</span>
                       <span className="block text-sm text-muted">
-                        {p.mine ? 'Yours' : `Suggested · confidence ${p.preset?.confidence}`}{has ? ' · already added' : ''}{p.note ? ` · ${p.note}` : ''}
+                        {p.mine ? tr("Yours") : `Suggested · confidence ${p.preset?.confidence}`}{has ? tr(" · already added") : ''}{p.note ? ` · ${p.note}` : ''}
                       </span>
                     </span>
                   </label>
                   {p.on && !has && (
                     <div className="flex items-center gap-2 pl-10 mt-1">
-                      <span className="text-muted">Every</span>
+                      <span className="text-muted">{tr('Every')}</span>
                       <input aria-label={`${p.title}: ${unit}`} className="input w-28 tabular" type="number" inputMode="numeric" min="1" value={p.dist} onChange={(e) => set(p.key, { dist: e.target.value })} />
                       <span className="text-muted">{unit} or</span>
                       <input aria-label={`${p.title}: months`} className="input w-20 tabular" type="number" inputMode="numeric" min="1" value={p.mon} onChange={(e) => set(p.key, { mon: e.target.value })} />
@@ -111,34 +113,34 @@ export function ReminderSuggestPage() {
         ))}
 
         <section aria-labelledby="own-h" className="rounded-[20px] bg-base-200 p-4 mb-5">
-          <h2 id="own-h" className="font-bold mb-2">Add your own</h2>
-          <input aria-label="Name" placeholder="e.g. Gearbox oil" className="input w-full mb-2" value={own.title} onChange={(e) => setOwn({ ...own, title: e.target.value })} />
+          <h2 id="own-h" className="font-bold mb-2">{tr('Add your own')}</h2>
+          <input aria-label={tr('Name')} placeholder={tr('e.g. Gearbox oil')} className="input w-full mb-2" value={own.title} onChange={(e) => setOwn({ ...own, title: e.target.value })} />
           <div className="flex items-center gap-2 mb-3">
-            <span className="text-muted">Every</span>
+            <span className="text-muted">{tr('Every')}</span>
             <input aria-label={unit} className="input w-28 tabular" type="number" inputMode="numeric" min="1" value={own.dist} onChange={(e) => setOwn({ ...own, dist: e.target.value })} />
             <span className="text-muted">{unit} or</span>
-            <input aria-label="Months" className="input w-20 tabular" type="number" inputMode="numeric" min="1" value={own.mon} onChange={(e) => setOwn({ ...own, mon: e.target.value })} />
+            <input aria-label={tr('Months')} className="input w-20 tabular" type="number" inputMode="numeric" min="1" value={own.mon} onChange={(e) => setOwn({ ...own, mon: e.target.value })} />
             <span className="text-muted">months</span>
           </div>
-          <button type="button" className="btn btn-tonal min-h-12" onClick={addOwn}><Icon name="add" />Add to the list</button>
+          <button type="button" className="btn btn-tonal min-h-12" onClick={addOwn}><Icon name="add" />{tr('Add to the list')}</button>
         </section>
 
         <fieldset className="mb-4">
-          <legend className="text-sm font-bold mb-1">Count from</legend>
+          <legend className="text-sm font-bold mb-1">{tr('Count from')}</legend>
           <label className="flex items-center gap-3 min-h-12">
             <input type="radio" className="radio" name="from" checked={fromNow} onChange={() => setFromNow(true)} />
-            Today{v.mileage != null ? ` and ${v.mileage.toLocaleString('en-GB')} ${unit}` : ''}
+            {tr('Today')}{v.mileage != null ? ` and ${v.mileage.toLocaleString(locale())} ${unit}` : ''}
           </label>
           <label className="flex items-center gap-3 min-h-12">
             <input type="radio" className="radio" name="from" checked={!fromNow} onChange={() => setFromNow(false)} />
-            I'll add when each was last done
+            {tr('I\'ll add when each was last done')}
           </label>
         </fieldset>
         <label className="flex items-center gap-3 min-h-12 mb-4">
           <input type="checkbox" className="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
-          Remember my numbers for my other vehicles
+          {tr('Remember my numbers for my other vehicles')}
         </label>
-        <button className="btn btn-primary mb-6" disabled={picked.length === 0} onClick={add}>Add {picked.length} reminder{picked.length === 1 ? '' : 's'}</button>
+        <button className="btn btn-primary mb-6" disabled={picked.length === 0} onClick={add}>{tr('Add')}{' '}{picked.length} reminder{picked.length === 1 ? '' : 's'}</button>
       </div>
     </>
   )

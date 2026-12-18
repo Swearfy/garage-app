@@ -6,6 +6,7 @@ import { Icon } from './Icon'
 import { QuickLook } from './QuickLook'
 import { RemindersDue } from './RemindersDue'
 import { VehicleWork, useVehicleWorkSummary } from './VehicleWork'
+import { tr } from '../i18n'
 
 /** Photo card: the vehicle's picture behind its key figures, with its jobs folded underneath. */
 export function VehicleCard({ v }: { v: Vehicle }) {
@@ -24,7 +25,7 @@ export function VehicleCard({ v }: { v: Vehicle }) {
           <span className="flex items-start justify-between gap-2">
             <span>
               <span className="block text-2xl font-bold">{v.nickname}</span>
-              <span className="block opacity-90">{describe(v) || 'No details yet'}</span>
+              <span className="block opacity-90">{describe(v) || tr("No details yet")}</span>
             </span>
             {v.reg && <span className="font-mono font-bold bg-yellow-300 text-black px-2 py-1 rounded">{v.reg}</span>}
           </span>
@@ -36,7 +37,7 @@ export function VehicleCard({ v }: { v: Vehicle }) {
 
       {/* Mao: projects, then jobs not in a project */}
       <details className="collapse collapse-arrow rounded-none">
-        <summary className="collapse-title font-bold">Projects and jobs <span className="font-normal text-muted">({summary})</span></summary>
+        <summary className="collapse-title font-bold">{tr('Projects and jobs')}{' '}<span className="font-normal text-muted">({summary})</span></summary>
         <div className="collapse-content"><VehicleWork vehicleId={v.id} /></div>
       </details>
     </article>

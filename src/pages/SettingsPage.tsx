@@ -6,25 +6,27 @@ import { canPickFolder, forgetVaultFolder, pickVaultFolder, reconnectVaultFolder
 import { today } from '../db'
 import { clearDemo, hasDemo, loadDemo } from '../lib/demo'
 import { hasPersonal } from '../lib/personal'
+import { CURRENCIES, LANGS, currency, lang, saveLangSettings } from '../i18n'
 import { loadSettings, saveSettings, type Settings, type ThemeChoice, type TextSize } from '../settings'
+import { tr } from '../i18n'
 
 // Mark: Anya's darker set (DESIGN-SYSTEM.md, Themes). Swatch = [background, accent].
 const themes: { value: ThemeChoice; label: string; sw: [string, string] }[] = [
-  { value: 'night-burgundy', label: 'Night, burgundy', sw: ['#150C10', '#D496AB'] },
-  { value: 'night-lavender', label: 'Night, lavender', sw: ['#100E17', '#B3A8E8'] },
-  { value: 'night-amber', label: 'Night, amber', sw: ['#14100A', '#E2B06A'] },
-  { value: 'night-teal', label: 'Night, teal', sw: ['#0A1312', '#7FC9BD'] },
-  { value: 'night-moss', label: 'Night, moss', sw: ['#0E120A', '#ABC98B'] },
-  { value: 'brass', label: 'Brass, dimmed', sw: ['#0B0C0D', '#C9A253'] },
-  { value: 'sage', label: 'Sage, dimmed', sw: ['#0A0C0B', '#8FB89A'] },
-  { value: 'dusk', label: 'Dusk, dimmed', sw: ['#0A0B0E', '#8FA9D6'] },
-  { value: 'paper', label: 'Warm paper (light)', sw: ['#F4F3EF', '#E6B85C'] },
-  { value: 'phone', label: 'Match my phone', sw: ['#000000', '#F4F3EF'] },
+  { value: 'night-burgundy', label: tr('Night, burgundy'), sw: ['#150C10', '#D496AB'] },
+  { value: 'night-lavender', label: tr('Night, lavender'), sw: ['#100E17', '#B3A8E8'] },
+  { value: 'night-amber', label: tr('Night, amber'), sw: ['#14100A', '#E2B06A'] },
+  { value: 'night-teal', label: tr('Night, teal'), sw: ['#0A1312', '#7FC9BD'] },
+  { value: 'night-moss', label: tr('Night, moss'), sw: ['#0E120A', '#ABC98B'] },
+  { value: 'brass', label: tr('Brass, dimmed'), sw: ['#0B0C0D', '#C9A253'] },
+  { value: 'sage', label: tr('Sage, dimmed'), sw: ['#0A0C0B', '#8FB89A'] },
+  { value: 'dusk', label: tr('Dusk, dimmed'), sw: ['#0A0B0E', '#8FA9D6'] },
+  { value: 'paper', label: tr('Warm paper (light)'), sw: ['#F4F3EF', '#E6B85C'] },
+  { value: 'phone', label: tr('Match my phone'), sw: ['#000000', '#F4F3EF'] },
 ]
 const sizes: { value: TextSize; label: string }[] = [
-  { value: 'normal', label: 'Normal' },
-  { value: 'large', label: 'Large' },
-  { value: 'larger', label: 'Larger' },
+  { value: 'normal', label: tr('Normal') },
+  { value: 'large', label: tr('Large') },
+  { value: 'larger', label: tr('Larger') },
 ]
 
 export function SettingsPage() {
@@ -54,11 +56,28 @@ export function SettingsPage() {
 
   return (
     <>
-      <TopBar title="Settings" back="/" />
+      <TopBar title={tr('Settings')} back="/" />
       <div className="px-4">
 
+      {/* Mark: language and money (18 Dec). Segmented look, never join (spacing rule). */}
+      {([['lang', tr('Language'), tr('Changes words, dates and numbers. The app restarts.'), LANGS, lang], ['currency', tr('Money'), tr('Only the symbol changes. Your amounts are not converted.'), CURRENCIES, currency]] as const).map(([name, label, hint, opts, cur]) => (
+        <fieldset key={name} className="fieldset bg-base-200 rounded-box p-4 mb-4 min-w-0">
+          <legend className="fieldset-legend text-lg">{label}</legend>
+          <div className="flex gap-1 p-1 rounded-2xl bg-base-300/50">
+            {opts.map((o) => (
+              <label key={o.value} className={`flex-1 flex items-center justify-center min-h-11 px-3 rounded-xl font-bold cursor-pointer text-base has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-primary ${cur === o.value ? 'bg-base-300 text-base-content' : 'text-muted'}`}>
+                <input type="radio" name={name} className="sr-only" checked={cur === o.value}
+                  onChange={() => saveLangSettings(name === 'lang' ? { lang: o.value as typeof lang } : { currency: o.value as typeof currency })} />
+                {o.label}
+              </label>
+            ))}
+          </div>
+          <p className="text-sm text-muted mt-1">{hint}</p>
+        </fieldset>
+      ))}
+
       <fieldset className="fieldset bg-base-200 rounded-box p-4 mb-4 min-w-0">
-        <legend className="fieldset-legend text-lg">Look</legend>
+        <legend className="fieldset-legend text-lg">{tr('Look')}</legend>
         {themes.map((t) => (
           <label key={t.value} className="label min-h-12 gap-3 text-base-content text-base">
             <input type="radio" name="theme" className="radio radio-primary" checked={s.theme === t.value}
@@ -72,7 +91,7 @@ export function SettingsPage() {
       </fieldset>
 
       <fieldset className="fieldset bg-base-200 rounded-box p-4">
-        <legend className="fieldset-legend text-lg">Text size</legend>
+        <legend className="fieldset-legend text-lg">{tr('Text size')}</legend>
         {sizes.map((t) => (
           <label key={t.value} className="label min-h-12 gap-3 text-base-content text-base">
             <input type="radio" name="size" className="radio radio-primary" checked={s.textSize === t.value}
@@ -83,12 +102,12 @@ export function SettingsPage() {
       </fieldset>
 
       <section aria-labelledby="backup-h" className="bg-base-200 rounded-box p-4 mt-4">
-        <h2 id="backup-h" className="text-lg font-bold mb-1">Backup</h2>
-        <p className="mb-3">Saves everything to one zip file: your data for restoring, spreadsheet files (CSV) for Excel, and your photos.</p>
+        <h2 id="backup-h" className="text-lg font-bold mb-1">{tr('Backup')}</h2>
+        <p className="mb-3">{tr('Saves everything to one zip file: your data for restoring, spreadsheet files (CSV) for Excel, and your photos.')}</p>
         <div className="flex flex-wrap gap-2">
-          <button className="btn btn-primary" onClick={download}>Download backup</button>
+          <button className="btn btn-primary" onClick={download}>{tr('Download backup')}</button>
           <label className="btn btn-outline">
-            Restore from backup
+            {tr('Restore from backup')}
             <input type="file" accept=".zip,application/zip" className="sr-only" onChange={async (e) => {
               const f = e.target.files?.[0]
               e.target.value = ''
@@ -98,45 +117,45 @@ export function SettingsPage() {
           </label>
         </div>
         <p role="status" className="mt-3">{backupMsg}</p>
-        <p className="text-sm opacity-80 mt-1">Restoring adds or updates items from the backup. Nothing else is deleted.</p>
+        <p className="text-sm opacity-80 mt-1">{tr('Restoring adds or updates items from the backup. Nothing else is deleted.')}</p>
       </section>
 
       <section aria-labelledby="vault-h" className="bg-base-200 rounded-box p-4 mt-4">
-        <h2 id="vault-h" className="text-lg font-bold mb-1">Notes folder (Obsidian)</h2>
-        <p className="mb-3">Keeps a copy of everything as linked notes you can open in Obsidian: one note per vehicle, project, job and tool, with your photos. Your own writing under "My notes" is kept.</p>
+        <h2 id="vault-h" className="text-lg font-bold mb-1">{tr('Notes folder (Obsidian)')}</h2>
+        <p className="mb-3">{tr('Keeps a copy of everything as linked notes you can open in Obsidian: one note per vehicle, project, job and tool, with your photos. Your own writing under "My notes" is kept.')}</p>
         {canPickFolder() ? (
           vault ? (
             <>
-              <p className="mb-2">Saving to <b>{vault.name}</b>{vault.ok ? ' after every change.' : '. The browser needs your OK again.'}</p>
+              <p className="mb-2">{tr('Saving to')}{' '}<b>{vault.name}</b>{vault.ok ? ' after every change.' : tr(". The browser needs your OK again.")}</p>
               <div className="flex flex-wrap gap-2">
-                {!vault.ok && <button className="btn btn-primary" onClick={async () => setVault({ ...vault, ok: await reconnectVaultFolder() })}>Allow saving again</button>}
-                {vault.ok && <button className="btn btn-outline" onClick={async () => { setVaultMsg('Reading your notes…'); setVaultMsg(await rescanVault()) }}>Read my edits from the folder</button>}
-                <button className="btn btn-outline" onClick={async () => { await forgetVaultFolder(); setVault(undefined); setVaultMsg('Stopped. The notes already in the folder stay there.') }}>Stop saving there</button>
+                {!vault.ok && <button className="btn btn-primary" onClick={async () => setVault({ ...vault, ok: await reconnectVaultFolder() })}>{tr('Allow saving again')}</button>}
+                {vault.ok && <button className="btn btn-outline" onClick={async () => { setVaultMsg('Reading your notes…'); setVaultMsg(await rescanVault()) }}>{tr('Read my edits from the folder')}</button>}
+                <button className="btn btn-outline" onClick={async () => { await forgetVaultFolder(); setVault(undefined); setVaultMsg('Stopped. The notes already in the folder stay there.') }}>{tr('Stop saving there')}</button>
               </div>
             </>
           ) : (
             <button className="btn btn-outline" onClick={async () => {
               try { const name = await pickVaultFolder(); setVault({ name, ok: true }); setVaultMsg(`Saved your notes to ${name}.`) } catch { setVaultMsg('No folder chosen.') }
-            }}>Choose a folder</button>
+            }}>{tr('Choose a folder')}</button>
           )
-        ) : <p className="text-sm opacity-80 mb-2">This browser can't save to a folder. Download the notes as a zip instead; the Android app will save to a folder.</p>}
-        <button className="btn btn-outline mt-2" onClick={async () => { setVaultMsg('Making the notes…'); const z = await vaultZip(); save(z, `garage-notes-${today()}.zip`); setVaultMsg(`Notes made (${Math.round(z.size / 1024)} KB).`) }}>Download notes as a zip</button>
+        ) : <p className="text-sm opacity-80 mb-2">{tr('This browser can\'t save to a folder. Download the notes as a zip instead; the Android app will save to a folder.')}</p>}
+        <button className="btn btn-outline mt-2" onClick={async () => { setVaultMsg('Making the notes…'); const z = await vaultZip(); save(z, `garage-notes-${today()}.zip`); setVaultMsg(`Notes made (${Math.round(z.size / 1024)} KB).`) }}>{tr('Download notes as a zip')}</button>
         <p role="status" className="mt-3">{vaultMsg}</p>
       </section>
 
       <section aria-labelledby="demo-h" className="bg-base-200 rounded-box p-4 mt-4">
-        <h2 id="demo-h" className="text-lg font-bold mb-1">Demo data</h2>
-        <p className="mb-3">Made-up vehicles, jobs, kit and reminders so you can see how the app works. Clearing removes only the demo items, never yours.</p>
+        <h2 id="demo-h" className="text-lg font-bold mb-1">{tr('Demo data')}</h2>
+        <p className="mb-3">{tr('Made-up vehicles, jobs, kit and reminders so you can see how the app works. Clearing removes only the demo items, never yours.')}</p>
         {demo
-          ? <button className="btn btn-outline" onClick={async () => { await clearDemo(); setDemo(false) }}>Clear demo data</button>
-          : <button className="btn btn-outline" onClick={async () => { await loadDemo(); setDemo(true) }}>Try with demo data</button>}
+          ? <button className="btn btn-outline" onClick={async () => { await clearDemo(); setDemo(false) }}>{tr('Clear demo data')}</button>
+          : <button className="btn btn-outline" onClick={async () => { await loadDemo(); setDemo(true) }}>{tr('Try with demo data')}</button>}
       </section>
 
       {/* Mao: import entry. Only when this copy has src/personal/ (the owner's own notes, never on GitHub). */}
       {hasPersonal && <section aria-labelledby="import-h" className="bg-base-200 rounded-box p-4 mt-4">
-        <h2 id="import-h" className="text-lg font-bold mb-1">Bring in all my notes</h2>
-        <p className="mb-3">Your vehicles and figures from your own notes, and the tools and projects from your old tool finder.</p>
-        <Link to="/import" className="btn btn-secondary">Bring in my notes</Link>
+        <h2 id="import-h" className="text-lg font-bold mb-1">{tr('Bring in all my notes')}</h2>
+        <p className="mb-3">{tr('Your vehicles and figures from your own notes, and the tools and projects from your old tool finder.')}</p>
+        <Link to="/import" className="btn btn-secondary">{tr('Bring in my notes')}</Link>
       </section>}
       </div>
     </>

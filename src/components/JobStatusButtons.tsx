@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { Sheet } from './inplace'
 import type { Job } from '../db'
-import { Icon } from './Icon'
+import { tr } from '../i18n'
 
 /**
  * QA U8: change a job's state in one tap instead of the Edit form.
@@ -12,38 +13,32 @@ export function JobStatusButtons({ j, update, onFinish }: { j: Job; update: (pat
   if (j.status === 'Done' || j.status === 'Sent to a shop') return null
   const notStarted = j.status === 'Idea' || j.status === 'Planned' || j.status === 'Waiting for tools or parts'
   return (
-    <div className="flex flex-wrap gap-2 mb-2">
-      {notStarted && <button className="btn btn-tonal min-h-12" onClick={() => update({ status: 'In progress' })}><Icon name="build" />Start</button>}
-      {j.status === 'Paused' && <button className="btn btn-tonal min-h-12" onClick={() => update({ status: 'In progress', pausedReason: undefined })}><Icon name="build" />Carry on</button>}
-      {j.status !== 'Paused' && <button className="btn btn-text min-h-12" onClick={() => setAsking(true)}><Icon name="pause" />Pause</button>}
-      {onFinish && <button className="btn btn-text min-h-12" onClick={onFinish}><Icon name="check" />Finish job</button>}
+    // QA AN4/CH18: one row; Start / Carry on is the accent button (same as the vehicle page); Pause and Finish are tonal, no icons.
+    <div className="flex flex-wrap items-center gap-2 mb-2">
+      {notStarted && <button className="btn btn-primary min-h-12" onClick={() => update({ status: 'In progress' })}>{tr('Start')}</button>}
+      {j.status === 'Paused' && <button className="btn btn-primary min-h-12" onClick={() => update({ status: 'In progress', pausedReason: undefined })}>{tr('Carry on')}</button>}
+      {j.status !== 'Paused' && <button className="btn btn-tonal min-h-12" onClick={() => setAsking(true)}>{tr('Pause')}</button>}
+      {onFinish && <button className="btn btn-tonal min-h-12" onClick={onFinish}>{tr('Finish job')}</button>}
       <PauseSheet open={asking} onClose={() => setAsking(false)} onSave={async (reason) => { await update({ status: 'Paused', pausedReason: reason || undefined }); setAsking(false) }} />
     </div>
   )
 }
 
 function PauseSheet({ open, onClose, onSave }: { open: boolean; onClose: () => void; onSave: (reason: string) => void }) {
-  const ref = useRef<HTMLDialogElement>(null)
   const [reason, setReason] = useState('')
-  useEffect(() => {
-    const d = ref.current
-    if (!d) return
-    if (open && !d.open) { setReason(''); d.showModal() }
-    if (!open && d.open) d.close()
-  }, [open])
+  useEffect(() => { if (open) setReason('') }, [open])
   return (
-    <dialog ref={ref} className="modal modal-bottom sm:modal-middle" onClose={onClose} aria-labelledby="pause-h">
-      <form className="modal-box rounded-t-[28px] sm:rounded-[28px] bg-base-200" onSubmit={(e) => { e.preventDefault(); onSave(reason.trim()) }}>
-        <h2 id="pause-h" className="text-xl font-bold mb-3">Pause this job</h2>
+    <Sheet open={open} title={tr('Pause this job')} onClose={onClose}>
+      <form onSubmit={(e) => { e.preventDefault(); onSave(reason.trim()) }}>
         <label className="block mb-2">
-          <span className="block text-sm font-bold mb-1">Why? (optional)</span>
-          <input className="input w-full" placeholder="e.g. Waiting for warmer weather" value={reason} onChange={(e) => setReason(e.target.value)} />
+          <span className="block text-sm font-bold mb-1">{tr('Why? (optional)')}</span>
+          <input className="input w-full" placeholder={tr('e.g. Waiting for warmer weather')} value={reason} onChange={(e) => setReason(e.target.value)} />
         </label>
-        <div className="modal-action">
-          <button type="button" className="btn btn-text" onClick={onClose}>Cancel</button>
-          <button type="submit" className="btn btn-primary">Pause</button>
+        <div className="flex justify-end gap-2 mt-4">
+          <button type="button" className="btn btn-text" onClick={onClose}>{tr('Cancel')}</button>
+          <button type="submit" className="btn btn-primary">{tr('Pause')}</button>
         </div>
       </form>
-    </dialog>
+    </Sheet>
   )
 }

@@ -5,6 +5,7 @@ import { loadDue } from '../lib/reminders'
 import { counts, needsOf, stockPlan } from '../lib/stuff'
 import { Icon, type IconName } from './Icon'
 import { IconTile, type Tint } from './IconTile'
+import { tr } from '../i18n'
 
 type Item = { key: string; to: string; icon: IconName; tint: Tint; title: string; detail: string; rank: number }
 const MAX = 5
@@ -53,8 +54,8 @@ export function NextUp() {
   if (!items) return null
   return (
     <section aria-labelledby="nextup-h" className="mx-4 mb-3">
-      <h2 id="nextup-h" className="section-label mb-1 flex items-center gap-2"><Icon name="event" size={18} />Next up</h2>
-      {items.length === 0 ? <p className="card bg-base-200 p-4 text-muted">Nothing urgent. Nice.</p> : (
+      <h2 id="nextup-h" className="section-label mb-1 flex items-center gap-2"><Icon name="event" size={18} />{tr('Next up')}</h2>
+      {items.length === 0 ? <p className="card bg-base-200 p-4 text-muted">{tr('Nothing urgent. Nice.')}</p> : (
         <ul className="card bg-base-200 px-4 divide-y divide-neutral">
           {items.map((x) => (
             <li key={x.key}>

@@ -1,4 +1,5 @@
 import { db } from '../db'
+import { buyLines } from './stuff'
 
 /** Mark F1: everything money-related, worked out from what's already saved. Nothing is guessed. */
 export type SpendKind = 'Tools' | 'Parts' | 'Garage work' | 'Bills'
@@ -50,14 +51,11 @@ export async function loadSpending() {
     .filter((r) => r.amount != null && r.payment && !r.off) // a turned-off reminder isn't a bill any more
     .map((r) => ({ id: r.id, label: r.title, vehicleId: r.vehicleId, amount: r.amount!, payment: r.payment!, from: r.createdAt.slice(0, 7), to: r.vehicleId && sornFrom.has(r.vehicleId) ? prevMonth(sornFrom.get(r.vehicleId)!) : undefined }))
 
-  const toBuy: ToBuy[] = []
-  for (const t of tools) {
-    if (t.state === 'wishlist' && t.wishStatus === 'Need now') toBuy.push({ id: t.id, label: t.name, price: t.deal?.price ?? t.price, link: `/tools/${t.id}` })
-  }
-  for (const j of jobs) {
-    if (j.status === 'Done') continue
-    for (const p of j.parts) if (!p.bought) toBuy.push({ id: p.id, label: `${p.name} (${j.title})`, price: p.price, link: `/jobs/${j.id}`, vehicleId: j.vehicleId })
-  }
+  // QA CH16/AN12: the same shopping list as Kit > Shopping (lib/stuff buyLines), so the totals agree.
+  const toBuy: ToBuy[] = buyLines(tools, jobs, vehicles).filter((l) => !l.maybe).map((l) => ({
+    id: l.key, label: l.job ? `${l.name} (${l.job.title})` : l.name, price: l.price != null ? l.price * l.qty : undefined,
+    link: l.item ? '/stuff?tab=buy' : l.job ? `/jobs/${l.job.id}` : '/stuff?tab=buy', vehicleId: l.job?.vehicleId ?? l.item?.vehicleId,
+  }))
 
   const budget = (await db.settings.get('monthlyBudget'))?.value as number | undefined
   return { spends, bills, toBuy, noPrice, budget }

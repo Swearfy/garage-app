@@ -10,8 +10,8 @@ const preview = process.env.PREVIEW === '1'
 export default defineConfig({
   base: preview ? './' : (process.env.BASE_PATH ?? '/'),
   define: { 'import.meta.env.VITE_PREVIEW': JSON.stringify(preview ? '1' : '') },
-  // Main bundle is ~510 kB (~162 kB gzipped), loaded once and cached offline, so the 500 kB warning is noise here.
-  build: { chunkSizeWarningLimit: 600, ...(preview ? { outDir: 'dist-preview' } : {}) },
+  // Main bundle is ~605 kB (~191 kB gzipped, with Radix for shadcn sheets), loaded once and cached offline, so the 500 kB warning is noise here.
+  build: { chunkSizeWarningLimit: 650, ...(preview ? { outDir: 'dist-preview' } : {}) },
   plugins: [
     // Mark: public/personal/ (owner's photo) is gitignored; if a public build runs where it exists, drop it anyway.
     process.env.VITE_PUBLIC_BUILD === '1' && { name: 'drop-personal', apply: 'build', closeBundle() { rmSync('dist/personal', { recursive: true, force: true }) } },

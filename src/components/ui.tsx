@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Icon, type IconName } from './Icon'
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent } from './shadcn/dialog'
 import { useBack } from '../lib/backStack'
+import { tr } from '../i18n'
 
 /**
  * Top bar (Calm workshop). Tab pages: big left title, optional "+ Add" text action top right.
@@ -19,13 +21,13 @@ export function TopBar({ title, back, action, search = true, add, sub, parent }:
   const goBack = useBack(back ?? '/')
   return (
     <header className="sticky top-0 z-10 bg-base-100 pt-[env(safe-area-inset-top)]">
-      <div className="flex items-center gap-1 min-h-16 px-1">
+      <div className="flex items-center gap-2 min-h-16 px-1">
         {back ? (
-          <a href={`#${back}`} onClick={(e) => { e.preventDefault(); goBack() }} className="btn btn-ghost btn-circle" aria-label="Back"><Icon name="arrowBack" /></a>
+          <a href={`#${back}`} onClick={(e) => { e.preventDefault(); goBack() }} className="btn btn-ghost btn-circle" aria-label={tr('Back')}><Icon name="arrowBack" /></a>
         ) : <span className="w-3" />}
         {parent ? <span className="flex-1 truncate text-muted font-bold">{title}</span>
           : <h1 className={`flex-1 truncate ${back ? 'text-xl font-bold' : 'page-title'}`}>{title}</h1>}
-        {search && <Link to="/search" className="btn btn-ghost btn-circle print:hidden" aria-label="Search"><Icon name="search" /></Link>}
+        {search && <Link to="/search" className="btn btn-ghost btn-circle print:hidden" aria-label={tr('Search')}><Icon name="search" /></Link>}
         {action}
         {add && <Link to={add.to} className="btn btn-text px-3"><Icon name="add" />{add.label}</Link>}
       </div>
@@ -63,24 +65,16 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
 export function ConfirmDialog({ open, title, text, confirm, onConfirm, onCancel }: {
   open: boolean; title: string; text: string; confirm: string; onConfirm: () => void; onCancel: () => void
 }) {
-  const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    const d = ref.current
-    if (!d) return
-    if (open && !d.open) d.showModal()
-    if (!open && d.open) d.close()
-  }, [open])
+  // shadcn/ui AlertDialog (18 Dec). Anya: kept for deleting a vehicle; other confirms move to Undo over time.
   return (
-    <dialog ref={ref} className="modal" onClose={onCancel} aria-labelledby="confirm-title">
-      <div className="modal-box rounded-[28px] bg-base-200">
-        <h2 id="confirm-title" className="text-xl font-bold mb-2">{title}</h2>
-        <p>{text}</p>
-        <div className="modal-action">
-          <button className="btn btn-ghost" onClick={onCancel}>Cancel</button>
-          <button className="btn btn-error" onClick={onConfirm}>{confirm}</button>
+    <AlertDialog open={open} onOpenChange={(o) => { if (!o) onCancel() }}>
+      <AlertDialogContent title={title} description={text}>
+        <div className="flex justify-end gap-2 mt-6">
+          <AlertDialogCancel className="btn btn-ghost">{tr('Cancel')}</AlertDialogCancel>
+          <AlertDialogAction className="btn btn-error" onClick={onConfirm}>{confirm}</AlertDialogAction>
         </div>
-      </div>
-    </dialog>
+      </AlertDialogContent>
+    </AlertDialog>
   )
 }
 
@@ -134,7 +128,8 @@ export function NextCard({ label, title, detail, to, action }: { label: string; 
   const body = (
     <span className="flex items-center gap-3">
       <span className="flex-1">
-        <span className="block section-label">{label}</span>
+        {/* Anya (Impeccable pass): sentence case, 14 px bold accent; no all-caps eyebrows. */}
+        <span className="block text-sm font-bold text-primary">{label}</span>
         <span className="block text-lg font-bold">{title}</span>
         {detail && <span className="block text-muted">{detail}</span>}
       </span>
@@ -176,8 +171,8 @@ export function PropRow({ label, value, source, confirmed = true }: { label: str
     <div className="flex items-center gap-3 min-h-12 py-1 border-b border-neutral last:border-b-0">
       <span className="text-muted w-[120px] shrink-0">{label}</span>
       <b className="flex-1">{value}</b>
-      {!confirmed ? <span className="rounded-md bg-base-300 px-2 py-0.5 text-sm">Not confirmed</span>
-        : source ? (/^https?:/.test(source) ? <a href={source} target="_blank" rel="noreferrer" className="link text-accent min-h-12 inline-flex items-center">Source</a> : <span className="text-muted text-sm">{source}</span>) : null}
+      {!confirmed ? <span className="rounded-md bg-base-300 px-2 py-0.5 text-sm">{tr('Not confirmed')}</span>
+        : source ? (/^https?:/.test(source) ? <a href={source} target="_blank" rel="noreferrer" className="link text-accent min-h-12 inline-flex items-center">{tr('Source')}</a> : <span className="text-muted text-sm">{source}</span>) : null}
     </div>
   )
 }
@@ -216,6 +211,30 @@ export function FilterChips<T extends string>({ label, value, options, onChange 
           className={`shrink-0 min-h-11 px-4 rounded-xl border border-neutral font-bold ${value === o.value ? 'bg-base-content text-base-100' : ''}`}
           onClick={() => onChange(o.value)}>{o.label}</button>
       ))}
+    </div>
+  )
+}
+
+/** QA CH10: the muted "Not confirmed" chip. ❓ stays in the notes vault only; never red. */
+export function NotConfirmed() {
+  return <span className="inline-block rounded-md bg-base-300 px-2 py-0.5 text-sm font-normal text-muted align-middle">{tr('Not confirmed')}</span>
+}
+
+/**
+ * QA CH17: actions at the foot of a sheet. Full-width rows with an icon and a word each; Delete last, set apart.
+ */
+export function SheetActions({ actions, onDelete }: { actions: { label: string; icon: IconName; onClick?: () => void; to?: string }[]; onDelete?: () => void }) {
+  const row = 'w-full min-h-12 flex items-center gap-3 text-left font-bold'
+  return (
+    <div className="border-t border-neutral pt-1">
+      <ul className="divide-y divide-neutral">
+        {actions.map((a) => (
+          <li key={a.label}>{a.to
+            ? <Link to={a.to} onClick={a.onClick} className={row}><Icon name={a.icon} />{a.label}</Link>
+            : <button type="button" onClick={a.onClick} className={row}><Icon name={a.icon} />{a.label}</button>}</li>
+        ))}
+      </ul>
+      {onDelete && <button type="button" onClick={onDelete} className={`${row} mt-4 pt-1 border-t-4 border-base-300`}><Icon name="trash" />{tr('Delete')}</button>}
     </div>
   )
 }

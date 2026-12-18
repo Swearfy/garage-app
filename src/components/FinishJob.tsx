@@ -3,6 +3,8 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, newId, now, gbp, type Job } from '../db'
 import { kindLabel, markRemindersDoneFromJob, remindersForJob, todayDay, type Reminder } from '../lib/reminders'
 import { Icon } from './Icon'
+import { locale } from '../i18n'
+import { tr } from '../i18n'
 
 /**
  * Mark (Anya 22:20, VISION step 5 "Log it"): the Finish job sheet.
@@ -60,22 +62,22 @@ export function FinishJob({ job, open, onClose, onFinished }: { job: Job; open: 
         className="w-full max-w-2xl max-h-[90dvh] overflow-y-auto bg-base-200 rounded-t-[20px] p-4 pb-[calc(16px+env(safe-area-inset-bottom))]">
         <div className="flex items-center gap-3 mb-3">
           <Icon name="check" />
-          <h2 id="fin-h" className="flex-1 text-xl font-bold">Finish job</h2>
-          <button type="button" className="btn btn-ghost btn-circle" aria-label="Close" onClick={onClose}><Icon name="close" /></button>
+          <h2 id="fin-h" className="flex-1 text-xl font-bold">{tr('Finish job')}</h2>
+          <button type="button" className="btn btn-ghost btn-circle" aria-label={tr('Close')} onClick={onClose}><Icon name="close" /></button>
         </div>
         <p className="mb-4 font-bold">{job.title}</p>
 
         {v && (
           <label className="block mb-4">
-            <span className="block font-bold mb-1">Mileage now <span className="font-normal text-muted">(optional)</span></span>
-            <input className="input w-full" inputMode="numeric" placeholder={v.mileage != null ? `Last: ${v.mileage.toLocaleString('en-GB')} ${v.unit}` : `In ${v.unit}`}
+            <span className="block font-bold mb-1">{tr('Mileage now')}{' '}<span className="font-normal text-muted">{tr('(optional)')}</span></span>
+            <input className="input w-full" inputMode="numeric" placeholder={v.mileage != null ? `Last: ${v.mileage.toLocaleString(locale())} ${v.unit}` : `In ${v.unit}`}
               value={reading} onChange={(e) => setReading(e.target.value.replace(/[^\d]/g, ''))} aria-invalid={!readingOk} />
           </label>
         )}
 
         {job.parts.length > 0 && (
           <fieldset className="mb-4">
-            <legend className="font-bold mb-1">What you paid</legend>
+            <legend className="font-bold mb-1">{tr('What you paid')}</legend>
             <ul>
               {job.parts.map((p) => (
                 <li key={p.id} className="flex items-center gap-3 min-h-12">
@@ -93,45 +95,45 @@ export function FinishJob({ job, open, onClose, onFinished }: { job: Job; open: 
           </fieldset>
         )}
         <label className="flex items-center gap-3 mb-4">
-          <span className="flex-1"><span className="block font-bold">Garage bill</span><span className="text-sm text-muted">Only if a shop did some of it.</span></span>
+          <span className="flex-1"><span className="block font-bold">{tr('Garage bill')}</span><span className="text-sm text-muted">{tr('Only if a shop did some of it.')}</span></span>
           <span className="text-muted">£</span>
           <input className="input w-24" inputMode="decimal" value={shop} onChange={(e) => setShop(e.target.value.replace(/[^\d.]/g, ''))} />
         </label>
 
         <div className="rounded-[14px] bg-base-300 p-3 mb-4">
-          <p className="font-bold mb-1">This will also</p>
+          <p className="font-bold mb-1">{tr('This will also')}</p>
           <ul className="space-y-1">
             {live.filter((r) => suggested?.has(r.id)).map((r) => (
               <li key={r.id}>
                 <label className="flex items-center gap-3 min-h-11">
                   <input type="checkbox" className="checkbox" checked={resetOn(r)} onChange={(e) => setReset({ ...reset, [r.id]: e.target.checked })} />
-                  <span>Reset reminder: {r.title || kindLabel[r.kind]}</span>
+                  <span>{tr('Reset reminder:')}{' '}{r.title || kindLabel[r.kind]}</span>
                 </label>
               </li>
             ))}
             {live.some((r) => !suggested?.has(r.id)) && (
               <li>
                 <details>
-                  <summary className="min-h-11 flex items-center cursor-pointer text-muted">Reset another reminder</summary>
+                  <summary className="min-h-11 flex items-center cursor-pointer text-muted">{tr('Reset another reminder')}</summary>
                   <ul>{live.filter((r) => !suggested?.has(r.id)).map((r) => (
               <li key={r.id}>
                 <label className="flex items-center gap-3 min-h-11">
                   <input type="checkbox" className="checkbox" checked={resetOn(r)} onChange={(e) => setReset({ ...reset, [r.id]: e.target.checked })} />
-                  <span>Reset reminder: {r.title || kindLabel[r.kind]}</span>
+                  <span>{tr('Reset reminder:')}{' '}{r.title || kindLabel[r.kind]}</span>
                 </label>
               </li>
             ))}</ul>
                 </details>
               </li>
             )}
-            <li className="min-h-8">Add {paid > 0 ? gbp(paid) : 'nothing'} to spending</li>
-            <li className="min-h-8">Move the job to History</li>
+            <li className="min-h-8">{tr('Add')}{' '}{paid > 0 ? gbp(paid) : 'nothing'}{' '}{tr('to spending')}</li>
+            <li className="min-h-8">{tr('Move the job to History')}</li>
           </ul>
         </div>
 
-        <button className="btn btn-primary w-full mb-2" disabled={busy || !readingOk}>Finish job</button>
+        <button className="btn btn-primary w-full mb-2" disabled={busy || !readingOk}>{tr('Finish job')}</button>
         <button type="button" className="btn btn-ghost w-full" disabled={busy || !readingOk} onClick={() => finish(null, true)}>
-          <Icon name="camera" />Finish and add a photo
+          <Icon name="camera" />{tr('Finish and add a photo')}
         </button>
       </form>
     </div>

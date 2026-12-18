@@ -1,5 +1,6 @@
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import { addDays, loadDue, soonWindow, parseDay, todayDay } from './reminders'
+import { locale } from '../i18n'
 
 /**
  * Phone notifications for date reminders.
@@ -41,7 +42,7 @@ export async function planNotices(): Promise<PlannedNotice[]> {
     const name = v ? `${v.nickname}: ${r.title}` : r.title
     const ends = r.kind === 'tax' || r.kind === 'insurance'
     const heads = r.snoozedUntil && r.snoozedUntil > todayDay() ? r.snoozedUntil : addDays(when, -soonWindow(r, v).days)
-    out.push({ id: noticeId(r.id, 0), title: name, body: `${ends ? 'Ends' : about ? 'Due in about' : 'Due'}${about ? ` ${due.distanceLeft?.toLocaleString('en-GB')} ${v?.unit === 'km' ? 'km' : 'miles'}, around` : ' on'} ${parseDay(when).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`, at: at9(heads) })
+    out.push({ id: noticeId(r.id, 0), title: name, body: `${ends ? 'Ends' : about ? 'Due in about' : 'Due'}${about ? ` ${due.distanceLeft?.toLocaleString(locale())} ${v?.unit === 'km' ? 'km' : 'miles'}, around` : ' on'} ${parseDay(when).toLocaleDateString(locale(), { day: 'numeric', month: 'long' })}`, at: at9(heads) })
     if (!about) out.push({ id: noticeId(r.id, 1), title: name, body: ends ? 'Ends today' : 'Due today', at: at9(when) })
   }
   return out.filter((n) => n.at.getTime() > t).sort((a, b) => a.at.getTime() - b.at.getTime()).slice(0, 60)

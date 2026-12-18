@@ -5,6 +5,7 @@ import { GaragePage } from './pages/GaragePage'
 // Mao: spec sheet and search
 import { hasPersonal, loadPersonal } from './lib/personal'
 import { NotFoundPage } from './pages/NotFoundPage'
+import { tr } from './i18n'
 // Fran: reminders
 
 // Mark (QA 18): pages load on demand so the app starts faster. Garage stays in the main bundle.
@@ -13,7 +14,7 @@ export const router = createHashRouter([
     path: '/',
     element: <Layout />,
     // Mark (QA 29): shown for a moment while the first page loads.
-    HydrateFallback: () => <p className="p-4 text-muted">Loading…</p>,
+    HydrateFallback: () => <p className="p-4 text-muted">{tr('Loading…')}</p>,
     children: [
       { index: true, element: <GaragePage /> },
       { path: 'garage/new', lazy: () => import('./pages/VehicleEditPage').then((m) => ({ Component: m.VehicleEditPage })) },

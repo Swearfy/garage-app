@@ -4,6 +4,7 @@ import { loadDue, kindLabel } from '../lib/reminders'
 import { laneOf, byOrder } from '../lib/board'
 import { nextStepInfo } from '../lib/jobStages'
 import { NextCard } from './ui'
+import { tr } from '../i18n'
 
 /**
  * Mark (VISION 22:20): the one thing to do now. The most urgent reminder due within 2 weeks
@@ -23,11 +24,11 @@ export function NowCard() {
   if (!now) return null
   if (now.kind === 'reminder') {
     const { r, v, due } = now
-    return <NextCard label="NOW · REMINDER" title={`${r.title || kindLabel[r.kind]}${v ? ` · ${v.nickname}` : ''}`} detail={due.text} to={`/reminders/${r.id}`} />
+    return <NextCard label={tr('Now · reminder')} title={`${r.title || kindLabel[r.kind]}${v ? ` · ${v.nickname}` : ''}`} detail={due.text} to={`/reminders/${r.id}`} />
   }
   if (now.kind === 'job') {
     const step = nextStepInfo(now.job)?.step
-    return <NextCard label="NOW · JOB" title={step ? step.text : now.job.title} detail={[step && now.job.title, now.v?.nickname].filter(Boolean).join(' · ') || undefined} to={`/jobs/${now.job.id}`} />
+    return <NextCard label={tr('Now · job')} title={step ? step.text : now.job.title} detail={[step && now.job.title, now.v?.nickname].filter(Boolean).join(' · ') || undefined} to={`/jobs/${now.job.id}`} />
   }
-  return <NextCard label="NOW" title="Nothing due soon" detail="Jot down an idea, or pick something from a vehicle's board." />
+  return <NextCard label={tr('Now')} title={tr('Nothing due soon')} detail={tr('Jot down an idea, or pick something from a vehicle\'s board.')} />
 }

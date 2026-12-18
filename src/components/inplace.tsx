@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { createPortal } from 'react-dom'
 import type { Table } from 'dexie'
 import { now } from '../db'
+import { createPortal } from 'react-dom'
 import { Icon } from './Icon'
+import { Sheet as ShSheet, SheetContent } from './shadcn/sheet'
+import { tr } from '../i18n'
 
 /*
  * Mark: edit-in-place building blocks (Anya, DESIGN-SYSTEM "Update 22:45" + "Agreed with Mark, 22:43").
@@ -26,17 +28,20 @@ export function showToast(text: string, undo?: Toast['undo']) {
 export function ToastHost() {
   const t = useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f) }, () => toast)
   if (!t) return null
-  return (
-    <div role="status" aria-live="polite" className="fixed inset-x-0 bottom-[calc(88px+env(safe-area-inset-bottom))] z-40 flex justify-center px-4 pointer-events-none">
+  // A sheet (Radix) hides everything outside it from screen readers, so the toast goes inside the open sheet.
+  const host = document.querySelector<HTMLElement>('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]') ?? document.body
+  return createPortal(
+    <div role="status" aria-live="polite" data-toast className="fixed inset-x-0 bottom-[calc(88px+env(safe-area-inset-bottom))] z-50 flex justify-center px-4 pointer-events-none">
       <div className="pointer-events-auto flex items-center gap-3 rounded-[14px] bg-base-300 border border-neutral px-4 min-h-12 max-w-md w-full">
         <span className="flex-1">{t.text}</span>
         {t.undo && (
           <button type="button" className="btn btn-text min-h-11 h-11 px-2" onClick={async () => { const u = t.undo!; toast = null; clearTimeout(timer); emit(); await u() }}>
-            Undo
+            {tr('Undo')}
           </button>
         )}
       </div>
-    </div>
+    </div>,
+    host,
   )
 }
 
@@ -55,9 +60,13 @@ export async function saveWithUndo<T>(table: AnyTable<T>, id: string, patch: Par
  * Rest: the text with a faint pencil. Tap: a field of the same size, 1 px accent outline.
  * Enter (single line), blur and Escape all keep what you typed; Undo in the toast is the way back.
  */
-export function InlineText({ value, onSave, label, placeholder, multiline, className = '', inputClass = '', format }: {
+export function InlineText({ value, onSave, label, placeholder, multiline, className = '', inputClass = '', format, type = 'text', quiet }: {
   value?: string; onSave: (v: string) => void | Promise<void>; label: string; placeholder?: string
   multiline?: boolean; className?: string; inputClass?: string; format?: (v: string) => ReactNode
+  /** number and date fields edit in place too (date: YYYY-MM-DD). */
+  type?: 'text' | 'number' | 'date'
+  /** Anya AN7: page titles show the pencil only on hover or keyboard focus. */
+  quiet?: boolean
 }) {
   const [editing, setEditing] = useState(false)
   const [text, setText] = useState(value ?? '')
@@ -79,40 +88,36 @@ export function InlineText({ value, onSave, label, placeholder, multiline, class
       },
       className: `w-full bg-transparent rounded-[10px] outline outline-1 outline-primary px-2 py-1 ${inputClass}`,
     }
-    return multiline ? <textarea rows={Math.max(3, text.split('\n').length)} {...common} /> : <input {...common} />
+    return multiline ? <textarea rows={Math.max(3, text.split('\n').length)} {...common} /> : <input {...common} type={type} inputMode={type === 'number' ? 'decimal' : undefined} />
   }
   const empty = !(value ?? '').trim()
   return (
     <button type="button" onClick={() => setEditing(true)} aria-label={`${label}: ${empty ? 'empty' : value}. Tap to change`}
-      className={`text-left w-full min-h-11 rounded-[10px] px-2 -mx-2 hover:bg-base-200 focus-visible:outline focus-visible:outline-1 focus-visible:outline-primary ${className}`}>
+      className={`group text-left w-full min-h-11 rounded-[10px] px-2 -mx-2 hover:bg-base-200 focus-visible:outline focus-visible:outline-1 focus-visible:outline-primary ${className}`}>
       {empty ? <span className="text-muted">{placeholder ?? `Add ${label.toLowerCase()}`}</span>
         : <span className={multiline ? 'whitespace-pre-wrap' : ''}>{format ? format(value!) : value}</span>}
-      <Icon name="edit" size={16} className="inline-block ms-2 align-[-2px] text-muted opacity-60" />
+      <Icon name="edit" size={16} className={`inline-block ms-2 align-[-2px] text-muted ${quiet ? 'opacity-0 group-hover:opacity-60 group-focus-visible:opacity-60' : 'opacity-60'}`} />
     </button>
   )
 }
 
 // ---------- Bottom sheet ----------
+/**
+ * Every sheet in the app (pickers, ⋯ menus, Kit item, Reminder, Finish job…). Since 18 Dec it is shadcn/ui's Sheet
+ * (Radix Dialog): focus is trapped and returns to the button that opened it. Same props as before.
+ */
 export function Sheet({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: ReactNode }) {
-  useEffect(() => {
-    if (!open) return
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
-    addEventListener('keydown', k); return () => removeEventListener('keydown', k)
-  }, [open, onClose])
-  if (!open) return null
-  // Portal: a sheet opened from the sticky top bar must sit above the bottom nav.
-  return createPortal(
-    <div className="fixed inset-0 z-30 flex items-end justify-center bg-black/60" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl max-h-[85dvh] overflow-y-auto bg-base-200 rounded-t-[20px] p-4 pb-[calc(16px+env(safe-area-inset-bottom))]">
-        <div className="flex items-center gap-3 mb-2">
-          <h2 className="flex-1 text-xl font-bold">{title}</h2>
-          <button type="button" className="btn btn-ghost btn-circle" aria-label="Close" onClick={onClose}><Icon name="close" /></button>
-        </div>
+  return (
+    <ShSheet open={open} onOpenChange={(o) => { if (!o) onClose() }}>
+      <SheetContent title={title}
+        // Escape in a field only finishes the edit (it keeps the text); it doesn't close the sheet.
+        onEscapeKeyDown={(e) => { if ((e.target as HTMLElement).closest?.('input, textarea, select')) e.preventDefault() }}
+        // The Undo toast sits outside the sheet; pressing it must not close the sheet.
+        onPointerDownOutside={(e) => { if ((e.target as HTMLElement).closest?.('[data-toast]')) e.preventDefault() }}
+        onInteractOutside={(e) => { if ((e.target as HTMLElement).closest?.('[data-toast]')) e.preventDefault() }}>
         {children}
-      </div>
-    </div>,
-    document.body,
+      </SheetContent>
+    </ShSheet>
   )
 }
 
@@ -137,7 +142,7 @@ export function MoreMenu({ title, actions }: { title: string; actions: { label: 
   const [open, setOpen] = useState(false)
   return (
     <>
-      <button type="button" className="btn btn-ghost btn-circle" aria-label="More" onClick={() => setOpen(true)}><Icon name="more" /></button>
+      <button type="button" className="btn btn-ghost btn-circle" aria-label={tr('More')} onClick={() => setOpen(true)}><Icon name="more" /></button>
       <Sheet open={open} title={title} onClose={() => setOpen(false)}>
         <ul className="divide-y divide-neutral">
           {actions.map((a) => (

@@ -1,6 +1,7 @@
 import { quickLookKeys, type Vehicle } from '../db'
+import { NotConfirmed } from './ui'
 
-/** Quick look figures. ❓ marks anything not confirmed from the maker. Empty ones are left out. */
+/** Quick look figures. A "Not confirmed" chip marks anything not confirmed from the maker. Empty ones are left out. */
 export function QuickLook({ v, onPhoto = false }: { v: Vehicle; onPhoto?: boolean }) {
   const rows = quickLookKeys.filter(([k]) => v.specs?.[k]?.value)
   if (!rows.length) return null
@@ -13,7 +14,7 @@ export function QuickLook({ v, onPhoto = false }: { v: Vehicle; onPhoto?: boolea
             <dt className="text-sm opacity-90">{label}</dt>
             <dd className="font-bold">
               {f.value}
-              {!f.confirmed && <span title="Not confirmed. Check before you rely on it."> ❓<span className="sr-only"> not confirmed</span></span>}
+              {!f.confirmed && <> <NotConfirmed /></>}
             </dd>
           </div>
         )

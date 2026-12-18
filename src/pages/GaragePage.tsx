@@ -10,6 +10,8 @@ import { boardSummary, GENERAL } from '../lib/board'
 import { loadDemo } from '../lib/demo'
 import { loadDue } from '../lib/reminders'
 import { loadSpending, monthlyBills, sum, thisMonth } from '../lib/spending'
+import { locale } from '../i18n'
+import { tr } from '../i18n'
 
 const kinds = [
   { name: 'Tools', color: '#8DBDF2', of: ['Tools'] },
@@ -29,20 +31,20 @@ export function GaragePage() {
 
   const general = useLiveQuery(() => boardSummary(GENERAL), [])
   const n = vehicles?.length ?? 0
-  const sub = vehicles ? `${n} ${n === 1 ? 'vehicle' : 'vehicles'}${dueCount ? ` · ${dueCount} ${dueCount === 1 ? 'thing' : 'things'} due` : ''}` : undefined
+  const sub = vehicles ? tr('{n} vehicle', { n }) + (dueCount ? ` · ${tr('{n} thing due', { n: dueCount })}` : '') : undefined
 
   return (
     <>
-      <TopBar title="Garage" sub={sub}
-        action={<Link to="/settings" className="btn btn-ghost btn-circle" aria-label="Settings"><Icon name="settings" /></Link>} />
+      <TopBar title={tr('Garage')} sub={sub}
+        action={<Link to="/settings" className="btn btn-ghost btn-circle" aria-label={tr('Settings')}><Icon name="settings" /></Link>} />
       <NowCard />
 
 
-      <h2 className="section-label px-4 mt-4 mb-2">Vehicles</h2>
+      <h2 className="section-label px-4 mt-4 mb-2">{tr('Vehicles')}</h2>
       {vehicles?.length === 0 && <>
-        <EmptyState title="No vehicles yet" text="Add a car, van or motorbike. Add a photo and the key figures you check most." />
-        <div className="px-4 mb-3"><button className="btn btn-outline w-full" onClick={() => void loadDemo()}>Try with demo data</button>
-          <p className="text-sm text-muted mt-2 text-center">Made-up vehicles, jobs and kit. Clear them any time in Settings.</p></div>
+        <EmptyState title={tr('No vehicles yet')} text={tr('Add a car, van or motorbike. Add a photo and the key figures you check most.')} />
+        <div className="px-4 mb-3"><button className="btn btn-outline w-full" onClick={() => void loadDemo()}>{tr('Try with demo data')}</button>
+          <p className="text-sm text-muted mt-2 text-center">{tr('Made-up vehicles, jobs and kit. Clear them any time in Settings.')}</p></div>
       </>}
       <ul className="px-4 grid grid-cols-[minmax(0,1fr)] gap-3 mb-3">
         {vehicles?.map((v) => <li key={v.id}><VehicleRow v={v} /></li>)}
@@ -50,8 +52,8 @@ export function GaragePage() {
           <Link to="/garage/general" className="flex items-center gap-3 p-4 rounded-[20px] bg-base-200">
             <IconTile name="toolbox" tint="grey" />
             <span className="flex-1 min-w-0">
-              <span className="block text-[19px] font-bold">General</span>
-              <span className="block text-muted">{general || 'Ideas and jobs not tied to a vehicle'}</span>
+              <span className="block text-[19px] font-bold">{tr('General')}</span>
+              <span className="block text-muted">{general || tr("Ideas and jobs not tied to a vehicle")}</span>
             </span>
             <Icon name="chevron" />
           </Link>
@@ -59,7 +61,7 @@ export function GaragePage() {
         {month && month.total > 0.004 && (
           <li>
             <Link to="/spending" className="flex items-center gap-3 p-4 rounded-[20px] bg-base-200">
-              <span className="flex-1">Spent in {new Date().toLocaleDateString('en-GB', { month: 'long' })}</span>
+              <span className="flex-1">{tr('Spent in')}{' '}{new Date().toLocaleDateString(locale(), { month: 'long' })}</span>
               <b className="tabular">{gbp(month.total)}</b>
               <Icon name="chevron" />
             </Link>
@@ -67,7 +69,7 @@ export function GaragePage() {
         )}
         <li>
           <Link to="/garage/new" className="flex items-center justify-center gap-2 min-h-16 rounded-[20px] border-2 border-dashed border-neutral text-muted font-bold">
-            <Icon name="add" />Add a vehicle
+            <Icon name="add" />{tr('Add a vehicle')}
           </Link>
         </li>
       </ul>

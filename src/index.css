@@ -337,6 +337,8 @@ body { font-family: var(--font-sans); line-height: 1.5; }
 .input, .select, .textarea { min-height: 56px; font-size: 1rem; }
 summary { min-height: 56px; }
 :focus-visible { outline: 3px solid var(--color-primary); outline-offset: 2px; }
+/* Mark: shadcn sheets and dialogs take focus themselves when nothing inside has it; no ring on the panel. */
+[role="dialog"]:focus-visible, [role="alertdialog"]:focus-visible { outline: none; }
 
 .icon { display: inline-block; width: 24px; height: 24px; flex: none; background-color: currentColor;
   -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
@@ -403,3 +405,7 @@ summary { min-height: 56px; }
 .btn-outline:hover { background: color-mix(in oklab, var(--color-secondary) 85%, var(--color-base-content)); }
 .collapse { background: var(--color-base-200); }
 .opacity-80 { opacity: 1; color: var(--muted); }
+
+/* Mark (QA CH19): icon tiles. Dark themes: pale icon on a 20% wash. Warm paper: darker icon on a light wash. */
+.icon-tile { color: var(--tile); background: color-mix(in oklab, var(--tile) 20%, transparent); }
+[data-theme="calm-paper"] .icon-tile { color: color-mix(in oklab, var(--tile) 40%, black); background: color-mix(in oklab, var(--tile) 30%, white); }

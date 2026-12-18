@@ -4,6 +4,7 @@ import { quickLookKeys } from '../db'
 import { toCsv } from './export'
 import type { Reminder } from './reminders'
 import { sheetVaultFiles } from './specSheetVault'
+import { locale } from '../i18n'
 
 /**
  * Mark (P1.14a–b): the Obsidian-style vault (07-markdown-vault.md).
@@ -99,7 +100,7 @@ function vehicleNote(v: Vehicle, n: string, projects: Project[], jobs: Job[], pN
     v.photoId && photoFile.get(v.photoId) ? `![[${photoFile.get(v.photoId)}]]` : '',
     specs.length ? `## Quick look\n${specs.join('\n')}` : '',
     myProjects.length ? `## Projects\n${myProjects.map((p) => `- [[${pName.get(p.id)}]] (${p.status})`).join('\n')}` : '',
-    reminders.length ? `## Reminders\n${reminders.map((r) => `- ${r.title}${r.off ? ' (turned off)' : r.dueDate ? `: due ${r.dueDate}` : r.every ? `: every ${r.every.toLocaleString('en-GB')} ${v.unit === 'km' ? 'km' : 'miles'}${r.everyMonths ? ` or ${r.everyMonths} months` : ''}` : r.everyMonths ? `: every ${r.everyMonths} months` : ': no date yet'}`).join('\n')}` : '',
+    reminders.length ? `## Reminders\n${reminders.map((r) => `- ${r.title}${r.off ? ' (turned off)' : r.dueDate ? `: due ${r.dueDate}` : r.every ? `: every ${r.every.toLocaleString(locale())} ${v.unit === 'km' ? 'km' : 'miles'}${r.everyMonths ? ` or ${r.everyMonths} months` : ''}` : r.everyMonths ? `: every ${r.everyMonths} months` : ': no date yet'}`).join('\n')}` : '',
     looseJobs.length ? `## Jobs not in a project\n${looseJobs.map((j) => `- [[${jName.get(j.id)}]] (${j.status})`).join('\n')}` : '',
     `## My notes\n${v.notes ?? ''}`,
   ].filter(Boolean).join('\n\n') + '\n'

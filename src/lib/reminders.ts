@@ -1,4 +1,6 @@
 import { db, newId, now, type Vehicle } from '../db'
+import { locale } from '../i18n'
+import { tr } from '../i18n'
 
 /** service = miles/months, whichever first. mot/tax/insurance = a fixed date. */
 export type ReminderKind = 'service' | 'mot' | 'tax' | 'insurance' | 'other' | 'mileage'
@@ -28,7 +30,7 @@ export interface Reminder {
 /** One 'done' mark. cost = what it cost that time (MOT fee, service bill), for Spending. */
 export interface DoneEntry { at: string; reading?: number; newDate?: string; cost?: number }
 
-export const kindLabel: Record<ReminderKind, string> = { service: 'Service', mot: 'MOT', tax: 'Tax', insurance: 'Insurance', other: 'Other date', mileage: 'Update the mileage' }
+export const kindLabel: Record<ReminderKind, string> = { service: tr('Service'), mot: tr('MOT'), tax: tr('Tax'), insurance: tr('Insurance'), other: tr('Other date'), mileage: tr('Update the mileage') }
 
 // ---- dates (local, YYYY-MM-DD) ----
 export const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -42,7 +44,7 @@ export function addMonths(day: string, n: number) {
 }
 export const addDays = (day: string, n: number) => { const d = parseDay(day); d.setDate(d.getDate() + n); return isoDay(d) }
 export const daysBetween = (a: string, b: string) => Math.round((parseDay(b).getTime() - parseDay(a).getTime()) / 86_400_000)
-export const longDate = (day: string) => parseDay(day).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+export const longDate = (day: string) => parseDay(day).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' })
 
 // ---- due logic ----
 export type DueState = 'overdue' | 'soon' | 'ok' | 'unknown' | 'snoozed' | 'off'
@@ -58,8 +60,8 @@ export interface Due {
   short: string
 }
 
-const unitWord = (u: Vehicle['unit'] | undefined) => (u === 'km' ? 'km' : 'miles')
-const plural = (n: number, w: string) => `${n.toLocaleString('en-GB')} ${w}${n === 1 ? '' : 's'}`
+const unitWord = (u: Vehicle['unit'] | undefined) => (u === 'km' ? 'km' : tr('miles'))
+const plural = (n: number, w: 'day' | 'week' | 'month') => tr(`{n} ${w}`, { n })
 const roughly = (days: number) => (days < 14 ? plural(days, 'day') : days < 60 ? plural(Math.round(days / 7), 'week') : plural(Math.round(days / 30.4), 'month'))
 
 /** Usual distance per day from mileage readings (first and last, at least 14 days apart). */
@@ -88,8 +90,8 @@ export const stillApplies = (r: Reminder, v: Vehicle) => !v.laidUp || (!v.laidUp
 
 /** Whichever comes first: date or distance. */
 export function dueOf(r: Reminder, v?: Vehicle, today = todayDay(), perDay?: number): Due {
-  if (r.off) return { state: 'off', text: 'Turned off', short: 'Off' }
-  if (v?.laidUp && !stillApplies(r, v)) return { state: 'off', text: 'Paused while laid up', short: 'Paused' }
+  if (r.off) return { state: 'off', text: tr('Turned off'), short: tr('Off') }
+  if (v?.laidUp && !stillApplies(r, v)) return { state: 'off', text: tr('Paused while laid up'), short: tr('Paused') }
   let date: string | undefined
   let at: number | undefined
   if (r.kind === 'service' || (r.kind === 'other' && !r.dueDate)) {
@@ -98,7 +100,7 @@ export function dueOf(r: Reminder, v?: Vehicle, today = todayDay(), perDay?: num
   } else if (r.kind === 'mileage') {
     date = addDays((v?.mileageAt ?? r.createdAt).slice(0, 10), r.everyDays ?? 14)
   } else date = r.dueDate
-  if (!date && at == null) return { state: 'unknown', text: r.kind === 'service' ? 'Add when it was last done' : 'Add the date', short: 'No date' }
+  if (!date && at == null) return { state: 'unknown', text: r.kind === 'service' ? tr('Add when it was last done') : tr('Add the date'), short: tr('No date') }
 
   const daysLeft = date ? daysBetween(today, date) : undefined
   const distanceLeft = at != null && v?.mileage != null ? at - v.mileage : undefined
@@ -115,21 +117,21 @@ export function dueOf(r: Reminder, v?: Vehicle, today = todayDay(), perDay?: num
   const parts: string[] = []
   if (overdue) {
     if (daysLeft != null && daysLeft < 0) parts.push(plural(-daysLeft, 'day'))
-    if (distanceLeft != null && distanceLeft <= 0) parts.push(`${(-distanceLeft).toLocaleString('en-GB')} ${u}`)
+    if (distanceLeft != null && distanceLeft <= 0) parts.push(`${(-distanceLeft).toLocaleString(locale())} ${u}`)
   } else {
-    if (daysLeft != null) parts.push(daysLeft === 0 ? 'today' : `in ${plural(daysLeft, 'day')}`)
-    if (distanceLeft != null) parts.push(`in ${distanceLeft.toLocaleString('en-GB')} ${u}${estDays != null ? ` (about ${roughly(estDays)} at your usual driving)` : ''}`)
-    else if (at != null) parts.push(`at ${at.toLocaleString('en-GB')} ${u}`)
+    if (daysLeft != null) parts.push(daysLeft === 0 ? tr('today') : tr('in {x}', { x: plural(daysLeft, 'day') }))
+    if (distanceLeft != null) parts.push(tr('in {x}', { x: `${distanceLeft.toLocaleString(locale())} ${u}` }) + (estDays != null ? tr(' (about {x} at your usual driving)', { x: roughly(estDays) }) : ''))
+    else if (at != null) parts.push(tr('at {x}', { x: `${at.toLocaleString(locale())} ${u}` }))
   }
   const state: DueState = overdue ? (snoozed ? 'snoozed' : 'overdue') : soon ? (snoozed ? 'snoozed' : 'soon') : 'ok'
   const lead = r.kind === 'tax' || r.kind === 'insurance' ? (overdue ? 'Ended' : 'Ends') : (overdue ? 'Overdue by' : 'Due')
-  const when = overdue && lead === 'Ended' ? `${parts.join(' ')} ago` : parts.join(overdue ? ' and ' : ' or ')
-  const text = state === 'snoozed' ? `Snoozed until ${longDate(r.snoozedUntil!)}` : `${lead} ${when}`
-  const short = overdue ? 'Overdue'
+  const when = overdue && lead === 'Ended' ? tr('{x} ago', { x: parts.join(' ') }) : parts.join(overdue ? tr(' and ') : tr(' or '))
+  const text = state === 'snoozed' ? tr('Snoozed until {date}', { date: longDate(r.snoozedUntil!) }) : tr(`${lead} {when}`, { when })
+  const short = overdue ? tr('Overdue')
     : estDays != null ? `~${roughly(estDays)}`
-    : daysLeft != null && (distanceLeft == null || daysLeft <= 60) ? (daysLeft === 0 ? 'Today' : daysLeft > 60 ? `${Math.round(daysLeft / 30.4)} months` : plural(daysLeft, 'day'))
-    : distanceLeft != null ? `${distanceLeft.toLocaleString('en-GB')} ${u}`
-    : daysLeft != null ? `${Math.round(daysLeft / 30.4)} months` : ''
+    : daysLeft != null && (distanceLeft == null || daysLeft <= 60) ? (daysLeft === 0 ? tr('Today') : daysLeft > 60 ? plural(Math.round(daysLeft / 30.4), 'month') : plural(daysLeft, 'day'))
+    : distanceLeft != null ? `${distanceLeft.toLocaleString(locale())} ${u}`
+    : daysLeft != null ? plural(Math.round(daysLeft / 30.4), 'month') : ''
   return { state, date, daysLeft, at, distanceLeft, estDate, estDays, text, short }
 }
 

@@ -5,6 +5,7 @@ import { db, gbp, newId, now, today, type Job, type JobPart, type StuffKind, typ
 import { IconTile } from './IconTile'
 import { Icon } from './Icon'
 import { addAmount, amountText, specWarning, counts, kindWord, lookOf, matchStuff, needsOf, priceOf, statusOf, stockPlan, toBuyTotal, toneClass, shortDay, tracked, type Need } from '../lib/stuff'
+import { tr } from '../i18n'
 
 export { needsCount } from '../lib/stuff'
 
@@ -89,7 +90,7 @@ export function JobNeeds({ job }: { job: Job }) {
     const unit = n.item?.unit
     const sv = stockLine(n)
     const line = sv ? sv : n.part?.bought ? { text: `Bought${n.part.boughtAt ? ` · ${shortDay(n.part.boughtAt)}` : ''}${n.price != null ? ` · ${gbp(n.price)}` : ''}`, tone: 'have' as const }
-      : n.have && st ? st : !n.have ? { text: st?.text ?? 'Need to get', tone: 'buy' as const } : { text: 'Owned', tone: 'have' as const }
+      : n.have && st ? st : !n.have ? { text: st?.text ?? 'Need to get', tone: 'buy' as const } : { text: tr('Owned'), tone: 'have' as const }
     if (editing?.key === n.key) {
       return (
         <li key={n.key} className="py-3">
@@ -98,18 +99,22 @@ export function JobNeeds({ job }: { job: Job }) {
             const patch: Partial<JobPart> = { name: editing.name.trim() || n.name, qty: n.item?.unit ? (Number(editing.qty) > 0 ? Number(editing.qty) : undefined) : Number(editing.qty) > 1 ? Number(editing.qty) : undefined, price: editing.price === '' ? undefined : Number(editing.price), url: editing.url.trim() || undefined }
             await save(asPart(n, patch)); setEditing(null)
           }}>
-            <input className="input w-full" aria-label="Name" required value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
+            <label className="block"><span className="block text-sm font-bold mb-1">{tr('Name')}</span>
+              <input className="input w-full" required value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} /></label>
             <div className="grid grid-cols-[5rem_7rem_1fr] gap-2">
-              <input className="input w-full" aria-label={n.item?.unit ? `Amount needed (${n.item.unit})` : 'How many'} type="number" min="0" step="any" inputMode="decimal" value={editing.qty} onChange={(e) => setEditing({ ...editing, qty: e.target.value })} />
-              <input className="input w-full" aria-label="Price for this job in pounds" type="number" step="0.01" min="0" inputMode="decimal" placeholder="£" value={editing.price} onChange={(e) => setEditing({ ...editing, price: e.target.value })} />
-              <input className="input w-full" aria-label="Link" type="url" placeholder="Link (optional)" value={editing.url} onChange={(e) => setEditing({ ...editing, url: e.target.value })} />
+              <label><span className="block text-sm font-bold mb-1">{n.item?.unit ? `Amount (${n.item.unit})` : tr("How many")}</span>
+                <input className="input w-full" type="number" min="0" step="any" inputMode="decimal" value={editing.qty} onChange={(e) => setEditing({ ...editing, qty: e.target.value })} /></label>
+              <label><span className="block text-sm font-bold mb-1">{tr('Price, £')}</span>
+                <input className="input w-full" type="number" step="0.01" min="0" inputMode="decimal" value={editing.price} onChange={(e) => setEditing({ ...editing, price: e.target.value })} /></label>
+              <label><span className="block text-sm font-bold mb-1">{tr('Link')}{' '}<span className="font-normal text-muted">{tr('(optional)')}</span></span>
+                <input className="input w-full" type="url" placeholder="https://" value={editing.url} onChange={(e) => setEditing({ ...editing, url: e.target.value })} /></label>
             </div>
-            <p className="text-sm text-muted">The price is for this job only. {n.item ? <Link className="link" to={`/stuff/${n.item.id}`}>Edit the item itself</Link> : null}</p>
+            <p className="text-sm text-muted">{tr('The price is for this job only.')}{' '}{n.item ? <Link className="link" to={`/stuff/${n.item.id}`}>{tr('Edit the item itself')}</Link> : null}</p>
             <div className="flex flex-wrap gap-2">
-              <button className="btn btn-primary">Save</button>
-              <button type="button" className="btn btn-ghost" onClick={() => setEditing(null)}>Cancel</button>
-              {!n.have && <button type="button" className="btn btn-tonal" onClick={() => { setEditing(null); setBuying({ key: n.key, paid: n.price != null ? String(n.price) : '', amount: tracked(n.item) ? String(n.stock?.short || n.qty) : '' }) }}><Icon name="check" />I bought this</button>}
-              <button type="button" className="btn btn-ghost text-error ms-auto" onClick={async () => { await save(remove(n)); setEditing(null) }}>Remove from job</button>
+              <button className="btn btn-primary">{tr('Save')}</button>
+              <button type="button" className="btn btn-ghost" onClick={() => setEditing(null)}>{tr('Cancel')}</button>
+              {!n.have && <button type="button" className="btn btn-tonal" onClick={() => { setEditing(null); setBuying({ key: n.key, paid: n.price != null ? String(n.price) : '', amount: tracked(n.item) ? String(n.stock?.short || n.qty) : '' }) }}><Icon name="check" />{tr('I bought this')}</button>}
+              <button type="button" className="btn btn-ghost text-error ms-auto" onClick={async () => { await save(remove(n)); setEditing(null) }}>{tr('Remove from job')}</button>
             </div>
           </form>
         </li>
@@ -123,22 +128,22 @@ export function JobNeeds({ job }: { job: Job }) {
             onClick={() => setEditing({ key: n.key, name: n.part?.name ?? n.name, qty: String(n.qty), price: n.price != null ? String(n.price) : '', url: n.part?.url ?? n.item?.url ?? '' })}>
             <span className={`block ${n.part?.bought ? 'text-muted' : ''}`}>{n.name}{unit ? ` · ${amountText(n.qty, unit)}` : n.qty > 1 ? ` × ${n.qty}` : ''}</span>
             <span className={`block text-sm ${toneClass[line.tone]}`}>{line.text}</span>
-            {specWarning(n.item, vehicle) && <span className="block text-sm text-warning"><b>Check:</b> {specWarning(n.item, vehicle)}</span>}
+            {specWarning(n.item, vehicle) && <span className="block text-sm text-warning"><b>{tr('Check:')}</b> {specWarning(n.item, vehicle)}</span>}
           </button>
           {n.price != null && !n.part?.bought && <span className="tabular shrink-0">{gbp(n.price * (tracked(n.item) ? 1 : n.qty))}</span>}
         </div>
         {!n.have && (buying?.key === n.key ? (
           <form className="flex flex-wrap items-center gap-2 ps-[52px] pb-1" onSubmit={(e) => { e.preventDefault(); void bought(n, buying.paid, buying.amount) }}>
-            <label className="flex items-center gap-2">Price paid £
+            <label className="flex items-center gap-2">{tr('Price paid £')}
               <input className="input input-sm w-24 tabular" type="number" step="0.01" min="0" inputMode="decimal" autoFocus value={buying.paid} onChange={(e) => setBuying({ ...buying, paid: e.target.value })} />
             </label>
             {tracked(n.item) && (
-              <label className="flex items-center gap-2">Amount bought{unit ? ` (${unit})` : ''}
+              <label className="flex items-center gap-2">{tr('Amount bought')}{unit ? ` (${unit})` : ''}
                 <input className="input input-sm w-20 tabular" type="number" step="any" min="0" inputMode="decimal" value={buying.amount} onChange={(e) => setBuying({ ...buying, amount: e.target.value })} />
               </label>
             )}
-            <button className="btn btn-primary btn-sm">Bought</button>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setBuying(null)}>Cancel</button>
+            <button className="btn btn-primary btn-sm">{tr('Bought')}</button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setBuying(null)}>{tr('Cancel')}</button>
           </form>
         ) : null)}
       </li>
@@ -150,11 +155,11 @@ export function JobNeeds({ job }: { job: Job }) {
       {saved && <p role="status" className="text-sm text-muted text-right -mt-2 mb-1">{saved}</p>}
       <form onSubmit={addNew} className="mb-4">
         <label className="block mb-2">
-          <span className="block text-sm font-bold mb-1">Add a tool or material</span>
-          <input className="input w-full" placeholder="e.g. Wire brush" value={q} onChange={(e) => setQ(e.target.value)} />
+          <span className="block text-sm font-bold mb-1">{tr('Add a tool or material')}</span>
+          <input className="input w-full" placeholder={tr('e.g. Wire brush')} value={q} onChange={(e) => setQ(e.target.value)} />
         </label>
         {owned && (
-          <p role="status" className="rounded-xl bg-base-300 p-3 mb-2"><b>You already have this:</b> {owned.name}{owned.where ? ` (${owned.where})` : ''}{owned.lentTo ? `. Lent to ${owned.lentTo.name}.` : ''}</p>
+          <p role="status" className="rounded-xl bg-base-300 p-3 mb-2"><b>{tr('You already have this:')}</b> {owned.name}{owned.where ? ` (${owned.where})` : ''}{owned.lentTo ? `. Lent to ${owned.lentTo.name}.` : ''}</p>
         )}
         {matches.length > 0 && (
           <ul className="card bg-base-200 px-4 divide-y divide-neutral mb-2">
@@ -164,8 +169,8 @@ export function JobNeeds({ job }: { job: Job }) {
                 <li key={t.id}>
                   <button type="button" disabled={added} className="w-full flex items-center gap-3 min-h-14 text-left" onClick={() => addExisting(t)}>
                     <IconTile name={look[0]} tint={look[1]} />
-                    <span className="flex-1"><span className="block">{t.name}</span><span className={`block text-sm ${toneClass[st.tone]}`}>{added ? 'Already on this job' : st.text}</span></span>
-                    {!added && <span className="text-accent font-bold">Add</span>}
+                    <span className="flex-1"><span className="block">{t.name}</span><span className={`block text-sm ${toneClass[st.tone]}`}>{added ? tr("Already on this job") : st.text}</span></span>
+                    {!added && <span className="text-accent font-bold">{tr('Add')}</span>}
                   </button>
                 </li>
               )
@@ -174,27 +179,27 @@ export function JobNeeds({ job }: { job: Job }) {
         )}
         {q.trim() && (
           <div className="grid gap-2">
-            <p className="text-sm text-muted">Or add “{q.trim()}” as new. It goes on your Shopping list.</p>
-            <div role="group" aria-label="It's a" className="flex gap-2">
+            <p className="text-sm text-muted">{tr('Or add “')}{q.trim()}{tr('” as new. It goes on your Shopping list.')}</p>
+            <div role="group" aria-label={tr('It\'s a')} className="flex gap-2">
               {(['material', 'tool'] as const).map((k) => (
                 <button key={k} type="button" aria-pressed={newKind === k} onClick={() => setNewKind(k)}
                   className={`min-h-11 px-4 rounded-xl border border-neutral font-bold ${newKind === k ? 'bg-base-content text-base-100' : ''}`}>{kindWord[k]}</button>
               ))}
-              <input className="input w-24" aria-label="Price in pounds (optional)" type="number" step="0.01" min="0" inputMode="decimal" placeholder="£" value={newPrice} onChange={(e) => setNewPrice(e.target.value)} />
+              <input className="input w-24" aria-label={tr('Price in pounds (optional)')} type="number" step="0.01" min="0" inputMode="decimal" placeholder="£" value={newPrice} onChange={(e) => setNewPrice(e.target.value)} />
             </div>
-            <button className="btn btn-tonal justify-self-start"><Icon name="add" />Add as new</button>
+            <button className="btn btn-tonal justify-self-start"><Icon name="add" />{tr('Add as new')}</button>
           </div>
         )}
       </form>
       <div className="flex items-baseline gap-2 mb-1">
-        <h2 className="section-label flex-1 flex items-center gap-2 !text-primary"><Icon name="cart" size={18} />Shopping for this job</h2>
+        <h2 className="section-label flex-1 flex items-center gap-2 !text-primary"><Icon name="cart" size={18} />{tr('Shopping')}</h2>
         {toBuy.length > 0 && <span className="tabular font-bold">{gbp(total)}</span>}
       </div>
-      {unpriced > 0 && <p className="text-sm text-muted mb-1">Plus {unpriced} without a price</p>}
-      {toBuy.length === 0 ? <p className="text-muted mb-4">Nothing to get.</p> : <ul className="card bg-base-200 px-4 divide-y divide-neutral mb-4">{toBuy.map(row)}</ul>}
+      {unpriced > 0 && <p className="text-sm text-muted mb-1">{tr('Plus')}{' '}{unpriced}{' '}{tr('without a price')}</p>}
+      {toBuy.length === 0 ? <p className="text-muted mb-4">{tr('Nothing to get.')}</p> : <ul className="card bg-base-200 px-4 divide-y divide-neutral mb-4">{toBuy.map(row)}</ul>}
 
-      <h2 className="section-label mb-1 flex items-center gap-2"><Icon name="check" size={18} />Already have ({have.length})</h2>
-      {have.length === 0 ? <p className="text-muted mb-4">Nothing yet.</p> : <ul className="card bg-base-200 px-4 divide-y divide-neutral mb-4">{have.map(row)}</ul>}
+      <h2 className="section-label mb-1 flex items-center gap-2"><Icon name="check" size={18} />{tr('Owned (')}{have.length})</h2>
+      {have.length === 0 ? <p className="text-muted mb-4">{tr('Nothing yet.')}</p> : <ul className="card bg-base-200 px-4 divide-y divide-neutral mb-4">{have.map(row)}</ul>}
 
     </div>
   )

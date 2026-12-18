@@ -3,6 +3,7 @@ import { notificationsAvailable } from '../lib/remindersNotify'
 import { useReminderView } from '../lib/remindersView'
 import { TopBar, EmptyState, FilterChips, LinkRow } from '../components/ui'
 import { ReminderCard, ReminderRow, recentlyDone, splitDue } from '../components/ReminderRow'
+import { tr } from '../i18n'
 
 const MAX_ROWS = 6
 
@@ -24,39 +25,39 @@ export function RemindersPage() {
 
   return (
     <>
-      <TopBar title="Reminders" sub={all ? (due.length ? `${due.length} due soon` : 'Nothing due soon') : undefined} add={{ to: `/reminders/new${q}`, label: 'Add' }} />
-      {all?.length === 0 && <EmptyState title="No reminders yet" text="Open a vehicle to add its MOT, tax and insurance dates and pick service reminders." />}
-      {showChips && <FilterChips label="Vehicle" value={current} onChange={pick} options={chips} />}
+      <TopBar title={tr('Reminders')} sub={all ? (due.length ? `${due.length} due soon` : tr("Nothing due soon")) : undefined} add={{ to: `/reminders/new${q}`, label: tr('Add') }} />
+      {all?.length === 0 && <EmptyState title={tr('No reminders yet')} text={tr('Open a vehicle to add its MOT, tax and insurance dates and pick service reminders.')} />}
+      {showChips && <FilterChips label={tr('Vehicle')} value={current} onChange={pick} options={chips} />}
 
       {due.length > 0 && (
         <section aria-labelledby="due-h" className="mx-4 mb-2">
-          <h2 id="due-h" className="section-label mb-2">Due soon ({due.length})</h2>
+          <h2 id="due-h" className="section-label mb-2">{tr('Due soon (')}{due.length})</h2>
           <ul>{due.map((x) => <ReminderCard key={x.r.id} {...x} showVehicle={showVehicle} />)}</ul>
         </section>
       )}
 
       {noDate.length > 0 && (
         <section aria-labelledby="start-h" className="card bg-base-200 mx-4 mb-3 px-4 pt-3">
-          <h2 id="start-h" className="section-label">Needs a starting point ({noDate.length})</h2>
+          <h2 id="start-h" className="section-label">{tr('Needs a starting point (')}{noDate.length})</h2>
           <ul>{noDate.map((x) => <ReminderRow key={x.r.id} {...x} showVehicle={showVehicle} />)}</ul>
         </section>
       )}
 
       {coming.length > 0 && (
         <section aria-labelledby="coming-h" className="card bg-base-200 mx-4 mb-3 px-4 pt-3">
-          <h2 id="coming-h" className="section-label">Coming up ({coming.length})</h2>
+          <h2 id="coming-h" className="section-label">{tr('Coming up (')}{coming.length})</h2>
           <ul>{coming.slice(0, MAX_ROWS).map((x) => <ReminderRow key={x.r.id} {...x} showVehicle={showVehicle} />)}</ul>
-          {coming.length > MAX_ROWS && <p className="text-muted text-sm pb-2">Plus {coming.length - MAX_ROWS} more in Later and done.</p>}
+          {coming.length > MAX_ROWS && <p className="text-muted text-sm pb-2">{tr('Plus')}{' '}{coming.length - MAX_ROWS}{' '}{tr('more in Later and done.')}</p>}
         </section>
       )}
 
       {(laterCount > 0 || coming.length > MAX_ROWS) && (
-        <div className="card bg-base-200 mx-4 mb-3"><LinkRow to={`/reminders/later${q}`}>Later and done ({laterCount + Math.max(0, coming.length - MAX_ROWS)})</LinkRow></div>
+        <div className="card bg-base-200 mx-4 mb-3"><LinkRow to={`/reminders/later${q}`}>{tr('Later and done (')}{laterCount + Math.max(0, coming.length - MAX_ROWS)})</LinkRow></div>
       )}
 
       {all && all.length > 0 && (
         <p className="mx-4 mb-4 text-sm text-muted">
-          {notificationsAvailable() ? 'Date reminders buzz your phone at 9 am, a set number of days before and on the day.' : 'Phone alerts come with the Android app: 9 am, a set number of days before and on the day.'} Mileage reminders estimate a date from your usual driving. ❓ means a suggested interval.
+          {notificationsAvailable() ? tr("Date reminders buzz your phone at 9 am, a set number of days before and on the day.") : tr("Phone alerts come with the Android app: 9 am, a set number of days before and on the day.")}{' '}{tr('Mileage reminders estimate a date from your usual driving. "Not confirmed" means a suggested interval.')}
         </p>
       )}
     </>

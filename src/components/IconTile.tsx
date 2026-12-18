@@ -16,8 +16,9 @@ export type Tint = keyof typeof tints
 export function IconTile({ name, tint, size = 40 }: { name: IconName; tint: Tint; size?: 32 | 40 | 48 }) {
   const c = tints[tint]
   return (
-    <span aria-hidden="true" className="shrink-0 inline-flex items-center justify-center"
-      style={{ width: size, height: size, borderRadius: size === 32 ? 10 : 12, color: c, background: `color-mix(in oklab, ${c} 20%, transparent)` }}>
+    // Colours come from index.css .icon-tile, so light themes (Warm paper) get light tiles (QA CH19).
+    <span aria-hidden="true" className="icon-tile shrink-0 inline-flex items-center justify-center"
+      style={{ width: size, height: size, borderRadius: size === 32 ? 10 : 12, '--tile': c } as React.CSSProperties}>
       <Icon name={name} size={size === 48 ? 26 : size === 40 ? 22 : 18} />
     </span>
   )

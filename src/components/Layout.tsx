@@ -1,14 +1,16 @@
 import { ToastHost } from './inplace'
+import { ReminderSheetHost } from './ReminderSheet'
 import { useTrackHistory } from '../lib/backStack'
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router'
 import { JotDown } from './JotDown'
 import { Icon, type IconName } from './Icon'
+import { tr } from '../i18n'
 
 const sections: { to: string; label: string; icon: IconName; active: IconName; end?: boolean }[] = [
-  { to: '/', label: 'Garage', icon: 'garage', active: 'garageFill', end: true },
-  { to: '/stuff', label: 'Kit', icon: 'cart', active: 'cartFill' },
-  { to: '/reminders', label: 'Reminders', icon: 'bell', active: 'bellFill' },
+  { to: '/', label: tr('Garage'), icon: 'garage', active: 'garageFill', end: true },
+  { to: '/stuff', label: tr('Kit'), icon: 'cart', active: 'cartFill' },
+  { to: '/reminders', label: tr('Reminders'), icon: 'bell', active: 'bellFill' },
 ]
 
 export function Layout() {
@@ -16,14 +18,14 @@ export function Layout() {
   const [jot, setJot] = useState(false)
   return (
     <div className="min-h-dvh flex flex-col bg-base-100 text-base-content">
-      <a href="#main" className="skip-link" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus() }}>Skip to content</a>
+      <a href="#main" className="skip-link" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus() }}>{tr('Skip to content')}</a>
 
       <main id="main" tabIndex={-1} className="flex-1 mx-auto w-full max-w-2xl pb-44">
         <Outlet />
       </main>
 
       {/* v9 nav: Garage · Kit · Reminders · Jot down. Same places, same order, always. */}
-      <nav aria-label="Main" className="fixed bottom-0 inset-x-0 z-10 bg-base-200 pb-[env(safe-area-inset-bottom)]">
+      <nav aria-label={tr('Main')} className="fixed bottom-0 inset-x-0 z-10 bg-base-200 pb-[env(safe-area-inset-bottom)]">
         <ul className="mx-auto max-w-2xl grid grid-cols-4">
           {sections.map((s) => (
             <li key={s.to}>
@@ -40,13 +42,14 @@ export function Layout() {
           <li className="min-w-0">
             <button type="button" className="nav-item w-full" onClick={() => setJot(true)}>
               <span className="nav-pill bg-primary text-primary-content"><Icon name="add" /></span>
-              <span className="nav-label">Jot down</span>
+              <span className="nav-label">{tr('Jot down')}</span>
             </button>
           </li>
         </ul>
       </nav>
       <JotDown open={jot} onClose={() => setJot(false)} />
       <ToastHost />
+      <ReminderSheetHost />
     </div>
   )
 }

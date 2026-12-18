@@ -44,7 +44,7 @@ import shield from '@material-symbols/svg-400/rounded/shield.svg?url'
 import receipt from '@material-symbols/svg-400/rounded/receipt_long.svg?url'
 import chainLink from '@material-symbols/svg-400/rounded/link.svg?url'
 import tyre from '@material-symbols/svg-400/rounded/tire_repair.svg?url'
-import pause from '@material-symbols/svg-400/rounded/pause_circle.svg?url'
+import pause from '@material-symbols/svg-400/rounded/pause.svg?url'
 
 // Mao: search and print
 import search from '@material-symbols/svg-400/rounded/search.svg?url'
@@ -56,8 +56,12 @@ import schedule from '@material-symbols/svg-400/rounded/schedule.svg?url'
 import toolbox from '@material-symbols/svg-400/rounded/home_repair_service.svg?url'
 import taskAlt from '@material-symbols/svg-400/rounded/task_alt.svg?url'
 import storefront from '@material-symbols/svg-400/rounded/storefront.svg?url'
+// Mark: sheet action rows (QA CH17)
+import trash from '@material-symbols/svg-400/rounded/delete.svg?url'
+import tune from '@material-symbols/svg-400/rounded/tune.svg?url'
+import bellOff from '@material-symbols/svg-400/rounded/notifications_off.svg?url'
 
-const icons = { close, edit, more, grip,
+const icons = { close, edit, more, grip, trash, tune, bellOff,
   layers, schedule, toolbox, taskAlt, storefront,
   search, print,
   home, homeFill, garage, garageFill, build, buildFill, handyman, handymanFill,

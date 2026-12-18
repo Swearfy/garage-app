@@ -6,6 +6,8 @@ import { IconTile } from '../components/IconTile'
 import { TopBar, Segmented, Field, FilterChips, SplitBar, FoldSection } from '../components/ui'
 import { Icon } from '../components/Icon'
 import { billCountsIn, loadSpending, monthlyBills, setBudget, spendKinds, sum, type Spend } from '../lib/spending'
+import { locale } from '../i18n'
+import { tr } from '../i18n'
 
 type Period = 'month' | 'year' | 'all'
 type SplitBy = 'type' | 'vehicle' | 'project'
@@ -13,8 +15,8 @@ type SplitBy = 'type' | 'vehicle' | 'project'
 const palette = ['#8DBDF2', '#E8A06A', '#B7A6F5', '#E6B85C', '#94D790', '#F2A7C3', '#9FD8D1']
 const kindColor: Record<string, string> = { Tools: palette[0], Parts: palette[1], Bills: palette[2], 'Garage work': palette[3] }
 const remember = <T extends string>(k: string, d: T): T => (localStorage.getItem(`garage.spending.${k}`) as T) || d
-const monthName = (ym: string) => new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
-const shortMonth = (ym: string) => new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1, 1).toLocaleDateString('en-GB', { month: 'short' })
+const monthName = (ym: string) => new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1, 1).toLocaleDateString(locale(), { month: 'long', year: 'numeric' })
+const shortMonth = (ym: string) => new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1, 1).toLocaleDateString(locale(), { month: 'short' })
 function shiftMonth(ym: string, n: number) {
   const d = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1 + n, 1)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
@@ -32,7 +34,7 @@ export function SpendingPage() {
   const [ym, setYm] = useState(today().slice(0, 7))
   const [editBudget, setEditBudget] = useState<string | null>(null)
 
-  if (!data) return <TopBar title="Spending" back="/" />
+  if (!data) return <TopBar title={tr('Spending')} back="/" />
   const { spends, bills, toBuy, noPrice, budget } = data
   const key = period === 'month' ? ym : period === 'year' ? ym.slice(0, 4) : ''
   const inPeriod = spends.filter((s) => s.day.startsWith(key)).sort((a, b) => b.day.localeCompare(a.day))
@@ -68,34 +70,34 @@ export function SpendingPage() {
 
   return (
     <>
-      <TopBar title="Spending" back="/" add={{ to: '/spending/cost/new', label: 'Add a cost' }} />
-      <Segmented label="Show" value={period} onChange={setPeriod} options={[{ value: 'month', label: 'Month' }, { value: 'year', label: 'Year' }, { value: 'all', label: 'All time' }]} />
+      <TopBar title={tr('Spending')} back="/" add={{ to: '/spending/cost/new', label: tr('Add a cost') }} />
+      <Segmented label={tr('Show')} value={period} onChange={setPeriod} options={[{ value: 'month', label: tr('Month') }, { value: 'year', label: tr('Year') }, { value: 'all', label: tr('All time') }]} />
       {period !== 'all' && (
         <div className="flex items-center justify-between px-2 mb-2">
-          <button type="button" className="btn btn-ghost min-h-12" onClick={() => setYm(shiftMonth(ym, period === 'month' ? -1 : -12))} aria-label={period === 'month' ? 'Previous month' : 'Previous year'}><Icon name="arrowBack" /></button>
+          <button type="button" className="btn btn-ghost min-h-12" onClick={() => setYm(shiftMonth(ym, period === 'month' ? -1 : -12))} aria-label={period === 'month' ? tr("Previous month") : tr("Previous year")}><Icon name="arrowBack" /></button>
           <h2 className="text-lg font-bold">{period === 'month' ? monthName(ym) : key}</h2>
-          <button type="button" className="btn btn-ghost min-h-12" onClick={() => setYm(shiftMonth(ym, period === 'month' ? 1 : 12))} aria-label={period === 'month' ? 'Next month' : 'Next year'}><Icon name="chevron" /></button>
+          <button type="button" className="btn btn-ghost min-h-12" onClick={() => setYm(shiftMonth(ym, period === 'month' ? 1 : 12))} aria-label={period === 'month' ? tr("Next month") : tr("Next year")}><Icon name="chevron" /></button>
         </div>
       )}
-      <section className="card bg-base-200 mx-4 mb-4" aria-label="Total">
+      <section className="card bg-base-200 mx-4 mb-4" aria-label={tr('Total')}>
         <div className="card-body p-4 gap-2">
-          <p className="text-muted">Spent {period === 'month' ? (ym === today().slice(0, 7) ? 'this month' : `in ${monthName(ym)}`) : period === 'year' ? (key === today().slice(0, 4) ? 'this year' : `in ${key}`) : 'since you started'}</p>
+          <p className="text-muted">{tr('Spent')}{' '}{period === 'month' ? (ym === today().slice(0, 7) ? 'this month' : `in ${monthName(ym)}`) : period === 'year' ? (key === today().slice(0, 4) ? 'this year' : `in ${key}`) : 'since you started'}</p>
           <p className="text-5xl font-bold tabular">{gbp(total)}</p>
           {periodBudget != null ? (
             <>
               <div className="h-3 rounded-[3px] bg-base-300" aria-hidden="true"><div className="h-3 rounded-[3px] bg-primary" style={{ width: `${Math.min(100, Math.round((total / Math.max(periodBudget, 1)) * 100))}%` }} /></div>
-              <p>Budget {gbp(periodBudget)} · {left! >= 0 ? <>{gbp(left!)} left</> : <>{gbp(-left!)} over</>}</p>
+              <p>{tr('Budget')}{' '}{gbp(periodBudget)} · {left! >= 0 ? <>{gbp(left!)} left</> : <>{gbp(-left!)} over</>}</p>
             </>
-          ) : <p className="text-sm text-muted">{budget != null ? `Monthly budget ${gbp(budget)}. Pick Month or Year to compare.` : 'No budget set yet.'}</p>}
+          ) : <p className="text-sm text-muted">{budget != null ? `Monthly budget ${gbp(budget)}. Pick Month or Year to compare.` : tr("No budget set yet.")}</p>}
           {editBudget == null ? (
-            <button type="button" className="btn btn-tonal self-start" onClick={() => setEditBudget(budget?.toString() ?? '')}>{budget != null ? 'Change monthly budget' : 'Set a monthly budget'}</button>
+            <button type="button" className="btn btn-tonal self-start" onClick={() => setEditBudget(budget?.toString() ?? '')}>{budget != null ? tr("Change monthly budget") : tr("Set a monthly budget")}</button>
           ) : (
             <form className="flex items-end gap-2" onSubmit={async (e) => { e.preventDefault(); await setBudget(editBudget ? Number(editBudget) : undefined); setEditBudget(null) }}>
-              <div className="flex-1"><Field label="Monthly budget in £" hint="Leave empty to remove it."><input className="input w-full" type="number" min="0" step="1" inputMode="decimal" value={editBudget} onChange={(e) => setEditBudget(e.target.value)} autoFocus /></Field></div>
-              <button className="btn btn-primary mb-5">Save budget</button>
+              <div className="flex-1"><Field label={tr('Monthly budget in £')} hint={tr('Leave empty to remove it.')}><input className="input w-full" type="number" min="0" step="1" inputMode="decimal" value={editBudget} onChange={(e) => setEditBudget(e.target.value)} autoFocus /></Field></div>
+              <button className="btn btn-primary mb-5">{tr('Save budget')}</button>
             </form>
           )}
-          {noPrice > 0 && <p className="text-sm">{noPrice} bought {noPrice === 1 ? 'item has' : 'items have'} no price, so {noPrice === 1 ? "it isn't" : "they aren't"} counted.</p>}
+          {noPrice > 0 && <p className="text-sm">{noPrice} bought {noPrice === 1 ? 'item has' : 'items have'}{' '}{tr('no price, so')}{' '}{noPrice === 1 ? tr("it isn't") : tr("they aren't")} counted.</p>}
         </div>
       </section>
 
@@ -106,9 +108,9 @@ export function SpendingPage() {
              ...(total - sum(projectRows.map(([, n]) => ({ amount: n }))) > 0.004 ? [{ name: 'Other spending', value: total - sum(projectRows.map(([, n]) => ({ amount: n }))), color: '#5A6068' }] : [])]
         const tot = rows.reduce((s, r) => s + r.value, 0)
         return (
-          <section className="mx-4 mb-4" aria-label="Breakdown">
-            <h2 className="section-label mb-2">Split by</h2>
-            <div className="-mx-4"><FilterChips label="Split by" value={splitBy} onChange={setSplit} options={[{ value: 'type', label: 'Type' }, { value: 'vehicle', label: 'Vehicle' }, { value: 'project', label: 'Job' }]} /></div>
+          <section className="mx-4 mb-4" aria-label={tr('Breakdown')}>
+            <h2 className="section-label mb-2">{tr('Split by')}</h2>
+            <div className="-mx-4"><FilterChips label={tr('Split by')} value={splitBy} onChange={setSplit} options={[{ value: 'type', label: tr('Type') }, { value: 'vehicle', label: tr('Vehicle') }, { value: 'project', label: tr('Job') }]} /></div>
             {tot > 0 ? (
               <>
                 <SplitBar label={`Spending by ${splitBy}`} parts={rows} />
@@ -123,13 +125,13 @@ export function SpendingPage() {
                   ))}
                 </ul>
               </>
-            ) : <p className="text-muted py-2">Nothing to split yet.</p>}
+            ) : <p className="text-muted py-2">{tr('Nothing to split yet.')}</p>}
           </section>
         )
       })()}
 
-      <section className="mx-4 mb-4" aria-label={period === 'month' ? 'Last 6 months' : 'Months'}>
-        <h2 className="section-label mb-2">{period === 'month' ? 'Last 6 months' : period === 'year' ? 'Each month' : 'Last 12 months'}</h2>
+      <section className="mx-4 mb-4" aria-label={period === 'month' ? tr("Last 6 months") : tr("Months")}>
+        <h2 className="section-label mb-2">{period === 'month' ? tr("Last 6 months") : period === 'year' ? tr("Each month") : tr("Last 12 months")}</h2>
         <div className="flex items-end gap-1 h-32" role="list">
           {trend.map((t) => (
             <div key={t.m} role="listitem" className="flex-1 flex flex-col items-center justify-end h-full" aria-label={`${monthName(t.m)}: ${gbp(t.v)}`}>
@@ -138,36 +140,36 @@ export function SpendingPage() {
             </div>
           ))}
         </div>
-        {budget != null && <p className="text-sm mt-1">Monthly budget: {gbp(budget)}</p>}
+        {budget != null && <p className="text-sm mt-1">{tr('Monthly budget:')}{' '}{gbp(budget)}</p>}
       </section>
 
       {bills.length > 0 && (
-        <FoldSection title="Running costs" summary={`${bills.length}`}>
+        <FoldSection title={tr('Running costs')} summary={`${bills.length}`}>
           <ul className="divide-y divide-neutral">
             {bills.map((b) => (
               <li key={b.id} className="flex justify-between gap-3 py-2"><span>{b.vehicleId ? `${vName(b.vehicleId)}: ` : ''}{b.label}</span><span className="tabular">{gbp(b.amount)} {b.payment === 'monthly' ? 'a month' : 'one-off'}</span></li>
             ))}
           </ul>
-          <p className="text-sm text-muted mt-2">Monthly costs count from the month you added them, up to this month. One-off costs aren't added to the totals.</p>
+          <p className="text-sm text-muted mt-2">{tr('Monthly costs count from the month you added them, up to this month. One-off costs aren\'t added to the totals.')}</p>
         </FoldSection>
       )}
 
-      <FoldSection title="Still to buy" summary={<span className="tabular">{gbp(sum(priced.map((t) => ({ amount: t.price! }))))}{toBuy.length > priced.length ? ` · ${toBuy.length - priced.length} no price` : ''}</span>}>
-        <p className="text-sm text-muted mb-2">"Need now" tools and parts for jobs that aren't done. Tool prices are your saved or pinned prices.</p>
+      <FoldSection title={tr('Shopping list')} summary={<span className="tabular">{gbp(sum(priced.map((t) => ({ amount: t.price! }))))}{toBuy.length > priced.length ? ` · ${toBuy.length - priced.length} no price` : ''}</span>}>
+        <p className="text-sm text-muted mb-2">{tr('The same list as Kit › Shopping (not Maybe someday). Prices are your usual or job prices.')}</p>
         <ul className="divide-y divide-neutral">
           {toBuy.map((t) => (
-            <li key={t.id}><Link to={t.link} className="flex justify-between gap-3 py-2 min-h-12 items-center"><span>{t.label}</span><span className="tabular">{t.price != null ? gbp(t.price) : 'No price'}</span></Link></li>
+            <li key={t.id}><Link to={t.link} className="flex justify-between gap-3 py-2 min-h-12 items-center"><span>{t.label}</span><span className="tabular">{t.price != null ? gbp(t.price) : tr("No price")}</span></Link></li>
           ))}
         </ul>
       </FoldSection>
 
-      <section className="mx-4 mb-4" aria-label="What you spent">
-        <h2 className="section-label mb-1">What you spent</h2>
+      <section className="mx-4 mb-4" aria-label={tr('What you spent')}>
+        <h2 className="section-label mb-1">{tr('What you spent')}</h2>
         {inPeriod.length === 0 ? (
-          <p className="py-2">Nothing yet for this {period === 'all' ? 'app' : period}. Spending comes from tools you mark as bought, parts you tick as bought on a job, garage work on a job, and costs you add with "Add a cost".</p>
+          <p className="py-2">{tr('Nothing yet for this')}{' '}{period === 'all' ? 'app' : period}{tr('. Spending comes from tools you mark as bought, parts you tick as bought on a job, garage work on a job, and costs you add with "Add a cost".')}</p>
         ) : [...new Set(inPeriod.map((s) => s.day))].map((day) => (
           <div key={day} className="mb-2">
-            <h3 className="text-sm text-muted pt-2">{new Date(day).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</h3>
+            <h3 className="text-sm text-muted pt-2">{new Date(day).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })}</h3>
             <ul className="divide-y divide-neutral">
               {inPeriod.filter((s) => s.day === day).map((s: Spend) => (
                 <li key={`${s.kind}-${s.id}`}><Link to={s.link} className="flex items-center gap-3 py-2 min-h-14">

@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db'
 import { loadDue } from '../lib/reminders'
 import { Icon } from './Icon'
+import { tr } from '../i18n'
 
 /**
  * Small "due" badge for a vehicle card or page. Shows nothing when nothing is due.
@@ -15,7 +16,7 @@ export function RemindersDue({ vehicleId, onPhoto }: { vehicleId: string; onPhot
   if (!urgent.length) return null
   const overdue = urgent.some((x) => x.due.state === 'overdue')
   const first = urgent[0].r.title
-  const text = urgent.length === 1 ? `${overdue ? 'Overdue' : 'Due soon'}: ${first}` : `${urgent.length} reminders ${overdue ? 'need doing' : 'due soon'}`
+  const text = urgent.length === 1 ? tr(overdue ? 'Overdue: {x}' : 'Due soon: {x}', { x: first }) : tr(overdue ? '{n} reminders need doing' : '{n} reminders due soon', { n: urgent.length })
   const label = <><span className="w-2.5 h-2.5 rounded-[3px] bg-primary shrink-0" aria-hidden="true" />{text}</>
   if (onPhoto) return <span className="inline-flex items-center gap-2 font-bold mb-2">{label}</span>
   return <Link to={`/reminders?vehicle=${vehicleId}`} className="inline-flex items-center gap-2 font-bold min-h-12">{label}</Link>
@@ -30,7 +31,7 @@ export function RemindersBanner() {
   return (
     <Link to="/reminders" className="flex items-center gap-3 rounded-[20px] bg-base-200 min-h-14 px-4 mx-4 mb-3">
       <span className="w-2.5 h-2.5 rounded-[3px] bg-primary shrink-0" aria-hidden="true" />
-      <span>{overdue ? `${overdue} overdue` : ''}{overdue && urgent.length > overdue ? ', ' : ''}{urgent.length > overdue ? `${urgent.length - overdue} due soon` : ''}. <b>See reminders</b></span>
+      <span>{overdue ? tr('{n} overdue', { n: overdue }) : ''}{overdue && urgent.length > overdue ? ', ' : ''}{urgent.length > overdue ? tr('{n} due soon', { n: urgent.length - overdue }) : ''}. <b>{tr('See reminders')}</b></span>
     </Link>
   )
 }
@@ -52,7 +53,7 @@ export function TopReminder() {
         <span className="flex-1">
           <span className="section-label inline-flex items-center gap-2">
             {urgent && <span className="w-2.5 h-2.5 rounded-[3px] bg-primary" aria-hidden="true" />}
-            {due.state === 'overdue' ? 'Overdue' : urgent ? 'Most urgent' : 'Next up'}
+            {due.state === 'overdue' ? tr("Overdue") : urgent ? tr("Most urgent") : tr("Next up")}
           </span>
           <span className="block text-lg font-bold">{v ? `${v.nickname}: ` : ''}{r.title}</span>
           <span className="block text-muted">{due.text}</span>

@@ -18,6 +18,8 @@ import { JobStatusButtons } from '../components/JobStatusButtons'
 import { FinishJob } from '../components/FinishJob'
 import { JobStatusPicker } from '../components/JobStatusPicker'
 import { InlineText, MoreMenu, Sheet, PickerList, saveWithUndo, showToast } from '../components/inplace'
+import { locale } from '../i18n'
+import { tr } from '../i18n'
 
 type Tab = 'steps' | 'ready' | 'photos'
 
@@ -43,12 +45,12 @@ export function JobPage() {
   const vehicles = useLiveQuery(() => db.vehicles.filter((v) => !v.archived).sortBy('nickname'), [])
   const navigate = useNavigate()
 
-  if (job === undefined || !tools) return <TopBar title="Job" back="/jobs" />
-  if (job === null) return <TopBar title="Job not found" back="/jobs" />
+  if (job === undefined || !tools) return <TopBar title={tr('Job')} back="/jobs" />
+  if (job === null) return <TopBar title={tr('Job not found')} back="/jobs" />
   const j: Job = job
   const update = async (patch: Partial<Job>) => {
     await db.jobs.update(j.id, { ...patch, updatedAt: now() })
-    setSavedAt(new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }))
+    setSavedAt(new Date().toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }))
   }
   const pickTab = (t: Tab) => { setForced(false); setTab(t) }
 
@@ -60,11 +62,11 @@ export function JobPage() {
 
   return (
     <>
-      <TopBar parent title={vehicle?.nickname ?? 'General'} search={false} back={j.vehicleId ? `/garage/${j.vehicleId}` : '/garage/general'}
+      <TopBar parent title={vehicle?.nickname ?? tr("General")} search={false} back={j.vehicleId ? `/garage/${j.vehicleId}` : '/garage/general'}
         action={<MoreMenu title={j.title} actions={[
-          { label: 'Move to another vehicle', onClick: () => setMoving(true) },
-          { label: 'Copy this job', onClick: () => setCopying(true) },
-          { label: 'Delete this job', onClick: async () => {
+          { label: tr('Move to another vehicle'), onClick: () => setMoving(true) },
+          { label: tr('Copy this job'), onClick: () => setCopying(true) },
+          { label: tr('Delete this job'), onClick: async () => {
             const ph = await db.photos.filter((p) => p.jobId === j.id).toArray()
             await db.transaction('rw', db.jobs, db.photos, async () => { await db.jobs.delete(j.id); await db.photos.bulkDelete(ph.map((p) => p.id)) })
             navigate(j.vehicleId ? `/garage/${j.vehicleId}` : '/garage/general', { replace: true })
@@ -74,48 +76,49 @@ export function JobPage() {
       {/* Anya 22:45: the job's name is the page title, edited in place. */}
       <div className="px-4">
         <h1 className="text-[26px] leading-tight font-bold">
-          <InlineText label="Job name" value={j.title} onSave={(v) => { if (v) return saveWithUndo(db.jobs, j.id, { title: v }) }} inputClass="text-[26px] font-bold" />
+          <InlineText quiet label={tr('Job name')} value={j.title} onSave={(v) => { if (v) return saveWithUndo(db.jobs, j.id, { title: v }) }} inputClass="text-[26px] font-bold" />
         </h1>
       </div>
-      <Sheet open={moving} title="Move to" onClose={() => setMoving(false)}>
-        <PickerList value={j.vehicleId ?? ''} options={[...(vehicles ?? []).map((v) => ({ value: v.id, label: v.nickname })), { value: '', label: 'General', hint: 'Not tied to a vehicle' }]}
+      <Sheet open={moving} title={tr('Move to')} onClose={() => setMoving(false)}>
+        <PickerList value={j.vehicleId ?? ''} options={[...(vehicles ?? []).map((v) => ({ value: v.id, label: v.nickname })), { value: '', label: tr('General'), hint: tr('Not tied to a vehicle') }]}
           onPick={async (vid) => { setMoving(false); if (vid !== (j.vehicleId ?? '')) await saveWithUndo(db.jobs, j.id, { vehicleId: vid || undefined, order: undefined }, `Moved to ${vehicles?.find((v) => v.id === vid)?.nickname ?? 'General'}`) }} />
       </Sheet>
       <div className="px-4 mb-3">
         <p className="text-muted">
-          {vehicle ? <Link className="link inline-flex items-center min-h-11" to={`/garage/${vehicle.id}`}>{vehicle.nickname}</Link> : 'Not for a vehicle'}
+          {vehicle ? <Link className="link inline-flex items-center min-h-11" to={`/garage/${vehicle.id}`}>{vehicle.nickname}</Link> : tr("Not for a vehicle")}
           {project && <> · <Link className="link inline-flex items-center min-h-11" to={`/projects/${project.id}`}>{project.title}</Link></>}
         </p>
         <p className="flex flex-wrap items-center gap-2 mb-2">
           <JobStatusPicker job={j} onFinish={() => setFinishing(true)} />
-          {j.doneBy && <span className="text-sm text-muted">Done by {j.doneBy}{j.shopCost != null ? ` (${gbp(j.shopCost)})` : ''}</span>}
-          {savedAt && <span role="status" className="text-sm text-muted ms-auto">Saved {savedAt}</span>}
+          {j.doneBy && <span className="text-sm text-muted">{tr('Done by')}{' '}{j.doneBy}{j.shopCost != null ? ` (${gbp(j.shopCost)})` : ''}</span>}
+          {savedAt && <span role="status" className="text-sm text-muted ms-auto">{tr('Saved')}{' '}{savedAt}</span>}
         </p>
         {(stageCount > 1) && (
           <p className="text-muted mb-2">
             {stageCount > 1 && (info ? `Stage ${info.stageNo} of ${stageCount}` : firstEmptyStage(j) ? `Stage ${firstEmptyStage(j)!.stage!.name} has no steps yet` : `All ${stageCount} stages done`)}
           </p>
         )}
-        {j.status === 'Paused' && <p className="mb-2"><b>Paused</b>{j.pausedReason ? `: ${j.pausedReason}` : ''}</p>}
-        <div className="mb-2"><InlineText label="Notes" multiline value={j.notes} placeholder="Add notes" onSave={(v) => saveWithUndo(db.jobs, j.id, { notes: v || undefined })} /></div>
+        {j.status === 'Paused' && <p className="mb-2"><b>{tr('Paused')}</b>{j.pausedReason ? `: ${j.pausedReason}` : ''}</p>}
+        <div className="mb-2"><InlineText label={tr('Notes')} multiline value={j.notes} placeholder={tr('Add notes')} onSave={(v) => saveWithUndo(db.jobs, j.id, { notes: v || undefined })} /></div>
         <JobStatusButtons j={j} update={update} onFinish={() => setFinishing(true)} />
         {j.steps.length > 0 && <ProgressBar done={doneSteps} total={j.steps.length} label="steps" />}
       </div>
 
       <UsedPrompt job={j} />
       {nextStep && j.status !== 'Done' && (
-        <NextCard label="NEXT STEP" title={<span className="flex items-center gap-3"><IconTile name="build" tint="amber" size={48} />{nextStep.text}</span>} detail={info && info.stageCount > 1 ? `${info.stage?.name ?? 'Other steps'} · step ${info.stepNo} of ${info.stepCount}` : `Step ${doneSteps + 1} of ${j.steps.length}`}
-          action={<button className="btn btn-primary" onClick={() => toggleStep(nextStep.id)}><Icon name="check" />Done, next step</button>} />
+        <NextCard label={tr('Next step')} title={<span className="flex items-center gap-3"><IconTile name="build" tint="amber" size={48} />{nextStep.text}</span>} detail={info && info.stageCount > 1 ? `${info.stage?.name ?? 'Other steps'} · step ${info.stepNo} of ${info.stepCount}` : `Step ${doneSteps + 1} of ${j.steps.length}`}
+          action={/* One accent button per screen (AN4): Start leads until the job is under way, then this one does. */
+            <button className={`btn ${['Idea', 'Planned', 'Waiting for tools or parts', 'Paused'].includes(j.status) ? 'btn-tonal' : 'btn-primary'}`} onClick={() => toggleStep(nextStep.id)}><Icon name="check" />{tr('Done, next step')}</button>} />
       )}
       {!nextStep && allStagesDone(j) && j.status !== 'Done' && (
-        <NextCard label="ALL STEPS DONE" title="Finish the job?" detail="Log the mileage and what you paid. Matching reminders reset."
-          action={<button className="btn btn-primary" onClick={() => setFinishing(true)}>Finish job</button>} />
+        <NextCard label={tr('All steps done')} title={tr('Finish the job?')} detail={tr('Log the mileage and what you paid. Matching reminders reset.')}
+          action={<button className="btn btn-primary" onClick={() => setFinishing(true)}>{tr('Finish job')}</button>} />
       )}
 
-      <Tabs label="Job sections" value={tab} onChange={pickTab} options={[
+      <Tabs label={tr('Job sections')} value={tab} onChange={pickTab} options={[
         { value: 'steps', label: j.steps.length ? `Steps ${doneSteps}/${j.steps.length}` : 'Steps' },
-        { value: 'ready', label: 'Needs', count: needsCount(j, tools) },
-        { value: 'photos', label: 'Photos', count: photos?.length ?? 0 },
+        { value: 'ready', label: tr('Kit'), count: needsCount(j, tools) },
+        { value: 'photos', label: tr('Photos'), count: photos?.length ?? 0 },
       ]} />
 
       {tab === 'steps' && <JobSteps j={j} update={update} />}
@@ -126,9 +129,9 @@ export function JobPage() {
       {tab === 'photos' && (
         <div className="px-4">
           {photos?.length ? <ul className="grid grid-cols-2 gap-3 mb-3">{photos.map((p) => <li key={p.id}><PhotoThumb p={p} jobId={j.id} /></li>)}</ul>
-            : <p className="text-muted py-2">No photos yet. Take a few as you go, so you remember how it went back together.</p>}
+            : <p className="text-muted py-2">{tr('No photos yet. Take a few as you go, so you remember how it went back together.')}</p>}
           <label className="btn btn-tonal">
-            <Icon name="camera" />Add photo
+            <Icon name="camera" />{tr('Add photo')}
             <input type="file" accept="image/*" className="sr-only" onChange={async (e) => {
               const file = e.target.files?.[0]
               e.target.value = ''
@@ -138,7 +141,7 @@ export function JobPage() {
               await update({})
             }} />
           </label>
-          <p className="text-sm text-muted mt-2">Tap a photo to draw arrows, circles or labels on it and add a caption.</p>
+          <p className="text-sm text-muted mt-2">{tr('Tap a photo to draw arrows, circles or labels on it and add a caption.')}</p>
         </div>
       )}
 

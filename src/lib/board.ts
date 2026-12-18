@@ -1,10 +1,11 @@
 import { db, newId, now, type Job, type JobStatus } from '../db'
 import { showToast } from '../components/inplace'
+import { money, tr } from '../i18n'
 
 /** Mark v9: the vehicle board. Lanes come from the job's status, so the rest of the app stays in step. */
 export type Lane = 'ideas' | 'next' | 'doing' | 'paused' | 'done'
 export const lanes: { value: Exclude<Lane, 'done'>; label: string }[] = [
-  { value: 'ideas', label: 'Ideas' }, { value: 'next', label: 'Next' }, { value: 'doing', label: 'Doing' }, { value: 'paused', label: 'Paused' },
+  { value: 'ideas', label: tr('Ideas') }, { value: 'next', label: tr('Next') }, { value: 'doing', label: tr('Doing') }, { value: 'paused', label: tr('Paused') },
 ]
 export function laneOf(s: JobStatus): Lane {
   if (s === 'Idea') return 'ideas'
@@ -29,7 +30,7 @@ export async function boardSummary(vehicleId: string) {
   const jobs = await jobsFor(vehicleId)
   const n = (l: string) => jobs.filter((j) => laneOf(j.status) === l).length
   const next = jobs.filter((j) => laneOf(j.status) === 'next').sort(byOrder)[0]
-  return [n('doing') && `${n('doing')} doing`, n('paused') && `${n('paused')} paused`, next && `next: ${next.title}`, n('ideas') && `${n('ideas')} ${n('ideas') === 1 ? 'idea' : 'ideas'}`].filter(Boolean).join(' · ')
+  return [n('doing') && tr('{n} doing', { n: n('doing') }), n('paused') && tr('{n} paused', { n: n('paused') }), next && tr('next: {x}', { x: next.title }), n('ideas') && tr('{n} idea', { n: n('ideas') })].filter(Boolean).join(' · ')
 }
 
 export async function moveInLane(job: Job, dir: -1 | 1) {
@@ -45,7 +46,7 @@ export async function moveInLane(job: Job, dir: -1 | 1) {
 export async function setOrder(ids: string[]) {
   const before = (await db.jobs.bulkGet(ids)).map((j) => [j!.id, j!.order] as const)
   await db.transaction('rw', db.jobs, async () => { for (const [n, id] of ids.entries()) await db.jobs.update(id, { order: n }) })
-  showToast('Order saved', () => db.transaction('rw', db.jobs, async () => { for (const [id, o] of before) await db.jobs.update(id, { order: o }) }))
+  showToast(tr('Order saved'), () => db.transaction('rw', db.jobs, async () => { for (const [id, o] of before) await db.jobs.update(id, { order: o }) }))
 }
 
 export async function setLane(job: Job, lane: Exclude<Lane, 'done'>, pausedReason?: string) {
@@ -61,14 +62,14 @@ export async function jotIdea(title: string, vehicleId?: string) {
 
 /** One calm line under a job on the board. Never a countdown. */
 export function jobLine(j: Job, _all: Job[]): string {
-  if (j.status === 'Paused') return j.pausedReason ? `Paused: ${j.pausedReason}` : 'Paused'
+  if (j.status === 'Paused') return j.pausedReason ? tr('Paused: {x}', { x: j.pausedReason }) : tr('Paused')
   const bits: string[] = []
   if (j.stages?.length) {
     const doneStages = j.stages.filter((s) => { const st = j.steps.filter((x) => x.stageId === s.id); return st.length > 0 && st.every((x) => x.done) }).length
-    bits.push(`${doneStages} of ${j.stages.length} stages`)
-  } else if (j.steps.length) bits.push(`${j.steps.filter((s) => s.done).length} of ${j.steps.length} steps`)
+    bits.push(tr('{done} of {n} stages', { done: doneStages, n: j.stages.length }))
+  } else if (j.steps.length) bits.push(tr('{done} of {n} steps', { done: j.steps.filter((s) => s.done).length, n: j.steps.length }))
   const toBuy = j.parts.filter((p) => !p.bought)
-  if (toBuy.length) { const t = toBuy.reduce((s, p) => s + (p.price ?? 0), 0); bits.push(`${toBuy.length} to buy${t ? ` · £${t.toFixed(2)}` : ''}`) }
+  if (toBuy.length) { const t = toBuy.reduce((s, p) => s + (p.price ?? 0), 0); bits.push(tr('{n} to buy', { n: toBuy.length }) + (t ? ` · ${money(t)}` : '')) }
   // The status chip beside this line already says Idea / Waiting for kit.
-  return bits.join(' · ') || (j.status === 'Idea' || j.status === 'Waiting for tools or parts' ? '' : 'Not started')
+  return bits.join(' · ') || (j.status === 'Idea' || j.status === 'Waiting for tools or parts' ? '' : tr('Not started'))
 }

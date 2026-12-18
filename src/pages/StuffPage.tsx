@@ -1,19 +1,20 @@
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, gbp, newId, now, today, type Job, type Tool, type Vehicle } from '../db'
+import { db, gbp, newId, now, today, type Tool } from '../db'
 import { TopBar, Tabs, FilterChips, EmptyState, useRemembered } from '../components/ui'
 import { Icon } from '../components/Icon'
 import { KitItemSheet } from '../components/KitItemSheet'
 import { IconTile } from '../components/IconTile'
 import { kindIcon } from '../lib/vehicles'
-import { addAmount, amountText, buyItem, counts, kindOf, lookOf, priceOf, shopOf, statusOf, stockPlan, toneClass, tracked } from '../lib/stuff'
+import { addAmount, buyItem, buyLines, kindOf, lookOf, priceOf, shoppingTotal, statusOf, toneClass, tracked, type ShopLine } from '../lib/stuff'
+import { tr } from '../i18n'
 
 type Tab = 'buy' | 'have'
 type HaveKind = 'tool' | 'material'
+type Line = ShopLine
 
 /** A line on the To buy list. `short` = an amount still to get for open jobs (shared stock); `low` = Running low. */
-interface Line { key: string; name: string; sub: string; price?: number; qty: number; item?: Tool; job?: Job; partId?: string; short?: number; low?: boolean; maybe?: boolean; section: HaveKind }
 
 /**
  * Stuff (research/tools-vs-materials.md): Have splits into Tools and Materials, each with its own fields.
@@ -37,7 +38,7 @@ export function StuffPage() {
   const jobs = useLiveQuery(() => db.jobs.toArray(), [])
   const vehicles = useLiveQuery(() => db.vehicles.toArray(), [])
   const categories = useLiveQuery(() => db.categories.orderBy('order').toArray(), [])
-  if (!tools || !jobs || !vehicles || !categories) return <TopBar title="Kit" />
+  if (!tools || !jobs || !vehicles || !categories) return <TopBar title={tr('Kit')} />
 
   const pick = (t: Tab) => { setTab(t); if (params.get('tab')) navigate('/stuff', { replace: true }) }
   const needle = q.trim().toLowerCase()
@@ -45,13 +46,13 @@ export function StuffPage() {
   const allLines = buyLines(tools, jobs, vehicles)
   const maybe = allLines.filter((l) => l.maybe && hit(l.name))
   const lines = allLines.filter((l) => !l.maybe && hit(l.name))
-  const total = lines.reduce((s, l) => s + (l.price ?? 0) * l.qty, 0)
+  const total = shoppingTotal(lines)
   // Drill-down keys: vehicle (or 'general') and job (or 'none').
   const level = { v: params.get('v') ?? '', job: params.get('job') ?? '' }
   const vKey = (l: Line) => { const id = l.job ? l.job.vehicleId : l.item?.vehicleId; return id && vehicles.some((v) => v.id === id) ? id : 'general' }
   const jKey = (l: Line) => l.job?.id ?? 'none'
   const vehicleLabel = (k: string) => (k === 'general' ? 'General' : vehicles.find((v) => v.id === k)?.nickname ?? 'Vehicle')
-  const vehicleRows = [...vehicles.map((v) => ({ key: v.id, label: v.nickname, icon: kindIcon[v.kind] })), { key: 'general', label: 'General', icon: 'toolbox' as const }]
+  const vehicleRows = [...vehicles.map((v) => ({ key: v.id, label: v.nickname, icon: kindIcon[v.kind] })), { key: 'general', label: tr('General'), icon: 'toolbox' as const }]
     .map((r) => { const ls = lines.filter((l) => vKey(l) === r.key); return { ...r, lines: ls, jobs: new Set(ls.filter((l) => l.job).map(jKey)).size } }).filter((r) => r.lines.length)
   const inVehicle = lines.filter((l) => vKey(l) === level.v)
   const jobRows = [...new Set(inVehicle.map(jKey))].map((k) => ({ key: k, label: k === 'none' ? 'Not for a job' : inVehicle.find((l) => jKey(l) === k)!.job!.title, lines: inVehicle.filter((l) => jKey(l) === k) }))
@@ -68,7 +69,7 @@ export function StuffPage() {
     .sort((a, b) => (a.lentTo ? 0 : 1) - (b.lentTo ? 0 : 1) || a.name.localeCompare(b.name))
   const haveMats = owned.filter((t) => kindOf(t) === 'material' && hit(t.name)).sort((a, b) => a.name.localeCompare(b.name))
   const matGroups = [...vehicles.filter((v) => haveMats.some((t) => t.vehicleId === v.id)).map((v) => ({ label: `Fits ${v.nickname}`, items: haveMats.filter((t) => t.vehicleId === v.id) })),
-    { label: 'Any vehicle', items: haveMats.filter((t) => !t.vehicleId || !vehicles.some((v) => v.id === t.vehicleId)) }].filter((g) => g.items.length)
+    { label: tr('Any vehicle'), items: haveMats.filter((t) => !t.vehicleId || !vehicles.some((v) => v.id === t.vehicleId)) }].filter((g) => g.items.length)
   const countsTab = { buy: allLines.filter((l) => !l.maybe).length, have: owned.length }
 
   async function bought(l: Line, paidText: string, amountIn: string) {
@@ -114,18 +115,18 @@ export function StuffPage() {
 
   return (
     <>
-      <TopBar title="Kit" back={tab === 'buy' && level.v ? (level.job ? `/stuff?tab=buy&v=${level.v}` : '/stuff?tab=buy') : undefined} add={{ to: `/stuff/new?state=${tab === 'buy' ? 'wishlist' : 'owned'}&kind=${tab === 'have' ? haveKind : 'tool'}`, label: 'Add' }} />
-      <Tabs label="Show" value={tab} onChange={pick} options={[{ value: 'buy', label: 'Shopping', count: countsTab.buy }, { value: 'have', label: 'Owned', count: countsTab.have }]} />
-      {tab === 'have' && <FilterChips label="Kind" value={haveKind} onChange={(k) => { setHaveKind(k); if (params.get('kind')) navigate(`/stuff?tab=${tab}`, { replace: true }) }} options={[{ value: 'tool', label: 'Tools' }, { value: 'material', label: 'Materials' }]} />}
+      <TopBar title={tr('Kit')} search={false} back={tab === 'buy' && level.v ? (level.job ? `/stuff?tab=buy&v=${level.v}` : '/stuff?tab=buy') : undefined} add={{ to: `/stuff/new?state=${tab === 'buy' ? 'wishlist' : 'owned'}&kind=${tab === 'have' ? haveKind : 'tool'}`, label: tr('Add') }} />
+      <Tabs label={tr('Show')} value={tab} onChange={pick} options={[{ value: 'buy', label: tr('Shopping'), count: countsTab.buy }, { value: 'have', label: tr('Owned'), count: countsTab.have }]} />
+      {tab === 'have' && <FilterChips label={tr('Kind')} value={haveKind} onChange={(k) => { setHaveKind(k); if (params.get('kind')) navigate(`/stuff?tab=${tab}`, { replace: true }) }} options={[{ value: 'tool', label: tr('Tools') }, { value: 'material', label: tr('Materials') }]} />}
       <div className={`px-4 mb-3 grid gap-2 ${tab === 'have' && haveKind === 'tool' ? 'grid-cols-[1fr_auto]' : ''}`}>
         <label className="input w-full flex items-center gap-2 min-h-12">
-          <Icon name="search" /><span className="sr-only">Search stuff</span>
-          <input type="search" className="grow" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} />
+          <Icon name="search" /><span className="sr-only">{tr('Search stuff')}</span>
+          <input type="search" className="grow" placeholder={tr('Search')} value={q} onChange={(e) => setQ(e.target.value)} />
         </label>
         {tab === 'have' && haveKind === 'tool' && (
-          <label><span className="sr-only">Category</span>
+          <label><span className="sr-only">{tr('Category')}</span>
             <select className="select min-h-12 max-w-[11rem]" value={cat} onChange={(e) => setCat(e.target.value)}>
-              <option value="all">All categories</option>
+              <option value="all">{tr('All categories')}</option>
               {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </label>
@@ -136,14 +137,15 @@ export function StuffPage() {
         <>
           {!level.v && (
             <div className="card bg-base-200 mx-4 mb-3 p-4 flex-row items-center gap-3">
-              <IconTile name="cart" tint="amber" size={48} />
+              {/* QA CH16/AN12: same label and figure as Spending; AN10: no off-theme amber tile. */}
               <span className="flex-1">
-                <span className="block text-3xl font-bold tabular">{lines.length && unpriced === lines.length ? 'No prices yet' : gbp(total)}</span>
-                <span className="block text-sm text-muted">{lines.length} to get{unpriced && unpriced < lines.length ? `, ${unpriced} of them without a price` : ''}</span>
+                <span className="block text-sm font-bold text-primary">{tr('Shopping list')}</span>
+                <span className="block text-3xl font-bold tabular">{lines.length && unpriced === lines.length ? tr("No prices yet") : gbp(total)}</span>
+                <span className="block text-sm text-muted">{lines.length}{' '}{tr('to get')}{unpriced && unpriced < lines.length ? tr(', {n} of them without a price', { n: unpriced }) : ''}</span>
               </span>
             </div>
           )}
-          {lines.length === 0 && <EmptyState title={searching ? 'Nothing matches' : 'Nothing to get'} text="Things you need go here, from jobs, Running low, or added by hand." />}
+          {lines.length === 0 && <EmptyState title={searching ? tr("Nothing matches") : tr("Nothing to get")} text={tr('Things you need go here, from jobs, Running low, or added by hand.')} />}
           {/* Kit 22:12: one level per screen. Vehicles (and General), then a vehicle's jobs, then the items. Search lists items straight away. */}
           {!searching && !level.v && vehicleRows.length > 0 && (
             <ul className="card bg-base-200 mx-4 px-4 divide-y divide-neutral mb-4">
@@ -151,8 +153,7 @@ export function StuffPage() {
                 <li key={r.key}>
                   <Link to={`/stuff?tab=buy&v=${r.key}`} className="flex items-center gap-3 min-h-16 py-2">
                     <IconTile name={r.icon} tint={r.key === 'general' ? 'grey' : 'blue'} />
-                    <span className="flex-1 min-w-0"><span className="block font-bold">{r.label}</span><span className="block text-sm text-muted">{plural(r.lines.length, 'thing')}{/* Anya 22:12 #2: never item names in a summary row. */}{r.jobs ? ` · ${plural(r.jobs, 'job')}` : ''}</span></span>
-                    <span className="tabular">{sumText(r.lines)}</span>
+                    <span className="flex-1 min-w-0"><span className="block font-bold">{r.label}</span><span className="block text-sm text-muted">{plural(r.lines.length, 'thing')}{/* Anya 22:12 #2: never item names in a summary row. */}{r.jobs ? ` · ${plural(r.jobs, 'job')}` : ''}{sumText(r.lines) && <> · <span className="tabular">{sumText(r.lines)}</span></>}</span></span>
                     <Icon name="chevron" />
                   </Link>
                 </li>
@@ -164,7 +165,7 @@ export function StuffPage() {
               <li>
                 <Link to="/stuff?tab=buy&v=later" className="flex items-center gap-3 min-h-16 py-2">
                   <IconTile name="schedule" tint="grey" />
-                  <span className="flex-1 min-w-0"><span className="block font-bold">Maybe someday</span><span className="block text-sm text-muted">{plural(maybe.length, 'thing')} · not on Shopping</span></span>
+                  <span className="flex-1 min-w-0"><span className="block font-bold">{tr('Maybe someday')}</span><span className="block text-sm text-muted">{plural(maybe.length, 'thing')}{' '}{tr('· not on Shopping')}</span></span>
                   <Icon name="chevron" />
                 </Link>
               </li>
@@ -172,9 +173,9 @@ export function StuffPage() {
           )}
           {!searching && level.v === 'later' && (
             <>
-              <h2 className="text-xl font-bold px-4 mb-1">Maybe someday</h2>
-              <FilterChips label="Kind" value={maybeKind} onChange={setMaybeKind} options={[{ value: 'all', label: 'All' }, { value: 'tool', label: 'Tools' }, { value: 'material', label: 'Materials' }]} />
-              <p className="text-muted px-4 mb-2">Your starting list of ideas and wishes. Tap one to add it to a job or to Shopping.</p>
+              <h2 className="text-xl font-bold px-4 mb-1">{tr('Maybe someday')}</h2>
+              <FilterChips label={tr('Kind')} value={maybeKind} onChange={setMaybeKind} options={[{ value: 'all', label: tr('All') }, { value: 'tool', label: tr('Tools') }, { value: 'material', label: tr('Materials') }]} />
+              <p className="text-muted px-4 mb-2">{tr('Your starting list of ideas and wishes. Tap one to add it to a job or to Shopping.')}</p>
               <ul className="card bg-base-200 mx-4 px-4 divide-y divide-neutral mb-4">
                 {maybe.filter((l) => maybeKind === 'all' || l.section === maybeKind).map((l) => (
                   <li key={l.key}>
@@ -189,14 +190,13 @@ export function StuffPage() {
           {!searching && level.v && level.v !== 'later' && !level.job && (
             <>
               <h2 className="text-xl font-bold px-4 mb-2">{vehicleLabel(level.v)} <span className="tabular text-muted font-normal">{sumText(inVehicle)}</span></h2>
-              <p className="px-4 mb-2"><Link className="link" to={level.v === 'general' ? '/garage/general' : `/garage/${level.v}`}>Open the {vehicleLabel(level.v)} board</Link></p>
+              <p className="px-4 mb-2"><Link className="link" to={level.v === 'general' ? '/garage/general' : `/garage/${level.v}`}>{tr('Open the')}{' '}{vehicleLabel(level.v)} board</Link></p>
               <ul className="card bg-base-200 mx-4 px-4 divide-y divide-neutral mb-4">
                 {jobRows.map((r) => (
                   <li key={r.key}>
                     <Link to={`/stuff?tab=buy&v=${level.v}&job=${r.key}`} className="flex items-center gap-3 min-h-16 py-2">
-                      <IconTile name={r.key === 'none' ? 'cart' : 'build'} tint={r.key === 'none' ? 'grey' : 'amber'} />
-                      <span className="flex-1 min-w-0"><span className="block font-bold">{r.label}</span><span className="block text-sm text-muted">{plural(r.lines.length, 'thing')}</span></span>
-                      <span className="tabular">{sumText(r.lines)}</span>
+                      {/* QA CH20: the total sits under the name, so long job names keep their width at large text. Impeccable: no same-icon tiles. */}
+                      <span className="flex-1 min-w-0"><span className="block font-bold">{r.label}</span><span className="block text-sm text-muted">{plural(r.lines.length, 'thing')}{sumText(r.lines) && <> · <span className="tabular">{sumText(r.lines)}</span></>}</span></span>
                       <Icon name="chevron" />
                     </Link>
                   </li>
@@ -219,7 +219,7 @@ export function StuffPage() {
                   ))}
                 </ul>
               )}
-              {!searching && level.job && level.job !== 'none' && <p className="px-4 mb-4"><Link className="link" to={`/jobs/${level.job}?tab=ready`}>Open the job</Link></p>}
+              {!searching && level.job && level.job !== 'none' && <p className="px-4 mb-4"><Link className="link" to={`/jobs/${level.job}?tab=ready`}>{tr('Open the job')}</Link></p>}
             </>
           )}
         </>
@@ -227,12 +227,12 @@ export function StuffPage() {
 
       {tab === 'have' && haveKind === 'tool' && (
         haveTools.length === 0
-          ? <EmptyState title={needle ? 'Nothing matches' : 'No tools yet'} text="Add the tools you have, and where they live." />
+          ? <EmptyState title={needle ? tr("Nothing matches") : tr("No tools yet")} text={tr('Add the tools you have, and where they live.')} />
           : <ul className="card bg-base-200 mx-4 px-4 divide-y divide-neutral mb-4">{haveTools.map(haveRow)}</ul>
       )}
       {tab === 'have' && haveKind === 'material' && (
         matGroups.length === 0
-          ? <EmptyState title={needle ? 'Nothing matches' : 'No materials yet'} text="Oil, filters, sprays, cable ties. Amounts are optional; rough is fine." />
+          ? <EmptyState title={needle ? tr("Nothing matches") : tr("No materials yet")} text={tr('Oil, filters, sprays, cable ties. Amounts are optional; rough is fine.')} />
           : matGroups.map((g) => (
             <section key={g.label} aria-label={g.label} className="mb-3">
               <h2 className="section-label px-4 mb-1">{g.label}</h2>
@@ -247,15 +247,15 @@ export function StuffPage() {
             <h2 id="sheet-h" className="text-xl font-bold">{sheet.line.name}</h2>
             <p className="text-muted mb-3">{sheet.line.sub}</p>
             <form className="flex flex-wrap items-end gap-2 mb-3" onSubmit={(e) => { e.preventDefault(); void bought(sheet.line, sheet.paid, sheet.amount) }}>
-              <label className="block"><span className="block text-sm font-bold mb-1">Price paid £</span>
+              <label className="block"><span className="block text-sm font-bold mb-1">{tr('Price paid £')}</span>
                 <input className="input w-28 tabular" type="number" step="0.01" min="0" inputMode="decimal" autoFocus value={sheet.paid} onChange={(e) => setSheet({ ...sheet, paid: e.target.value })} />
               </label>
               {sheet.line.item && tracked(sheet.line.item) && (
-                <label className="block"><span className="block text-sm font-bold mb-1">Amount bought{sheet.line.item.unit ? ` (${sheet.line.item.unit})` : ''}</span>
+                <label className="block"><span className="block text-sm font-bold mb-1">{tr('Amount bought')}{sheet.line.item.unit ? ` (${sheet.line.item.unit})` : ''}</span>
                   <input className="input w-24 tabular" type="number" step="any" min="0" inputMode="decimal" value={sheet.amount} onChange={(e) => setSheet({ ...sheet, amount: e.target.value })} />
                 </label>
               )}
-              <button className="btn btn-primary"><Icon name="check" />Bought</button>
+              <button className="btn btn-primary"><Icon name="check" />{tr('Bought')}</button>
             </form>
             <div className="flex flex-wrap gap-2">
               {sheet.line.maybe && sheet.line.item && (
@@ -267,23 +267,23 @@ export function StuffPage() {
                   await db.tools.update(t.id, { later: undefined, updatedAt: now() })
                   setSheet(null); setToJob('')
                 }}>
-                  <label className="flex-1"><span className="sr-only">Add to which job</span>
+                  <label className="flex-1"><span className="sr-only">{tr('Add to which job')}</span>
                     <select className="select w-full" value={toJob} onChange={(e) => setToJob(e.target.value)}>
-                      <option value="">Add to a job…</option>
+                      <option value="">{tr('Add to a job…')}</option>
                       {jobs.filter((x) => x.status !== 'Done' && x.status !== 'Sent to a shop').map((x) => <option key={x.id} value={x.id}>{[vehicles.find((v) => v.id === x.vehicleId)?.nickname ?? 'General', x.title].join(': ')}</option>)}
                     </select>
                   </label>
-                  <button className="btn btn-primary" disabled={!toJob}>Add</button>
+                  <button className="btn btn-primary" disabled={!toJob}>{tr('Add')}</button>
                 </form>
               )}
-              {sheet.line.maybe && sheet.line.item && <button type="button" className="btn btn-tonal" onClick={async () => { await db.tools.update(sheet.line.item!.id, { later: false, updatedAt: now() }); setSheet(null) }}><Icon name="cart" />Move to Shopping</button>}
-              {!sheet.line.maybe && sheet.line.item?.state === 'wishlist' && !sheet.line.short && <button type="button" className="btn btn-tonal" onClick={async () => { await db.tools.update(sheet.line.item!.id, { later: true, updatedAt: now() }); setSheet(null) }}>Maybe someday</button>}
-              {sheet.line.item && <button type="button" className="btn btn-tonal" onClick={() => { const i = sheet.line.item!.id; setSheet(null); setItemId(i) }}>Item details</button>}
-              {sheet.line.job && <Link to={`/jobs/${sheet.line.job.id}?tab=ready`} className="btn btn-tonal">Open job</Link>}
+              {sheet.line.maybe && sheet.line.item && <button type="button" className="btn btn-tonal" onClick={async () => { await db.tools.update(sheet.line.item!.id, { later: false, updatedAt: now() }); setSheet(null) }}><Icon name="cart" />{tr('Move to Shopping')}</button>}
+              {!sheet.line.maybe && sheet.line.item?.state === 'wishlist' && !sheet.line.short && <button type="button" className="btn btn-tonal" onClick={async () => { await db.tools.update(sheet.line.item!.id, { later: true, updatedAt: now() }); setSheet(null) }}>{tr('Maybe someday')}</button>}
+              {sheet.line.item && <button type="button" className="btn btn-tonal" onClick={() => { const i = sheet.line.item!.id; setSheet(null); setItemId(i) }}>{tr('Item details')}</button>}
+              {sheet.line.job && <Link to={`/jobs/${sheet.line.job.id}?tab=ready`} className="btn btn-tonal">{tr('Open job')}</Link>}
               {sheet.line.short == null && (sheet.line.low
-                ? <button type="button" className="btn btn-ghost" onClick={() => removeLine(sheet.line)}>Not low any more</button>
-                : <button type="button" className="btn btn-ghost text-error" onClick={() => (sheet.sure ? removeLine(sheet.line) : setSheet({ ...sheet, sure: true }))}>{sheet.sure ? 'Tap again to remove' : 'Remove'}</button>)}
-              <button type="button" className="btn btn-ghost ms-auto" onClick={() => setSheet(null)}>Cancel</button>
+                ? <button type="button" className="btn btn-ghost" onClick={() => removeLine(sheet.line)}>{tr('Not low any more')}</button>
+                : <button type="button" className="btn btn-ghost text-error" onClick={() => (sheet.sure ? removeLine(sheet.line) : setSheet({ ...sheet, sure: true }))}>{sheet.sure ? tr("Tap again to remove") : tr("Remove")}</button>)}
+              <button type="button" className="btn btn-ghost ms-auto" onClick={() => setSheet(null)}>{tr('Cancel')}</button>
             </div>
           </div>
         </div>
@@ -298,46 +298,5 @@ export function StuffPage() {
  * Running low, on the list by hand, and job lines not linked to Stuff yet. A job's own price wins for its line.
  * Lent tools are never put here (rule 5).
  */
-function buyLines(tools: Tool[], jobs: Job[], vehicles: Vehicle[]): Line[] {
-  const open = jobs.filter((j) => counts(j, vehicles))
-  const stock = stockPlan(jobs, tools, vehicles)
-  const vName = (id?: string) => vehicles.find((v) => v.id === id)?.nickname
-  const forJob = (j?: Job) => (j ? `For ${[vName(j.vehicleId), j.title].filter(Boolean).join(': ')}` : '')
-  const jobFor = new Map<string, Job>()
-  for (const j of open) { for (const id of j.toolIds) if (!jobFor.has(id)) jobFor.set(id, j); for (const p of j.parts) if (p.itemId && !p.bought && !jobFor.has(p.itemId)) jobFor.set(p.itemId, j) }
-  const out: Line[] = []
-  for (const t of tools) {
-    const section = kindOf(t)
-    const short = stock.short.get(t.id)
-    if (tracked(t) && short) {
-      // Pack size (optional): "2 × 5 L" instead of "3 L more"; the usual price is per pack.
-      const packs = t.packSize ? Math.ceil(short.amount / t.packSize) : 1
-      out.push({ key: t.id, name: t.name, item: t, section, qty: packs, short: t.packSize ? packs * t.packSize : short.amount, job: short.jobs[0],
-        sub: `${t.packSize ? `${packs} × ${amountText(t.packSize, t.unit)} (short ${amountText(short.amount, t.unit)})` : `${amountText(short.amount, t.unit)} more`} · ${short.jobs.map((j) => j.title).join(', ')}`, price: priceOf(t) }) // usual price, as a rough figure
-      continue
-    }
-    if (t.state === 'owned') {
-      if (section === 'material' && t.low) out.push({ key: t.id, name: t.name, item: t, section, qty: 1, low: true, price: priceOf(t), sub: ['Running low', shopOf(t)].filter(Boolean).join(' · ') })
-      continue
-    }
-    if (tracked(t) && jobFor.has(t.id)) continue // an open job needs it and there is enough on hand
-    // QA U3: Maybe later = set aside, or only wanted by ideas / paused jobs. "Move to Shopping" sets later = false.
-    const wantedBy = jobs.filter((x) => x.toolIds.includes(t.id) || x.parts.some((p) => p.itemId === t.id && !p.bought))
-    if (t.later !== false && (t.later || (wantedBy.length && !wantedBy.some((x) => counts(x, vehicles))))) {
-      out.push({ key: t.id, name: t.name, item: t, section, qty: 1, price: priceOf(t), maybe: true,
-        sub: wantedBy.length ? `For ${wantedBy.map((x) => [vName(x.vehicleId), x.title].filter(Boolean).join(': ')).join(', ')}` : shopOf(t) ?? 'Maybe someday' })
-      continue
-    }
-    const j = jobFor.get(t.id)
-    const part = j?.parts.find((p) => p.itemId === t.id && !p.bought)
-    out.push({ key: t.id, name: t.name, item: t, section, job: j, partId: part?.id, price: part?.price ?? priceOf(t), qty: part?.qty && !t.unit ? part.qty : 1,
-      sub: [forJob(j), shopOf(t)].filter(Boolean).join(' · ') || 'Need to get' })
-  }
-  for (const j of open) for (const p of j.parts) {
-    if (p.itemId || p.bought) continue
-    out.push({ key: `${j.id}-${p.id}`, name: p.name, job: j, partId: p.id, price: p.price, qty: p.qty ?? 1, section: 'material', sub: forJob(j) })
-  }
-  return out
-}
 
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`

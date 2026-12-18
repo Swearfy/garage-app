@@ -1,6 +1,7 @@
 import Dexie, { type EntityTable } from 'dexie'
 import { plainSource, type Manual, type SpecRow } from './lib/specSheet'
 import type { Reminder } from './lib/reminders'
+import { money, trv } from './i18n'
 
 export type DistanceUnit = 'mi' | 'km'
 export type ToolState = 'owned' | 'wishlist'
@@ -202,11 +203,11 @@ const defaultCategories = [
   'Safety and workshop', 'Consumables to keep stocked',
 ]
 
-/** Money in pounds, en-GB. */
-export const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP' })
+/** Money in the chosen currency (Settings), formatted for the chosen language. Amounts are never converted. */
+export const gbp = money
 
 db.on('populate', (tx) => {
-  tx.table('categories').bulkAdd(defaultCategories.map((name, order) => ({ id: crypto.randomUUID(), name, order })))
+  tx.table('categories').bulkAdd(defaultCategories.map((name, order) => ({ id: crypto.randomUUID(), name: trv(name), order })))
 })
 
 export const now = () => new Date().toISOString()
