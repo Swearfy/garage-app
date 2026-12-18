@@ -24,6 +24,10 @@ export function enterDemo(): void {
 export function exitDemo(): void {
   localStorage.removeItem(KEY)
   const done = () => { location.hash = '#/'; location.reload() }
-  const req = indexedDB.deleteDatabase(DEMO_DB)
-  req.onsuccess = req.onerror = req.onblocked = done
+  // Close our own connection first, or the delete is blocked.
+  void import('../db').then(({ db }) => {
+    db.close()
+    const req = indexedDB.deleteDatabase(DEMO_DB)
+    req.onsuccess = req.onerror = req.onblocked = done
+  })
 }

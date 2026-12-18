@@ -8,6 +8,7 @@ import { tr } from '../i18n'
  * Nothing here comes from the owner's own notes (those live only in the gitignored src/personal/).
  */
 const D = 'demo-'
+const isDemo = (id: string) => id.startsWith(D)
 
 export async function hasDemo(): Promise<boolean> {
   return (await db.vehicles.where('id').startsWith(D).count()) > 0
@@ -72,5 +73,19 @@ export async function loadDemo(): Promise<void> {
     await db.jobs.bulkAdd(jobs)
     await db.reminders.bulkAdd(reminders)
     await db.spends.add({ id: D + 'spend', day, amount: 18, kind: 'Parts', label: tr('Wiper blades (demo)'), vehicleId: D + 'fiesta', createdAt: t, updatedAt: t })
+  })
+}
+
+/** One-off tidy for the old load/clear demo: removes only demo rows (ids starting "demo-"). Anything you added yourself stays. */
+export async function clearDemo(): Promise<void> {
+  await db.transaction('rw', [db.vehicles, db.tools, db.jobs, db.reminders, db.categories, db.spends, db.mileage, db.specRows, db.photos], async () => {
+    for (const table of [db.vehicles, db.tools, db.jobs, db.reminders, db.categories, db.spends, db.mileage, db.specRows, db.photos] as const) {
+      await (table as typeof db.tools).where('id').startsWith(D).delete()
+    }
+    // Things you added to a demo vehicle go with it.
+    await db.jobs.filter((j) => !!j.vehicleId && isDemo(j.vehicleId)).delete()
+    await db.reminders.filter((r) => !!r.vehicleId && isDemo(r.vehicleId)).delete()
+    await db.spends.filter((s) => !!s.vehicleId && isDemo(s.vehicleId)).delete()
+    await db.tools.filter((x) => !!x.vehicleId && isDemo(x.vehicleId)).delete()
   })
 }
