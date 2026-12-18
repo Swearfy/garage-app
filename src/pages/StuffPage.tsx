@@ -6,12 +6,12 @@ import { TopBar, Tabs, FilterChips, EmptyState, useRemembered } from '../compone
 import { Icon } from '../components/Icon'
 import { KitItemSheet } from '../components/KitItemSheet'
 import { IconTile } from '../components/IconTile'
-import { kindIcon } from '../lib/vehicles'
 import { addAmount, buyItem, buyLines, kindOf, lookOf, priceOf, shoppingTotal, statusOf, toneClass, tracked, type ShopLine } from '../lib/stuff'
 import { tr } from '../i18n'
+import { similarName } from '../lib/dupes'
 
 type Tab = 'buy' | 'have'
-type HaveKind = 'tool' | 'material'
+type HaveKind = 'all' | 'tool' | 'material'
 type Line = ShopLine
 
 /** A line on the To buy list. `short` = an amount still to get for open jobs (shared stock); `low` = Running low. */
@@ -25,7 +25,7 @@ export function StuffPage() {
   const navigate = useNavigate()
   const [remembered, setTab] = useRemembered<Tab>('stuff.tab', 'buy')
   const tab: Tab = (params.get('tab') as Tab) || remembered
-  const [rememberedKind, setHaveKind] = useRemembered<HaveKind>('stuff.haveKind', 'tool')
+  const [rememberedKind, setHaveKind] = useRemembered<HaveKind>('stuff.haveKind', 'all')
   // A link from Save names the kind just saved, so the new item is on screen.
   const haveKind: HaveKind = (params.get('kind') as HaveKind) || rememberedKind
   const [cat, setCat] = useRemembered<string>('stuff.cat', 'all')
@@ -47,29 +47,32 @@ export function StuffPage() {
   const maybe = allLines.filter((l) => l.maybe && hit(l.name))
   const lines = allLines.filter((l) => !l.maybe && hit(l.name))
   const total = shoppingTotal(lines)
-  // Drill-down keys: vehicle (or 'general') and job (or 'none').
-  const level = { v: params.get('v') ?? '', job: params.get('job') ?? '' }
+  // Anya 18 Dec: one scrolling list. Filter chips (All · each vehicle · General), grouped by vehicle, then by job.
+  const vf = params.get('v') ?? ''
+  const later = vf === 'later'
   const vKey = (l: Line) => { const id = l.job ? l.job.vehicleId : l.item?.vehicleId; return id && vehicles.some((v) => v.id === id) ? id : 'general' }
   const jKey = (l: Line) => l.job?.id ?? 'none'
-  const vehicleLabel = (k: string) => (k === 'general' ? 'General' : vehicles.find((v) => v.id === k)?.nickname ?? 'Vehicle')
-  const vehicleRows = [...vehicles.map((v) => ({ key: v.id, label: v.nickname, icon: kindIcon[v.kind] })), { key: 'general', label: tr('General'), icon: 'toolbox' as const }]
-    .map((r) => { const ls = lines.filter((l) => vKey(l) === r.key); return { ...r, lines: ls, jobs: new Set(ls.filter((l) => l.job).map(jKey)).size } }).filter((r) => r.lines.length)
-  const inVehicle = lines.filter((l) => vKey(l) === level.v)
-  const jobRows = [...new Set(inVehicle.map(jKey))].map((k) => ({ key: k, label: k === 'none' ? 'Not for a job' : inVehicle.find((l) => jKey(l) === k)!.job!.title, lines: inVehicle.filter((l) => jKey(l) === k) }))
-    .sort((a, b) => (a.key === 'none' ? 1 : b.key === 'none' ? -1 : a.label.localeCompare(b.label)))
-  const searching = !!needle && level.v !== 'later'
-  const shown = searching ? lines : inVehicle.filter((l) => jKey(l) === level.job)
-  const jobLabel = level.job === 'none' ? `${vehicleLabel(level.v)}: not for a job` : shown[0]?.job?.title ?? 'Job'
+  const vehicleRows = [...vehicles.map((v) => ({ key: v.id, label: v.nickname })), { key: 'general', label: tr('General') }]
+    .map((r) => ({ ...r, lines: lines.filter((l) => vKey(l) === r.key) })).filter((r) => r.lines.length)
+  const filter = vf && !later && vehicleRows.some((r) => r.key === vf) ? vf : 'all'
+  const setFilter = (k: string) => navigate(k === 'all' ? '/stuff?tab=buy' : `/stuff?tab=buy&v=${k}`, { replace: true })
+  const groups = vehicleRows.filter((r) => filter === 'all' || r.key === filter).map((r) => ({
+    ...r,
+    jobs: [...new Set(r.lines.map(jKey))].map((k) => ({ key: k, label: k === 'none' ? tr('Not for a job') : r.lines.find((l) => jKey(l) === k)!.job!.title, lines: r.lines.filter((l) => jKey(l) === k) }))
+      .sort((a, b) => (a.key === 'none' ? 1 : b.key === 'none' ? -1 : a.label.localeCompare(b.label))),
+  }))
+  const searching = !!needle && !later
   const sumText = (ls: Line[]) => (ls.length && ls.every((l) => l.price == null) ? '' : gbp(ls.reduce((s, l) => s + (l.price ?? 0) * l.qty, 0)))
   const unpriced = lines.filter((l) => l.price == null).length
 
   // ---- Have: Tools (lent-out first, category filter) or Materials (by vehicle they fit, then Any vehicle).
   const owned = tools.filter((t) => t.state === 'owned')
-  const haveTools = owned.filter((t) => kindOf(t) === 'tool' && (cat === 'all' || t.categoryId === cat) && hit(t.name))
-    .sort((a, b) => (a.lentTo ? 0 : 1) - (b.lentTo ? 0 : 1) || a.name.localeCompare(b.name))
-  const haveMats = owned.filter((t) => kindOf(t) === 'material' && hit(t.name)).sort((a, b) => a.name.localeCompare(b.name))
-  const matGroups = [...vehicles.filter((v) => haveMats.some((t) => t.vehicleId === v.id)).map((v) => ({ label: `Fits ${v.nickname}`, items: haveMats.filter((t) => t.vehicleId === v.id) })),
-    { label: tr('Any vehicle'), items: haveMats.filter((t) => !t.vehicleId || !vehicles.some((v) => v.id === t.vehicleId)) }].filter((g) => g.items.length)
+  // Anya 18 Dec: Owned is one A to Z list with sticky letters. Kind chips narrow it; categories only for tools.
+  const haveItems = owned.filter((t) => (haveKind === 'all' || kindOf(t) === haveKind) && (haveKind !== 'tool' || cat === 'all' || t.categoryId === cat) && hit(t.name))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
+  const letterOf = (n: string) => { const c = n.trim().charAt(0).toLocaleUpperCase(); return /\p{L}/u.test(c) ? c : '#' }
+  const letters = [...new Set(haveItems.map((t) => letterOf(t.name)))].map((L) => ({ L, items: haveItems.filter((t) => letterOf(t.name) === L) }))
+  const twins = (t: Tool) => owned.filter((x) => similarName(x.name, t.name)).length
   const countsTab = { buy: allLines.filter((l) => !l.maybe).length, have: owned.length }
 
   async function bought(l: Line, paidText: string, amountIn: string) {
@@ -107,6 +110,7 @@ export function StuffPage() {
         {/* Mark (Anya 22:45): a Kit item opens as a sheet; details edit in place. */}
         <button type="button" onClick={() => setItemId(t.id)} className="w-full text-left flex items-center gap-3 min-h-16 py-2">
           {rowBody(t, t.name, [st.text, t.ownedDetail].filter(Boolean).join(' · '), st.tone)}
+          {twins(t) > 1 && <span className="shrink-0 rounded-md bg-base-300 px-2 py-0.5 text-sm font-bold">{tr('{n} of these', { n: twins(t) })}</span>}
           <Icon name="chevron" />
         </button>
       </li>
@@ -115,9 +119,9 @@ export function StuffPage() {
 
   return (
     <>
-      <TopBar title={tr('Kit')} search={false} back={tab === 'buy' && level.v ? (level.job ? `/stuff?tab=buy&v=${level.v}` : '/stuff?tab=buy') : undefined} add={{ to: `/stuff/new?state=${tab === 'buy' ? 'wishlist' : 'owned'}&kind=${tab === 'have' ? haveKind : 'tool'}`, label: tr('Add') }} />
+      <TopBar title={tr('Kit')} search={false} back={tab === 'buy' && later ? '/stuff?tab=buy' : undefined} add={{ to: `/stuff/new?state=${tab === 'buy' ? 'wishlist' : 'owned'}&kind=${tab === 'have' && haveKind !== 'all' ? haveKind : 'tool'}`, label: tr('Add') }} />
       <Tabs label={tr('Show')} value={tab} onChange={pick} options={[{ value: 'buy', label: tr('Shopping'), count: countsTab.buy }, { value: 'have', label: tr('Owned'), count: countsTab.have }]} />
-      {tab === 'have' && <FilterChips label={tr('Kind')} value={haveKind} onChange={(k) => { setHaveKind(k); if (params.get('kind')) navigate(`/stuff?tab=${tab}`, { replace: true }) }} options={[{ value: 'tool', label: tr('Tools') }, { value: 'material', label: tr('Materials') }]} />}
+      {tab === 'have' && <FilterChips label={tr('Kind')} value={haveKind} onChange={(k) => { setHaveKind(k); if (params.get('kind')) navigate(`/stuff?tab=${tab}`, { replace: true }) }} options={[{ value: 'all', label: tr('All') }, { value: 'tool', label: tr('Tools') }, { value: 'material', label: tr('Materials') }]} />}
       <div className={`px-4 mb-3 grid gap-2 ${tab === 'have' && haveKind === 'tool' ? 'grid-cols-[1fr_auto]' : ''}`}>
         <label className="input w-full flex items-center gap-2 min-h-12">
           <Icon name="search" /><span className="sr-only">{tr('Search stuff')}</span>
@@ -135,7 +139,7 @@ export function StuffPage() {
 
       {tab === 'buy' && (
         <>
-          {!level.v && (
+          {!later && (
             <div className="card bg-base-200 mx-4 mb-3 p-4 flex-row items-center gap-3">
               {/* QA CH16/AN12: same label and figure as Spending; AN10: no off-theme amber tile. */}
               <span className="flex-1">
@@ -146,32 +150,18 @@ export function StuffPage() {
             </div>
           )}
           {lines.length === 0 && <EmptyState title={searching ? tr("Nothing matches") : tr("Nothing to get")} text={tr('Things you need go here, from jobs, Running low, or added by hand.')} />}
-          {/* Kit 22:12: one level per screen. Vehicles (and General), then a vehicle's jobs, then the items. Search lists items straight away. */}
-          {!searching && !level.v && vehicleRows.length > 0 && (
-            <ul className="card bg-base-200 mx-4 px-4 divide-y divide-neutral mb-4">
-              {vehicleRows.map((r) => (
-                <li key={r.key}>
-                  <Link to={`/stuff?tab=buy&v=${r.key}`} className="flex items-center gap-3 min-h-16 py-2">
-                    <IconTile name={r.icon} tint={r.key === 'general' ? 'grey' : 'blue'} />
-                    <span className="flex-1 min-w-0"><span className="block font-bold">{r.label}</span><span className="block text-sm text-muted">{plural(r.lines.length, 'thing')}{/* Anya 22:12 #2: never item names in a summary row. */}{r.jobs ? ` · ${plural(r.jobs, 'job')}` : ''}{sumText(r.lines) && <> · <span className="tabular">{sumText(r.lines)}</span></>}</span></span>
-                    <Icon name="chevron" />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-          {!searching && !level.v && maybe.length > 0 && (
+          {!searching && !later && filter === 'all' && maybe.length > 0 && (
             <ul className="card bg-base-200 mx-4 px-4 mb-4">
               <li>
                 <Link to="/stuff?tab=buy&v=later" className="flex items-center gap-3 min-h-16 py-2">
                   <IconTile name="schedule" tint="grey" />
-                  <span className="flex-1 min-w-0"><span className="block font-bold">{tr('Maybe someday')}</span><span className="block text-sm text-muted">{plural(maybe.length, 'thing')}{' '}{tr('· not on Shopping')}</span></span>
+                  <span className="flex-1 min-w-0"><span className="block font-bold">{tr('Maybe someday')}</span><span className="block text-sm text-muted">{tr('{n} things', { n: maybe.length })}{' '}{tr('· not on Shopping')}</span></span>
                   <Icon name="chevron" />
                 </Link>
               </li>
             </ul>
           )}
-          {!searching && level.v === 'later' && (
+          {!searching && later && (
             <>
               <h2 className="text-xl font-bold px-4 mb-1">{tr('Maybe someday')}</h2>
               <FilterChips label={tr('Kind')} value={maybeKind} onChange={setMaybeKind} options={[{ value: 'all', label: tr('All') }, { value: 'tool', label: tr('Tools') }, { value: 'material', label: tr('Materials') }]} />
@@ -187,55 +177,44 @@ export function StuffPage() {
               </ul>
             </>
           )}
-          {!searching && level.v && level.v !== 'later' && !level.job && (
-            <>
-              <h2 className="text-xl font-bold px-4 mb-2">{vehicleLabel(level.v)} <span className="tabular text-muted font-normal">{sumText(inVehicle)}</span></h2>
-              <p className="px-4 mb-2"><Link className="link" to={level.v === 'general' ? '/garage/general' : `/garage/${level.v}`}>{tr('Open the')}{' '}{vehicleLabel(level.v)} board</Link></p>
-              <ul className="card bg-base-200 mx-4 px-4 divide-y divide-neutral mb-4">
-                {jobRows.map((r) => (
-                  <li key={r.key}>
-                    <Link to={`/stuff?tab=buy&v=${level.v}&job=${r.key}`} className="flex items-center gap-3 min-h-16 py-2">
-                      {/* QA CH20: the total sits under the name, so long job names keep their width at large text. Impeccable: no same-icon tiles. */}
-                      <span className="flex-1 min-w-0"><span className="block font-bold">{r.label}</span><span className="block text-sm text-muted">{plural(r.lines.length, 'thing')}{sumText(r.lines) && <> · <span className="tabular">{sumText(r.lines)}</span></>}</span></span>
-                      <Icon name="chevron" />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </>
+          {!later && !searching && vehicleRows.length > 1 && (
+            <FilterChips label={tr('Show')} value={filter} onChange={setFilter} options={[{ value: 'all', label: tr('All') }, ...vehicleRows.map((r) => ({ value: r.key, label: r.label }))]} />
           )}
-          {(searching || (level.v && level.job)) && (
-            <>
-              {!searching && <h2 className="text-xl font-bold px-4 mb-2">{jobLabel} <span className="tabular text-muted font-normal">{sumText(shown)}</span></h2>}
-              {shown.length > 0 && (
-                <ul className="card bg-base-200 mx-4 px-4 divide-y divide-neutral mb-4">
-                  {shown.map((l) => (
-                    <li key={l.key}>
-                      <button type="button" className="w-full flex items-center gap-3 min-h-16 py-2 text-left"
-                        onClick={() => setSheet({ line: l, paid: l.price != null ? String(Number((l.price * l.qty).toFixed(2))) : '', amount: l.short != null ? String(l.short) : l.item && tracked(l.item) ? String(l.qty) : '' })}>
-                        {rowBody(l.item, l.name, needle ? l.sub : l.sub.replace(/^For [^·]*(· )?/, '') || 'Need to get', 'buy', l.price, l.qty)}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {!searching && level.job && level.job !== 'none' && <p className="px-4 mb-4"><Link className="link" to={`/jobs/${level.job}?tab=ready`}>{tr('Open the job')}</Link></p>}
-            </>
-          )}
+          {!later && groups.map((g) => (
+            <section key={g.key} aria-labelledby={`kv-${g.key}`} className="mb-4">
+              {/* Sticky headers sit under the top bar (64 px). */}
+              <h2 id={`kv-${g.key}`} className="sticky top-16 z-[5] bg-base-100 px-4 py-2 flex items-baseline gap-2 text-xl font-bold">
+                <span className="flex-1 min-w-0 truncate">{g.label}</span><span className="tabular text-muted font-normal text-base">{sumText(g.lines)}</span>
+              </h2>
+              {g.jobs.map((j) => (
+                <div key={j.key} className="mb-3">
+                  <h3 className="flex items-center gap-2 px-4 min-h-11">
+                    <span className="flex-1 min-w-0 font-bold text-muted">{j.label}{sumText(j.lines) && <span className="tabular font-normal"> · {sumText(j.lines)}</span>}</span>
+                    {j.key !== 'none' && <Link to={`/jobs/${j.key}?tab=ready`} className="btn btn-ghost btn-sm min-h-11" aria-label={tr('Open the job')}><Icon name="chevron" /></Link>}
+                  </h3>
+                  <ul className="card bg-base-200 mx-4 px-4 divide-y divide-neutral">
+                    {j.lines.map((l) => (
+                      <li key={l.key}>
+                        <button type="button" className="w-full flex items-center gap-3 min-h-16 py-2 text-left"
+                          onClick={() => setSheet({ line: l, paid: l.price != null ? String(Number((l.price * l.qty).toFixed(2))) : '', amount: l.short != null ? String(l.short) : l.item && tracked(l.item) ? String(l.qty) : '' })}>
+                          {rowBody(l.item, l.name, l.sub.replace(/^For [^·]*(· )?/, '') || tr('Need to get'), 'buy', l.price, l.qty)}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </section>
+          ))}
         </>
       )}
 
-      {tab === 'have' && haveKind === 'tool' && (
-        haveTools.length === 0
-          ? <EmptyState title={needle ? tr("Nothing matches") : tr("No tools yet")} text={tr('Add the tools you have, and where they live.')} />
-          : <ul className="card bg-base-200 mx-4 px-4 divide-y divide-neutral mb-4">{haveTools.map(haveRow)}</ul>
-      )}
-      {tab === 'have' && haveKind === 'material' && (
-        matGroups.length === 0
-          ? <EmptyState title={needle ? tr("Nothing matches") : tr("No materials yet")} text={tr('Oil, filters, sprays, cable ties. Amounts are optional; rough is fine.')} />
-          : matGroups.map((g) => (
-            <section key={g.label} aria-label={g.label} className="mb-3">
-              <h2 className="section-label px-4 mb-1">{g.label}</h2>
+      {tab === 'have' && (
+        haveItems.length === 0
+          ? <EmptyState title={needle ? tr("Nothing matches") : haveKind === 'material' ? tr("No materials yet") : tr("No tools yet")} text={haveKind === 'material' ? tr('Oil, filters, sprays, cable ties. Amounts are optional; rough is fine.') : tr('Add the tools you have, and where they live.')} />
+          : letters.map((g) => (
+            <section key={g.L} aria-label={g.L} className="mb-2">
+              <h2 className="sticky top-16 z-[5] bg-base-100 px-4 py-1 section-label">{g.L}</h2>
               <ul className="card bg-base-200 mx-4 px-4 divide-y divide-neutral">{g.items.map(haveRow)}</ul>
             </section>
           ))
@@ -299,4 +278,3 @@ export function StuffPage() {
  * Lent tools are never put here (rule 5).
  */
 
-const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`

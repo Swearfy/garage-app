@@ -16,6 +16,7 @@ import { ServiceHistory } from '../components/ServiceHistory'
 import { locale } from '../i18n'
 import { tr } from '../i18n'
 import { UnitChangeSheet } from '../components/UnitChangeSheet'
+import { PhotoSheet, FigureSheet, RoadStatus } from '../components/VehicleSheets'
 
 
 export function VehiclePage() {
@@ -25,6 +26,8 @@ export function VehiclePage() {
   const [reading, setReading] = useState('')
   const [saved, setSaved] = useState('')
   const [unitOpen, setUnitOpen] = useState(false) // Mark: miles ↔ km
+  const [photoOpen, setPhotoOpen] = useState(false)
+  const [fig, setFig] = useState<[string, string, string] | null>(null)
   const [lowerCheck, setLowerCheck] = useState(false)
   const [editing, setEditing] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -67,12 +70,13 @@ export function VehiclePage() {
     <>
       {/* Anya 22:45: no Edit page link; change things where you see them. ⋯ holds the rest. */}
       <TopBar parent title={tr('Garage')} back="/" search={false} action={<MoreMenu title={v.nickname} actions={[
-        { label: v.photoId ? tr('Change photo') : tr('Add a photo'), onClick: () => navigate(`/garage/${v.id}/edit`) },
+        { label: v.photoId ? tr('Change photo') : tr('Add a photo'), onClick: () => setPhotoOpen(true) },
         { label: v.unit === 'mi' ? tr('Change to km') : tr('Change to miles'), onClick: () => setUnitOpen(true) },
-        { label: tr('Quick look figures and off the road'), onClick: () => navigate(`/garage/${v.id}/edit`) },
         { label: tr('Delete this vehicle'), onClick: () => setConfirmDelete(true) },
       ]} />} />
       <UnitChangeSheet v={v} open={unitOpen} onClose={() => setUnitOpen(false)} />
+      <PhotoSheet v={v} open={photoOpen} onClose={() => setPhotoOpen(false)} />
+      <FigureSheet v={v} k={fig?.[0] ?? null} label={fig?.[1] ?? ''} placeholder={fig?.[2] ?? ''} onClose={() => setFig(null)} />
       <div className="px-4">
         <h1 className="text-[26px] leading-tight font-bold">
           <InlineText quiet label={tr('Vehicle name')} value={v.nickname} onSave={(x) => { if (x) return save({ nickname: x }) }} inputClass="text-[26px] font-bold" />
@@ -85,6 +89,7 @@ export function VehiclePage() {
         <span className="block min-w-0">
           {/* QA AN7/CH20: one line "reg · mileage · Update"; the model lives in Specs. A wrap carries the dot with the next item. */}
           <span className="flex flex-wrap items-center gap-x-2">
+            <RoadStatus v={v} />
             {v.reg && <span className="whitespace-nowrap">{v.reg}</span>}
             <span className="inline-flex items-center gap-2 whitespace-nowrap">
             {v.reg && <span aria-hidden="true">·</span>}
@@ -128,9 +133,12 @@ export function VehiclePage() {
             <h2 id="ql-h" className="section-label pt-2">{tr('Quick look')}</h2>
             {quickLookKeys.map(([k, label]) => {
               const f = v.specs?.[k]
-              return f?.value
-                ? <PropRow key={k} label={label} value={f.value} confirmed={f.confirmed} />
-                : <PropRow key={k} label={label} value={<span className="text-muted font-normal">{tr('Not added')}</span>} />
+              return (
+                <button key={k} type="button" className="block w-full text-left rounded-[10px] hover:bg-base-300/40" onClick={() => setFig([k, label, ''])} aria-label={`${label}: ${f?.value ?? tr('Not added')}`}>
+                  {f?.value ? <PropRow label={label} value={f.value} confirmed={f.confirmed} />
+                    : <PropRow label={label} value={<span className="text-primary font-bold">{tr('Add')}</span>} />}
+                </button>
+              )
             })}
             <p className="text-sm text-muted py-2">{tr('"Not confirmed" means it isn\'t from the maker yet. Where each figure comes from is on the torque and fluids sheet. If a sticker on the vehicle says something different, the sticker wins.')}</p>
           </section>
@@ -140,7 +148,7 @@ export function VehiclePage() {
           <section aria-labelledby="det-h" className="bg-base-200 rounded-[20px] mx-4 mb-4 px-4 py-2">
             <h2 id="det-h" className="section-label pt-2">{tr('Details')}</h2>
             {/* Anya 22:45: each detail edits in place; Undo in the toast is the way back. */}
-            {([['reg', 'Registration'], ['make', 'Make'], ['model', 'Model'], ['fuel', 'Fuel'], ['engineCode', 'Engine code']] as const).map(([k, label]) => (
+            {([['reg', tr('Registration')], ['make', tr('Make')], ['model', tr('Model')], ['fuel', tr('Fuel')], ['engineCode', tr('Engine code')]] as const).map(([k, label]) => (
               <PropRow key={k} label={label} value={<InlineText label={label} placeholder={tr('Not added')} value={v[k]} onSave={(x) => save({ [k]: x || undefined })} />} />
             ))}
             <PropRow label={tr('Year')} value={<InlineText label={tr('Year')} placeholder={tr('Not added')} value={v.year ? String(v.year) : ''} onSave={(x) => { const n = Number(x); if (!x || (n > 1885 && n < 2100)) return save({ year: x ? n : undefined }) }} />} />

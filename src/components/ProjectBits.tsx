@@ -6,14 +6,15 @@ import { needsOf } from '../lib/stuff'
 import { tr, trv } from '../i18n'
 
 /** Progress bar with words beside it ("3 of 10 jobs"). Colour is never the only signal. */
-export function ProgressBar({ done, total, label }: { done: number; total: number; label: string }) {
+/** Steps progress (the label prop is kept for callers; the text is always steps). */
+export function ProgressBar({ done, total }: { done: number; total: number; label?: string }) {
   const pct = total ? Math.round((done / total) * 100) : 0
   return (
     <div className="flex items-center gap-3">
-      <span className="flex-1 h-2.5 rounded-[3px] bg-base-300 overflow-hidden" role="img" aria-label={`${done} of ${total} ${label}`}>
+      <span className="flex-1 h-2.5 rounded-[3px] bg-base-300 overflow-hidden" role="img" aria-label={tr('{done} of {n} steps', { done, n: total })}>
         <span className="block h-full rounded-[3px] bg-primary" style={{ width: `${pct}%` }} />
       </span>
-      <span className="text-sm text-muted tabular whitespace-nowrap">{done} of {total} {label}</span>
+      <span className="text-sm text-muted tabular whitespace-nowrap">{tr('{done} of {n} steps', { done, n: total })}</span>
     </div>
   )
 }

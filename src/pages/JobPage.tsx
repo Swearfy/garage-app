@@ -95,7 +95,7 @@ export function JobPage() {
         </p>
         {(stageCount > 1) && (
           <p className="text-muted mb-2">
-            {stageCount > 1 && (info ? `Stage ${info.stageNo} of ${stageCount}` : firstEmptyStage(j) ? `Stage ${firstEmptyStage(j)!.stage!.name} has no steps yet` : `All ${stageCount} stages done`)}
+            {stageCount > 1 && (info ? tr('Stage {n} of {total}', { n: info.stageNo, total: stageCount }) : firstEmptyStage(j) ? tr('Stage {x} has no steps yet', { x: firstEmptyStage(j)!.stage!.name }) : tr('All {n} stages done', { n: stageCount }))}
           </p>
         )}
         {j.status === 'Paused' && <p className="mb-2"><b>{tr('Paused')}</b>{j.pausedReason ? `: ${j.pausedReason}` : ''}</p>}
@@ -106,7 +106,7 @@ export function JobPage() {
 
       <UsedPrompt job={j} />
       {nextStep && j.status !== 'Done' && (
-        <NextCard label={tr('Next step')} title={<span className="flex items-center gap-3"><IconTile name="build" tint="amber" size={48} />{nextStep.text}</span>} detail={info && info.stageCount > 1 ? `${info.stage?.name ?? 'Other steps'} · step ${info.stepNo} of ${info.stepCount}` : `Step ${doneSteps + 1} of ${j.steps.length}`}
+        <NextCard label={tr('Next step')} title={<span className="flex items-center gap-3"><IconTile name="build" tint="amber" size={48} />{nextStep.text}</span>} detail={info && info.stageCount > 1 ? tr('{x} · step {n} of {total}', { x: info.stage?.name ?? tr('Other steps'), n: info.stepNo, total: info.stepCount }) : tr('Step {n} of {total}', { n: doneSteps + 1, total: j.steps.length })}
           action={/* One accent button per screen (AN4): Start leads until the job is under way, then this one does. */
             <button className={`btn ${['Idea', 'Planned', 'Waiting for tools or parts', 'Paused'].includes(j.status) ? 'btn-tonal' : 'btn-primary'}`} onClick={() => toggleStep(nextStep.id)}><Icon name="check" />{tr('Done, next step')}</button>} />
       )}
@@ -116,7 +116,7 @@ export function JobPage() {
       )}
 
       <Tabs label={tr('Job sections')} value={tab} onChange={pickTab} options={[
-        { value: 'steps', label: j.steps.length ? `Steps ${doneSteps}/${j.steps.length}` : 'Steps' },
+        { value: 'steps', label: j.steps.length ? tr('Steps {done}/{n}', { done: doneSteps, n: j.steps.length }) : tr('Steps') },
         { value: 'ready', label: tr('Kit'), count: needsCount(j, tools) },
         { value: 'photos', label: tr('Photos'), count: photos?.length ?? 0 },
       ]} />

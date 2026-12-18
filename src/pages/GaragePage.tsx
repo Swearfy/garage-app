@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import { Link } from 'react-router'
+import { NewVehicleSheet } from '../components/VehicleSheets'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, gbp } from '../db'
 import { TopBar } from '../components/ui'
@@ -21,6 +23,7 @@ const kinds = [
 ]
 
 export function GaragePage() {
+  const [adding, setAdding] = useState(false)
   const vehicles = useLiveQuery(() => db.vehicles.filter((v) => !v.archived).sortBy('nickname'), [])
   const dueCount = useLiveQuery(async () => (await loadDue()).filter((x) => x.due.state === 'overdue' || x.due.state === 'soon').length, [])
   const month = useLiveQuery(async () => {
@@ -43,7 +46,7 @@ export function GaragePage() {
         <section aria-labelledby="welcome-h" className="mx-4 mb-3 p-4 rounded-[20px] bg-base-200">
           <h2 id="welcome-h" className="text-xl font-bold mb-1">{tr('Welcome to your garage')}</h2>
           <p className="mb-4">{tr('Add a car, van or motorbike. Add a photo and the key figures you check most.')}</p>
-          <Link to="/garage/new" className="btn btn-primary w-full min-h-12">{tr('Add your first vehicle')}</Link>
+          <button type="button" className="btn btn-primary w-full min-h-12" onClick={() => setAdding(true)}>{tr('Add your first vehicle')}</button>
           <button type="button" className="btn btn-text px-0 min-h-11 mt-3" onClick={enterDemo}>{tr('Try the demo')}</button>
           <p className="text-sm text-muted">{tr('Made-up vehicles, jobs and kit in a separate space. Exit any time; your own data is never touched.')}</p>
           {hasPersonal && <Link to="/import" className="btn btn-text px-0 min-h-11 mt-2">{tr('Bring in my notes')}</Link>}
@@ -73,11 +76,12 @@ export function GaragePage() {
           </li>
         )}
         {!!vehicles?.length && <li>
-          <Link to="/garage/new" className="flex items-center justify-center gap-2 min-h-16 rounded-[20px] border-2 border-dashed border-neutral text-muted font-bold">
+          <button type="button" onClick={() => setAdding(true)} className="w-full flex items-center justify-center gap-2 min-h-16 rounded-[20px] border-2 border-dashed border-neutral text-muted font-bold">
             <Icon name="add" />{tr('Add a vehicle')}
-          </Link>
+          </button>
         </li>}
       </ul>
+      <NewVehicleSheet open={adding} onClose={() => setAdding(false)} />
     </>
   )
 }

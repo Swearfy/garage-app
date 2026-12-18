@@ -15,6 +15,7 @@ import bike from '@material-symbols/svg-400/rounded/two_wheeler.svg?url'
 import van from '@material-symbols/svg-400/rounded/airport_shuttle.svg?url'
 import chevron from '@material-symbols/svg-400/rounded/chevron_right.svg?url'
 import copy from '@material-symbols/svg-400/rounded/content_copy.svg?url'
+import image from '@material-symbols/svg-400/rounded/image.svg?url'
 import camera from '@material-symbols/svg-400/rounded/photo_camera.svg?url'
 import close from '@material-symbols/svg-400/rounded/close.svg?url'
 import edit from '@material-symbols/svg-400/rounded/edit.svg?url'
@@ -65,7 +66,7 @@ const icons = { close, edit, more, grip, trash, tune, bellOff,
   layers, schedule, toolbox, taskAlt, storefront,
   search, print,
   home, homeFill, garage, garageFill, build, buildFill, handyman, handymanFill,
-  settings, add, arrowBack, car, bike, van, chevron, copy, cart, camera,
+  settings, add, arrowBack, car, bike, van, chevron, copy, cart, camera, image,
   bell, bellFill, folder, folderFill, payments, paymentsFill, check, snooze, event,
   cartFill, note, gauge, drop, motTick, shield, receipt, chainLink, tyre, pause, speed,
 }
