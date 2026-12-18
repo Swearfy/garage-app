@@ -1,11 +1,15 @@
 import { db } from '../db'
 import { buyLines } from './stuff'
+import { convert, loadRates, type Rates } from './currency'
+import { currency as settingsCurrency, type Currency } from '../i18n'
 
 /** Mark F1: everything money-related, worked out from what's already saved. Nothing is guessed. */
 export type SpendKind = 'Tools' | 'Parts' | 'Garage work' | 'Bills'
 export const spendKinds: SpendKind[] = ['Tools', 'Parts', 'Garage work', 'Bills']
 
-export interface Spend { id: string; kind: SpendKind; day: string; amount: number; label: string; vehicleId?: string; projectId?: string; link: string }
+export interface Spend { id: string; kind: SpendKind; day: string; amount: number; label: string; vehicleId?: string; projectId?: string; link: string
+  /** Mao: set when it was paid in another currency than Settings. `amount` is already converted; this is what was paid. */
+  orig?: { amount: number; cur: Currency } }
 export interface Bill { id: string; label: string; vehicleId?: string; amount: number; payment: 'monthly' | 'one-off'; from: string /* YYYY-MM it started counting */; to?: string /* last YYYY-MM it counts (vehicle on SORN) */ }
 export interface ToBuy { id: string; label: string; price?: number; link: string; vehicleId?: string }
 
@@ -57,8 +61,23 @@ export async function loadSpending() {
     link: l.item ? '/stuff?tab=buy' : l.job ? `/jobs/${l.job.id}` : '/stuff?tab=buy', vehicleId: l.job?.vehicleId ?? l.item?.vehicleId,
   }))
 
+  // Mao: totals are in the Settings currency. Each vehicle has its own; items with no vehicle use Settings. No rate = counted as is, and flagged.
+  const { rates } = await loadRates()
+  const curOf = new Map(vehicles.map((v) => [v.id, v.currency ?? settingsCurrency]))
+  let unconverted = 0
+  const conv = (n: number, vehicleId?: string): { n: number; orig?: { amount: number; cur: Currency } } => {
+    const cur = (vehicleId && curOf.get(vehicleId)) || settingsCurrency
+    if (cur === settingsCurrency) return { n }
+    const c = convert(n, cur, rates)
+    if (c == null) { unconverted++; return { n } }
+    return { n: c, orig: { amount: n, cur } }
+  }
+  for (const s of spends) { const c = conv(s.amount, s.vehicleId); s.amount = c.n; s.orig = c.orig }
+  for (const b of bills) b.amount = conv(b.amount, b.vehicleId).n
+  for (const t of toBuy) if (t.price != null) t.price = conv(t.price, t.vehicleId).n
+
   const budget = (await db.settings.get('monthlyBudget'))?.value as number | undefined
-  return { spends, bills, toBuy, noPrice, budget }
+  return { spends, bills, toBuy, noPrice, budget, unconverted, rates: rates satisfies Rates }
 }
 
 export const setBudget = (n?: number) => (n == null ? db.settings.delete('monthlyBudget') : db.settings.put({ key: 'monthlyBudget', value: n }))

@@ -2,7 +2,7 @@ import { dbName } from './lib/demoMode'
 import Dexie, { type EntityTable } from 'dexie'
 import { plainSource, type Manual, type SpecRow } from './lib/specSheet'
 import type { Reminder } from './lib/reminders'
-import { money, tr, trv } from './i18n'
+import { money, tr, trv, type Currency } from './i18n'
 
 export type DistanceUnit = 'mi' | 'km'
 export type ToolState = 'owned' | 'wishlist'
@@ -61,6 +61,8 @@ export interface Vehicle {
   firstRegistered?: string; unit: DistanceUnit; mileage?: number; mileageAt?: string
   notes?: string; archived: boolean; createdAt: string; updatedAt: string
   photoId?: string
+  /** Mao: the currency this vehicle's costs are in. Empty = the Settings money. */
+  currency?: Currency
   specs?: Partial<Record<QuickLookKey, Fact>>
   /** Fran: off the road (laid up). sorn = declared SORN, so MOT and tax don't apply. Pauses reminders. */
   laidUp?: { since: string; sorn?: boolean }
