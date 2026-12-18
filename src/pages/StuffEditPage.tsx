@@ -5,6 +5,7 @@ import { db, gbp, newId, now, today, type StuffKind, type Tool, type ToolState }
 import { TopBar, Field, ConfirmDialog } from '../components/ui'
 import { Icon } from '../components/Icon'
 import { kindOf, kindWord, linkOf, lookOf, matchStuff, mergeItems, priceOf, shopOf, statusOf, toneClass } from '../lib/stuff'
+import { similarName } from '../lib/dupes'
 import { IconTile } from '../components/IconTile'
 import { tr } from '../i18n'
 import { useDiscardGuard } from '../lib/discardGuard'
@@ -141,6 +142,7 @@ export function StuffEditPage() {
   const q = encodeURIComponent(f.name.trim())
   // Duplicates with other names (rule 9): offer the close match before adding a second one.
   const didYouMean = f.name.trim().length > 2 ? matchStuff(allTools ?? [], f.name).find((t) => t.id !== id) : undefined
+  const twin = f.name.trim().length > 1 ? (allTools ?? []).find((t) => t.id !== id && similarName(t.name, f.name)) : undefined
   const words = kindWord[f.kind].toLowerCase()
   return (
     <>
@@ -149,7 +151,10 @@ export function StuffEditPage() {
         {guard.dialog}
         <Field label={tr('Name')}><input className="input w-full" required value={f.name} onChange={set('name')} placeholder={tr('e.g. Torque wrench 40–200 Nm')} /></Field>
 
-        {!id && didYouMean && (
+        {!id && twin && (
+          <p role="status" className="rounded-xl bg-base-300 p-3 -mt-3 mb-5">{tr('You already have {x}.', { x: `${twin.name} (${statusOf(twin).text})` })} <Link className="link font-bold" to={`/stuff/${twin.id}`}>{tr('Open that one')}</Link>. {tr('Saving adds another.')}</p>
+        )}
+        {!id && !twin && didYouMean && (
           <p role="status" className="rounded-xl bg-base-300 p-3 -mt-3 mb-5">{tr('Did you mean')}{' '}<Link className="link font-bold" to={`/stuff/${didYouMean.id}`}>{didYouMean.name}</Link> ({statusOf(didYouMean).text})?</p>
         )}
         <fieldset className="mb-5">

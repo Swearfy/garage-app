@@ -831,6 +831,7 @@ export const ro: Record<Key, Entry> = {
   "On the road": "În circulație",
   "Laid up": "Garat",
   "You already have {x}.": "Ai deja {x}.",
+  "Saving adds another.": "Dacă salvezi, adaugi încă unul.",
   "Open that one": "Deschide-l pe acela",
   "Add another": "Adaugă încă unul",
   "Add a photo, make, model and figures on the vehicle page afterwards.": "Poza, marca, modelul și cifrele le adaugi apoi pe pagina vehiculului.",

@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, now } from '../db'
 import { blankReminder, kindLabel, soonWindow, type Payment, type Reminder, type ReminderKind } from '../lib/reminders'
@@ -9,6 +9,7 @@ import { newTemplateKey, toMiles, upsertTemplates } from '../lib/remindersTempla
 import { TopBar, Field, ConfirmDialog, NotConfirmed } from '../components/ui'
 import { locale } from '../i18n'
 import { tr } from '../i18n'
+import { similarName } from '../lib/dupes'
 import { useDiscardGuard } from '../lib/discardGuard'
 
 const kinds: ReminderKind[] = ['mot', 'tax', 'insurance', 'service', 'mileage', 'other']
@@ -25,6 +26,7 @@ export function ReminderEditPage() {
   const [r, setR] = useState<Reminder>(() => blankReminder((params.get('kind') as ReminderKind) ?? 'mot', params.get('vehicle') ?? undefined))
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [savedTpl, setSavedTpl] = useState('')
+  const sameVehicle = useLiveQuery(() => db.reminders.toArray(), [])
   useEffect(() => { if (existing) setR(existing) }, [existing])
 
   if (id && existing === undefined) return <TopBar title={tr('Reminder')} back="/reminders" />
@@ -40,6 +42,8 @@ export function ReminderEditPage() {
     (!repeats || r.everyMonths || !r.every) && tr('{n} day before', { n: win.days }),
     repeats && r.every && tr('with {x} to go', { x: `${win.distance.toLocaleString(locale())} ${unit}` }),
   ].filter(Boolean).join(tr(' or ')) }) + (repeats && (r.every || r.everyMonths) ? tr(' (about a fifth of the interval, never more than this)') : '') + '.'
+  // Duplicates are allowed: warn once, saving adds another.
+  const twin = !id && r.title.trim().length > 1 ? sameVehicle?.find((x) => x.vehicleId === r.vehicleId && similarName(x.title, r.title)) : undefined
   const back = r.vehicleId ? `/garage/${r.vehicleId}` : '/reminders'
 
   function setKind(kind: ReminderKind) {
@@ -75,6 +79,7 @@ export function ReminderEditPage() {
             {vehicles?.map((x) => <option key={x.id} value={x.id}>{x.nickname}</option>)}
           </select>
         </Field>
+        {twin && <p role="status" className="rounded-xl bg-base-300 p-3 mb-5">{tr('You already have {x}.', { x: twin.title })} <Link className="link font-bold" to={`/reminders/${twin.id}`}>{tr('Open that one')}</Link>. {tr('Saving adds another.')}</p>}
         <Field label={tr('Name')} hint={isService ? tr("e.g. Oil and filter.") : undefined}>
           <input className="input w-full" required value={r.title} onChange={(e) => set({ title: e.target.value })} />
         </Field>

@@ -830,6 +830,7 @@ export const en = {
   "On the road": "On the road",
   "Laid up": "Laid up",
   "You already have {x}.": "You already have {x}.",
+  "Saving adds another.": "Saving adds another.",
   "Open that one": "Open that one",
   "Add another": "Add another",
   "Add a photo, make, model and figures on the vehicle page afterwards.": "Add a photo, make, model and figures on the vehicle page afterwards.",
