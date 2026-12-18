@@ -4,7 +4,7 @@ import { tr } from '../i18n'
 
 /**
  * Mao: demo data. Made-up vehicles, jobs, Kit and reminders so anyone can try the app.
- * Every demo row has an id starting "demo-", so clearing removes exactly those and never touches real data.
+ * Only ever loaded into the separate demo database (see demoMode.ts), never into real data.
  * Nothing here comes from the owner's own notes (those live only in the gitignored src/personal/).
  */
 const D = 'demo-'
@@ -76,7 +76,7 @@ export async function loadDemo(): Promise<void> {
   })
 }
 
-/** Removes only demo rows (ids starting "demo-"). Anything you added yourself stays. */
+/** One-off tidy for the old load/clear demo: removes only demo rows (ids starting "demo-"). Anything you added yourself stays. */
 export async function clearDemo(): Promise<void> {
   await db.transaction('rw', [db.vehicles, db.tools, db.jobs, db.reminders, db.categories, db.spends, db.mileage, db.specRows, db.photos], async () => {
     for (const table of [db.vehicles, db.tools, db.jobs, db.reminders, db.categories, db.spends, db.mileage, db.specRows, db.photos] as const) {

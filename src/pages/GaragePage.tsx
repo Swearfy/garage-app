@@ -7,7 +7,7 @@ import { VehicleRow } from '../components/VehicleRow'
 import { NowCard } from '../components/NowCard'
 import { IconTile } from '../components/IconTile'
 import { boardSummary, GENERAL } from '../lib/board'
-import { loadDemo } from '../lib/demo'
+import { enterDemo } from '../lib/demoMode'
 import { loadDue } from '../lib/reminders'
 import { loadSpending, monthlyBills, sum, thisMonth } from '../lib/spending'
 import { locale } from '../i18n'
@@ -43,8 +43,8 @@ export function GaragePage() {
       <h2 className="section-label px-4 mt-4 mb-2">{tr('Vehicles')}</h2>
       {vehicles?.length === 0 && <>
         <EmptyState title={tr('No vehicles yet')} text={tr('Add a car, van or motorbike. Add a photo and the key figures you check most.')} />
-        <div className="px-4 mb-3"><button className="btn btn-outline w-full" onClick={() => void loadDemo()}>{tr('Try with demo data')}</button>
-          <p className="text-sm text-muted mt-2 text-center">{tr('Made-up vehicles, jobs and kit. Clear them any time in Settings.')}</p></div>
+        <div className="px-4 mb-3"><button className="btn btn-outline w-full" onClick={enterDemo}>{tr('Try the demo')}</button>
+          <p className="text-sm text-muted mt-2 text-center">{tr('Made-up vehicles, jobs and kit in a separate space. Exit any time; your own data is never touched.')}</p></div>
       </>}
       <ul className="px-4 grid grid-cols-[minmax(0,1fr)] gap-3 mb-3">
         {vehicles?.map((v) => <li key={v.id}><VehicleRow v={v} /></li>)}

@@ -1,3 +1,4 @@
+import { dbName } from './lib/demoMode'
 import Dexie, { type EntityTable } from 'dexie'
 import { plainSource, type Manual, type SpecRow } from './lib/specSheet'
 import type { Reminder } from './lib/reminders'
@@ -122,7 +123,7 @@ export interface ExtraSpend {
   createdAt: string; updatedAt: string
 }
 
-export const db = new Dexie('garage') as Dexie & {
+export const db = new Dexie(dbName) as Dexie & {
   categories: EntityTable<Category, 'id'>
   tools: EntityTable<Tool, 'id'>
   vehicles: EntityTable<Vehicle, 'id'>

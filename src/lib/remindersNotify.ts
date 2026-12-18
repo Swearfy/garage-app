@@ -1,3 +1,4 @@
+import { inDemo } from './demoMode'
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import { addDays, loadDue, soonWindow, parseDay, todayDay } from './reminders'
 import { locale } from '../i18n'
@@ -50,6 +51,7 @@ export async function planNotices(): Promise<PlannedNotice[]> {
 
 /** Replace all scheduled notifications with the current plan. Call on launch and after any reminder change. */
 export async function syncNotifications() {
+  if (inDemo) return // demo reminders must never reach the phone
   if (!notificationsAvailable()) return
   try {
     const perm = await LocalNotifications.requestPermissions()
