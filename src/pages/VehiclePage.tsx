@@ -1,3 +1,4 @@
+import { Icon } from '../components/Icon'
 import { OpenLink } from '../components/FormSheet'
 import { useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router'
@@ -72,10 +73,13 @@ export function VehiclePage() {
   return (
     <>
       {/* Anya 22:45: no Edit page link; change things where you see them. ⋯ holds the rest. */}
-      <TopBar parent title={tr('Garage')} back="/" search={false} action={<MoreMenu title={v.nickname} actions={[
-        { label: v.unit === 'mi' ? tr('Change to km') : tr('Change to miles'), onClick: () => setUnitOpen(true) },
-        { label: tr('Delete this vehicle'), onClick: () => setConfirmDelete(true) },
-      ]} />} />
+      <TopBar parent title={tr('Garage')} back="/" search={false} action={<span className="flex items-center gap-2">
+        {/* User (preview comment 18 Dec 21:13): delete as an icon before ⋯. It still asks first. */}
+        <button type="button" className="btn btn-ghost btn-circle" aria-label={tr('Delete this vehicle')} onClick={() => setConfirmDelete(true)}><Icon name="trash" /></button>
+        <MoreMenu title={v.nickname} actions={[
+          { label: v.unit === 'mi' ? tr('Change to km') : tr('Change to miles'), onClick: () => setUnitOpen(true) },
+        ]} />
+      </span>} />
       <UnitChangeSheet v={v} open={unitOpen} onClose={() => setUnitOpen(false)} />
       <PhotoSheet v={v} open={photoOpen} onClose={() => setPhotoOpen(false)} />
       <FigureSheet v={v} k={fig?.[0] ?? null} label={fig?.[1] ?? ''} placeholder={fig?.[2] ?? ''} onClose={() => setFig(null)} />
