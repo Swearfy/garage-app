@@ -1004,4 +1004,5 @@ export const ro: Record<Key, Entry> = {
   "general": "general",
   "tap the name to rename": "atinge numele ca să-l schimbi",
   "{x} goes away. Its jobs, amount, place and notes move to {y}.": "{x} dispare. Lucrările, cantitatea, locul și notițele lui trec la {y}.",
+  "Amounts and restocking": "Cantități și reaprovizionare",
 }

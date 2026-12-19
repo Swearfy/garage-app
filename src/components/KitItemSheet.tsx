@@ -7,6 +7,7 @@ import { InlineText, Sheet, saveWithUndo, showToast } from './inplace'
 import { IconTile } from './IconTile'
 import { Icon } from './Icon'
 import { defaultFate } from './FinishJob'
+import { openForm } from './FormSheet'
 import { fmtDate, tr, trv } from '../i18n'
 
 /**
@@ -152,6 +153,7 @@ export function KitItemSheet({ id, onClose }: { id: string | null; onClose: () =
           <span className="text-sm text-muted">{tr('Notes')}</span>
           <div className="rounded-lg bg-base-300 px-3 py-1"><InlineText multiline label={tr('Notes')} value={t.notes} placeholder={tr('Add a note')} onSave={(v) => save({ notes: v || undefined })} /></div>
         </div>
+        {kind !== 'tool' && <button type="button" className="btn btn-text self-start px-0 min-h-11" onClick={() => { close(); openForm({ kind: 'item', id: t.id }, true) }}><Icon name="tune" />{tr('Amounts and restocking')}</button>}
       </div>
 
       <Sheet open={sheet === 'link'} title={tr('Add to a job or vehicle')} onClose={() => setSheet(null)}>

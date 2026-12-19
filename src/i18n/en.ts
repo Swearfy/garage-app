@@ -1003,5 +1003,6 @@ export const en = {
   "general": "general",
   "tap the name to rename": "tap the name to rename",
   "{x} goes away. Its jobs, amount, place and notes move to {y}.": "{x} goes away. Its jobs, amount, place and notes move to {y}.",
+  "Amounts and restocking": "Amounts and restocking",
 } satisfies Record<string, Entry>
 export type Key = keyof typeof en
