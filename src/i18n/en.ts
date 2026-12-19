@@ -1042,5 +1042,6 @@ export const en = {
   "To change one, open the vehicle and use ⋯ > km or miles. Readings already saved are converted.": "To change one, open the vehicle and use ⋯ > km or miles. Readings already saved are converted.",
   "Try demo mode": "Try demo mode",
   "{n} of {total} people": "{n} of {total} people",
+  "Parts and materials for this job": "Parts and materials for this job",
 } satisfies Record<string, Entry>
 export type Key = keyof typeof en

@@ -1043,4 +1043,5 @@ export const ro: Record<Key, Entry> = {
   "To change one, open the vehicle and use ⋯ > km or miles. Readings already saved are converted.": "Ca să schimbi, deschide vehiculul și folosește ⋯ > km sau mile. Citirile deja salvate sunt convertite.",
   "Try demo mode": "Încearcă modul demo",
   "{n} of {total} people": "{n} din {total} persoane",
+  "Parts and materials for this job": "Piese și materiale pentru lucrarea asta",
 }

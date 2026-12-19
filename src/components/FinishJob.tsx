@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, newId, now, gbp, type Job, type Photo, type Tool } from '../db'
 import { dueOf, kindLabel, markRemindersDoneFromJob, nextFixed, addMonths, addDays, afterDone, remindersForJob, todayDay, type Reminder } from '../lib/reminders'
-import { kindOf, tracked } from '../lib/stuff'
+import { amountText, kindOf, tracked } from '../lib/stuff'
 import { shrinkImageSized } from '../lib/image'
 import { usePhotoUrl } from '../lib/usePhoto'
 import { Sheet } from './inplace'
@@ -44,12 +44,13 @@ export function FinishJob({ job, open, onClose }: { job: Job; open: boolean; onC
   const paidText = paid ?? (prefillPaid ? prefillPaid.toFixed(2) : '')
   const photoList = photos ?? []
   const coverId = cover ?? job.coverPhotoId ?? photoList[photoList.length - 1]?.id
+  const itemOf = (id?: string) => tools?.find((t) => t.id === id)
   const live = (reminders ?? []).filter((r) => !r.off && r.kind !== 'mileage')
   const resetOn = (r: Reminder) => reset[r.id] ?? !!suggested?.has(r.id)
   const shown = live.filter((r) => suggested?.has(r.id) || reset[r.id] != null)
   const others = live.filter((r) => !shown.includes(r))
-  const bought = job.parts.filter((p) => p.bought)
-  const itemOf = (id?: string) => tools?.find((t) => t.id === id)
+  // Bought for this job, or taken from stock you track (Mao's rule 3: "Used 4 L of oil?" is asked here now).
+  const bought = job.parts.filter((p) => p.used === undefined && (p.bought || tracked(itemOf(p.itemId))))
   const fateOf = (pid: string, t?: Tool) => fate[pid] ?? defaultFate(t)
   const n = Number(readingText)
   const readingOk = readingText === '' || (Number.isFinite(n) && n >= 0)
@@ -78,7 +79,7 @@ export function FinishJob({ job, open, onClose }: { job: Job; open: boolean; onC
     }
     const newTools: string[] = []
     const parts = await Promise.all(job.parts.map(async (p) => {
-      if (!p.bought) return p
+      if (!bought.includes(p)) return p
       const t = itemOf(p.itemId)
       if (t) before.tools.push(t)
       if (fateOf(p.id, t) === 'used') {
@@ -187,13 +188,13 @@ export function FinishJob({ job, open, onClose }: { job: Job; open: boolean; onC
 
         {bought.length > 0 && (
           <div className="flex flex-col gap-2">
-            <span className="text-sm text-muted">{tr('Parts you bought for this job')}</span>
+            <span className="text-sm text-muted">{tr('Parts and materials for this job')}</span>
             <ul className="flex flex-col gap-2">
               {bought.map((p) => {
                 const t = itemOf(p.itemId), f = fateOf(p.id, t)
                 return (
                   <li key={p.id} className="rounded-lg bg-base-300 px-3 py-2">
-                    <p className="flex gap-2 text-strong mb-2"><span className="flex-1 min-w-0 break-words">{p.name}</span>{p.price != null && <span className="text-muted tabular">{gbp(p.price * (p.qty ?? 1))}</span>}</p>
+                    <p className="flex gap-2 text-strong mb-2"><span className="flex-1 min-w-0 break-words">{p.name}{t && tracked(t) ? <span className="text-muted"> · {amountText(p.qty ?? 1, t.unit)}</span> : null}</span>{p.price != null && <span className="text-muted tabular">{gbp(p.price * (p.qty ?? 1))}</span>}</p>
                     <div role="radiogroup" aria-label={p.name} className="flex gap-1 p-1 rounded-md bg-base-200">
                       <button type="button" role="radio" aria-checked={f === 'used'} className={seg(f === 'used')} onClick={() => setFate({ ...fate, [p.id]: 'used' })}>{tr('Used up')}</button>
                       <button type="button" role="radio" aria-checked={f === 'keep'} className={seg(f === 'keep')} onClick={() => setFate({ ...fate, [p.id]: 'keep' })}>{tr('Keep in Kit')}</button>
