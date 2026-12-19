@@ -3,7 +3,7 @@ import { OpenLink } from '../components/FormSheet'
 import { useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, gbp, newId, now, quickLookKeys, type MileageEntry, type Vehicle } from '../db'
+import { db, gbp, newId, now, quickLookKeys, type Vehicle } from '../db'
 import { syncNotifications } from '../lib/remindersNotify'
 import { canonicalOwner } from '../lib/owners'
 import { InlineText, MoreMenu, saveWithUndo } from '../components/inplace'
@@ -19,7 +19,6 @@ import { distance } from '../lib/vehicles'
 import { ReminderList } from '../components/ReminderList'
 import { SpecSheet } from '../components/SpecSheet'
 import { ServiceHistory } from '../components/ServiceHistory'
-import { HistoryEditSheet } from '../components/HistoryEditSheet'
 import { locale } from '../i18n'
 import { tr } from '../i18n'
 import { UnitChangeSheet } from '../components/UnitChangeSheet'
@@ -29,7 +28,6 @@ import { PhotoSheet, FigureSheet, RoadStatus, VehiclePhoto } from '../components
 export function VehiclePage() {
   const { id = '' } = useParams()
   const v = useLiveQuery(() => db.vehicles.get(id), [id])
-  const history = useLiveQuery(() => db.mileage.where('vehicleId').equals(id).reverse().sortBy('at'), [id])
   const [reading, setReading] = useState('')
   const [saved, setSaved] = useState('')
   const [unitOpen, setUnitOpen] = useState(false) // Mark: miles ↔ km
@@ -39,9 +37,7 @@ export function VehiclePage() {
   const [editing, setEditing] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const navigate = useNavigate()
-  const [showAll, setShowAll] = useState(false)
   const [justSaved, setJustSaved] = useState<{ from?: number; at: string } | null>(null)
-  const [editReading, setEditReading] = useState<MileageEntry | null>(null)
   const [tab, setTab] = useRemembered<'board' | 'reminders' | 'history' | 'specs'>('vehicleTab2', 'board')
 
   if (v === undefined) return <TopBar title={tr('Vehicle')} back="/" />
@@ -178,21 +174,6 @@ export function VehiclePage() {
 
       {tab === 'history' && (
         <>
-          {history && history.length > 0 && (
-            <section aria-labelledby="mi-h" className="bg-base-200 rounded-lg mx-4 mb-4 px-4 py-2">
-              <h2 id="mi-h" className="section-label pt-2">{tr('Mileage readings')}</h2>
-              <ul className="divide-y divide-neutral">
-                {history.slice(0, showAll ? undefined : 3).map((h) => (
-                  <li key={h.id} className="flex items-center gap-2 min-h-12">
-                    <span className="flex-1">{new Date(h.at).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' })}</span><span className="tabular">{distance(h.reading, h.unit)}</span>
-                    <button type="button" className="btn btn-ghost btn-circle" aria-label={`${tr('Edit')}: ${distance(h.reading, h.unit)}`} onClick={() => setEditReading(h)}><Icon name="edit" /></button>
-                  </li>
-                ))}
-              </ul>
-              {history.length > 3 && !showAll && <button type="button" className="btn btn-text min-h-11 px-0" onClick={() => setShowAll(true)}>{tr('See all')}{' '}{history.length} readings</button>}
-            </section>
-          )}
-          <HistoryEditSheet target={editReading ? { kind: 'reading', entry: editReading } : null} onClose={() => setEditReading(null)} />
           <ServiceHistory vehicleId={v.id} />
           <VehicleSpending vehicleId={v.id} />
         </>
