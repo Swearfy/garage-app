@@ -1,12 +1,15 @@
 import { useState } from 'react'
 import { db, type Job, type JobStatus } from '../db'
 import { PickerList, Sheet, saveWithUndo } from './inplace'
-import { Chip } from './ProjectBits'
 import { tr } from '../i18n'
 
 /** Board words for job statuses (Anya: Idea · Next · Doing · Paused · Done). */
 export const statusWord = (s: JobStatus) =>
   tr(s === 'Planned' ? 'Next' : s === 'In progress' ? 'Doing' : s === 'Waiting for tools or parts' ? 'Waiting for kit' : s)
+
+/** Anya's status squares (all themes): Idea grey, Next blue, Doing amber, Paused lavender, Done green. */
+export const statusColour = (s: JobStatus) =>
+  s === 'Planned' || s === 'Waiting for tools or parts' ? '#8FB4E8' : s === 'In progress' ? '#DDB36E' : s === 'Paused' ? '#B3A8E8' : s === 'Done' || s === 'Sent to a shop' ? '#86C98F' : '#9D99AB'
 
 const options: { value: JobStatus; label: string; hint?: string }[] = [
   { value: 'Idea', label: tr('Idea'), hint: tr('Not planned yet') },
@@ -39,8 +42,8 @@ export function JobStatusPicker({ job, onFinish, extra, moves }: {
   }
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} aria-label={tr('Status: {x}. Tap to change', { x: statusWord(job.status) })} className="inline-flex items-center gap-1 min-h-11">
-        <Chip>{statusWord(job.status)} ▾</Chip>{extra}
+      <button type="button" onClick={() => setOpen(true)} aria-label={tr('Status: {x}. Tap to change', { x: statusWord(job.status) })} className="inline-flex items-center gap-2 min-h-11 px-3 rounded-md bg-base-300 font-bold text-strong">
+        <span aria-hidden className="w-3 h-3 rounded-[3px]" style={{ background: statusColour(job.status) }} />{statusWord(job.status)} <span aria-hidden className="text-muted">▾</span>{extra}
       </button>
       <Sheet open={open} title={pausing ? tr("Pause this job") : tr("Status")} onClose={close}>
         {pausing ? (

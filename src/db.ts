@@ -80,7 +80,11 @@ export type Mark =
 export interface Photo {
   id: string; blob: Blob; createdAt: string
   jobId?: string; caption?: string; width?: number; height?: number; marks?: Mark[]
+  /** 19 Dec: a drawing on a blank page (no photo underneath). */
+  sketch?: boolean
 }
+/** 19 Dec (sketch log): a photo, sketch or note filed under a step of a job, in order, like a log. */
+export interface LogEntry { id: string; at: string; stepId?: string; photoId?: string; text?: string }
 
 // v9 board: Idea → Ideas; Planned / Waiting → Next; In progress → Doing; Paused → Paused; Done / Sent to a shop → Done.
 export const jobStatuses = ['Idea', 'Planned', 'Waiting for tools or parts', 'In progress', 'Paused', 'Done', 'Sent to a shop'] as const
@@ -104,6 +108,8 @@ export interface Job {
   stages?: Stage[]      // optional; a small job has none
   after?: string[]      // soft "do after" job ids; never blocks
   pausedReason?: string // shown on the board when status is Paused
+  log?: LogEntry[]      // 19 Dec: photos, sketches and notes under steps
+  coverPhotoId?: string // 19 Dec: picked on Finish job; until then the newest photo is the cover
 }
 
 /** A project holds several jobs, e.g. the Vito camper build. Tools can be tagged to it too (from the old tool finder). */

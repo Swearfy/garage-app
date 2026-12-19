@@ -117,13 +117,31 @@ function projectNote(p: Project, n: string, jobs: Job[], vName: Map<string, stri
   ].filter(Boolean).join('\n\n') + '\n'
 }
 
+/**
+ * Mark 19 Dec (sketch log): stages as ### headings, steps as checkboxes, and each step's photos, sketches and notes
+ * indented under it, in order, so the note reads as a log in any Markdown app.
+ */
+function stepsLog(j: Job, photoFile: Map<string, string>) {
+  const log = j.log ?? []
+  const under = (stepId: string) => log.filter((e) => e.stepId === stepId).sort((a, b) => a.at.localeCompare(b.at))
+    .map((e) => (e.photoId && photoFile.get(e.photoId) ? `  ![[${photoFile.get(e.photoId)}]]` : e.text ? `  ${e.text.replace(/\n/g, ' ')}` : '')).filter(Boolean)
+  const line = (s: Job['steps'][number]) => [`- [${s.done ? 'x' : ' '}] ${s.text}`, ...under(s.id)].join('\n')
+  const stages = j.stages ?? []
+  const known = new Set(stages.map((s) => s.id))
+  const loose = j.steps.filter((s) => !s.stageId || !known.has(s.stageId))
+  return [
+    ...(loose.length ? [loose.map(line).join('\n')] : []),
+    ...stages.map((st) => `### ${st.name}\n${j.steps.filter((s) => s.stageId === st.id).map(line).join('\n')}`),
+  ].join('\n\n')
+}
+
 function jobNote(j: Job, _n: string, vName: Map<string, string>, pName: Map<string, string>, tName: Map<string, string>, photos: Photo[], photoFile: Map<string, string>) {
   return [
     frontMatter({ id: j.id, type: 'job', vehicle: link(j.vehicleId ? vName.get(j.vehicleId) : undefined),
       project: link(j.projectId ? pName.get(j.projectId) : undefined), status: j.status, date: (j.doneAt ?? j.createdAt).slice(0, 10),
       doneBy: j.doneBy, shopCost: j.shopCost, tools: j.toolIds.map((id) => tName.get(id)).filter(Boolean).map((x) => `[[${x}]]`), tags: ['job'] }),
     `# ${j.title}`,
-    j.steps.length ? `## Steps\n${j.steps.map((s) => `- [${s.done ? 'x' : ' '}] ${s.text}`).join('\n')}` : '',
+    j.steps.length ? `## Steps\n${stepsLog(j, photoFile)}` : '',
     j.parts.length ? `## Parts and fluids\n${j.parts.map((p) => `- [${p.bought ? 'x' : ' '}] ${p.name}${p.price != null ? ` · £${p.price.toFixed(2)}` : ''}${p.url ? ` · [link](${p.url})` : ''}`).join('\n')}` : '',
     photos.length ? `## Photos\n${photos.map((p) => `![[${photoFile.get(p.id)}]]${p.caption ? `\n${p.caption}` : ''}`).join('\n\n')}` : '',
     `## My notes\n${j.notes ?? ''}`,

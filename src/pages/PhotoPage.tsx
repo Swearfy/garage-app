@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db'
 import { TopBar, Field, ConfirmDialog } from '../components/ui'
@@ -15,7 +15,8 @@ export function PhotoPage() {
   const navigate = useNavigate()
   const photo = useLiveQuery(() => db.photos.get(photoId), [photoId])
   const url = usePhotoUrl(photoId)
-  const [drawing, setDrawing] = useState(false)
+  const [params] = useSearchParams()
+  const [drawing, setDrawing] = useState(params.get('draw') === '1')
   const [caption, setCaption] = useState<string>()
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [confirmClear, setConfirmClear] = useState(false)
@@ -28,16 +29,16 @@ export function PhotoPage() {
 
   if (drawing) return (
     <>
-      <TopBar title={tr('Draw on photo')} back={back} />
+      <TopBar title={photo.sketch ? tr('Sketch') : tr('Draw on photo')} back={back} />
       <PhotoAnnotator url={url} width={w} height={h} initial={photo.marks ?? []}
-        onCancel={() => setDrawing(false)}
-        onSave={async (marks) => { await db.photos.update(photo.id, { marks }); setDrawing(false) }} />
+        onCancel={() => (params.get('draw') === '1' ? navigate(back) : setDrawing(false))}
+        onSave={async (marks) => { await db.photos.update(photo.id, { marks }); if (params.get('draw') === '1') navigate(back); else setDrawing(false) }} />
     </>
   )
 
   return (
     <>
-      <TopBar title={tr('Photo')} back={back} />
+      <TopBar title={photo.sketch ? tr('Sketch') : tr('Photo')} back={back} />
       <figure className="mx-4 mb-4">
         <div className="relative rounded-box overflow-hidden" style={{ aspectRatio: `${w} / ${h}` }}>
           <img src={url} alt={cap || tr("Job photo")} className="absolute inset-0 w-full h-full" />
