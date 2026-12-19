@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
+import { OpenLink } from './FormSheet'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, gbp, newId, now, today, type Job, type JobPart, type StuffKind, type Tool } from '../db'
 import { IconTile } from './IconTile'
@@ -109,7 +109,7 @@ export function JobNeeds({ job }: { job: Job }) {
               <label><span className="block text-sm font-bold mb-1">{tr('Link')}{' '}<span className="font-normal text-muted">{tr('(optional)')}</span></span>
                 <input className="input w-full" type="url" placeholder="https://" value={editing.url} onChange={(e) => setEditing({ ...editing, url: e.target.value })} /></label>
             </div>
-            <p className="text-sm text-muted">{tr('The price is for this job only.')}{' '}{n.item ? <Link className="link" to={`/stuff/${n.item.id}`}>{tr('Edit the item itself')}</Link> : null}</p>
+            <p className="text-sm text-muted">{tr('The price is for this job only.')}{' '}{n.item ? <OpenLink className="link" to={`/stuff/${n.item.id}`}>{tr('Edit the item itself')}</OpenLink> : null}</p>
             <div className="flex flex-wrap gap-2">
               <button className="btn btn-primary">{tr('Save')}</button>
               <button type="button" className="btn btn-ghost" onClick={() => setEditing(null)}>{tr('Cancel')}</button>

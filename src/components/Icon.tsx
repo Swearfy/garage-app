@@ -61,8 +61,17 @@ import storefront from '@material-symbols/svg-400/rounded/storefront.svg?url'
 import trash from '@material-symbols/svg-400/rounded/delete.svg?url'
 import tune from '@material-symbols/svg-400/rounded/tune.svg?url'
 import bellOff from '@material-symbols/svg-400/rounded/notifications_off.svg?url'
+// Mark 19 Dec: Kit merge, Settings rows
+import merge from '@material-symbols/svg-400/rounded/merge.svg?url'
+import language from '@material-symbols/svg-400/rounded/language.svg?url'
+import straighten from '@material-symbols/svg-400/rounded/straighten.svg?url'
+import download from '@material-symbols/svg-400/rounded/download.svg?url'
+import palette from '@material-symbols/svg-400/rounded/palette.svg?url'
+import play from '@material-symbols/svg-400/rounded/play_circle.svg?url'
+import folderOpen from '@material-symbols/svg-400/rounded/folder_open.svg?url'
+import pound from '@material-symbols/svg-400/rounded/currency_pound.svg?url'
 
-const icons = { close, edit, more, grip, trash, tune, bellOff,
+const icons = { merge, language, straighten, download, palette, play, folderOpen, pound, close, edit, more, grip, trash, tune, bellOff,
   layers, schedule, toolbox, taskAlt, storefront,
   search, print,
   home, homeFill, garage, garageFill, build, buildFill, handyman, handymanFill,

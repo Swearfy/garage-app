@@ -53,6 +53,8 @@ export interface Tool {
   partNumber?: string
   later?: boolean                       // Mao: "Maybe later": wanted one day, kept off Shopping (false = asked for it)
   packSize?: number                     // optional: one bottle/box holds this much (in unit), for To buy
+  part?: boolean                        // 19 Dec Kit item: a material shown as "Part" (Tool / Part / Material)
+  fields?: { label: string; value: string }[] // 19 Dec Kit item: your own fields ("Range: 28–210 Nm")
   onFinish?: 'keep' | 'log'            // 19 Dec Kit item: when a job is finished, keep it in Kit or log it with the job (used up)
 }
 
