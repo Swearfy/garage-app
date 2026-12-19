@@ -12,6 +12,9 @@ import { tr } from '../i18n'
 import { syncNotifications } from '../lib/remindersNotify'
 import { setOwnerAlerts, useMutedOwners, useOwners } from '../lib/owners'
 import { CurrencySettings } from '../components/CurrencySettings'
+import { PickerList, Sheet } from '../components/inplace'
+import { IconTile, type Tint } from '../components/IconTile'
+import { Icon, type IconName } from '../components/Icon'
 
 // Mark: Anya's darker set (DESIGN-SYSTEM.md, Themes). Swatch = [background, accent].
 const themes: { value: ThemeChoice; label: string; sw: [string, string] }[] = [
@@ -34,6 +37,7 @@ export function SettingsPage() {
   const [s, setS] = useState<Settings>(loadSettings)
   const owners = useOwners(), muted = useMutedOwners()
   const [backupMsg, setBackupMsg] = useState('')
+  const [sheet, setSheet] = useState<null | 'look' | 'lang' | 'money' | 'distance' | 'alerts' | 'folder' | 'export'>(null)
   async function download() {
     setBackupMsg('Making the backup…')
     const blob = await buildBackup()
@@ -61,154 +65,159 @@ export function SettingsPage() {
     setTimeout(() => URL.revokeObjectURL(a.href), 10000)
   }
 
+  const themeName = themes.find((t) => t.value === s.theme)?.label ?? ''
+  const sizeName = sizes.find((t) => t.value === s.textSize)?.label ?? ''
+  const pick = 'flex-1 flex items-center justify-center min-h-11 px-3 rounded-md font-bold cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-primary'
+
   return (
     <>
       <TopBar title={tr('Settings')} back="/" />
-      <div className="px-4">
-
-      <h2 id="g-look" className="section-label mt-6 mb-2 first:mt-2">{tr('Appearance')}</h2>
-      <fieldset className="fieldset bg-base-200 rounded-box p-4 mb-4 min-w-0">
-        <legend className="fieldset-legend text-lg">{tr('Look')}</legend>
-        {/* Final look (Anya 00:25): the five dark looks as swatches first; Warm paper and Match my phone fold under "More looks". */}
-        <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
-        {themes.filter((t) => dark(t.value)).map((t) => (
-          <label key={t.value} className={`flex flex-col gap-2 p-2 rounded-lg cursor-pointer border-2 ${s.theme === t.value ? 'border-primary' : 'border-transparent bg-base-300'}`}>
-            <input type="radio" name="theme" className="sr-only" checked={s.theme === t.value}
-              onChange={() => update({ ...s, theme: t.value })} />
-            <span aria-hidden className="flex h-10 rounded-md overflow-hidden">
-              <span className="flex-[2]" style={{ background: t.sw[0] }} /><span className="flex-1" style={{ background: t.sw[1] }} />
-            </span>
-            <span className="text-sm font-bold text-base-content truncate">{t.label}</span>
-          </label>
-        ))}
-        </div>
-        <details className="mt-2" open={!dark(s.theme)}>
-          <summary className="min-h-12 flex items-center font-bold cursor-pointer">{tr('More looks')}</summary>
-          {themes.filter((t) => !dark(t.value)).map((t) => (
-          <label key={t.value} className="label min-h-12 gap-3 text-base-content text-base">
-            <input type="radio" name="theme" className="radio radio-primary" checked={s.theme === t.value}
-              onChange={() => update({ ...s, theme: t.value })} />
-            <span aria-hidden className="inline-flex w-9 h-6 rounded-md overflow-hidden border border-neutral shrink-0">
-              <span className="flex-1" style={{ background: t.sw[0] }} /><span className="flex-1" style={{ background: t.sw[1] }} />
-            </span>
-            <span className="whitespace-normal min-w-0">{t.label}</span>
-          </label>
-          ))}
-        </details>
-      </fieldset>
-
-      <fieldset className="fieldset bg-base-200 rounded-box p-4">
-        <legend className="fieldset-legend text-lg">{tr('Text size')}</legend>
-        {sizes.map((t) => (
-          <label key={t.value} className="label min-h-12 gap-3 text-base-content text-base">
-            <input type="radio" name="size" className="radio radio-primary" checked={s.textSize === t.value}
-              onChange={() => update({ ...s, textSize: t.value })} />
-            {t.label}
-          </label>
-        ))}
-      </fieldset>
-
-      <h2 id="g-lang" className="section-label mt-6 mb-2 first:mt-2">{tr('Language and region')}</h2>
-      {/* Mark: language and money (18 Dec). Segmented look, never join (spacing rule). */}
-      {([['lang', tr('Language'), tr('Changes words, dates and numbers. The app restarts.'), LANGS, lang], ['currency', tr('Money'), tr('Your main money. Spending totals are shown in it.'), CURRENCIES, currency]] as const).map(([name, label, hint, opts, cur]) => (
-        <fieldset key={name} className="fieldset bg-base-200 rounded-box p-4 mb-4 min-w-0">
-          <legend className="fieldset-legend text-lg">{label}</legend>
-          <div className="flex gap-1 p-1 rounded-2xl bg-base-300/50">
-            {opts.map((o) => (
-              <label key={o.value} className={`flex-1 flex items-center justify-center min-h-11 px-3 rounded-xl font-bold cursor-pointer text-base has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-primary ${cur === o.value ? 'bg-base-300 text-base-content' : 'text-muted'}`}>
-                <input type="radio" name={name} className="sr-only" checked={cur === o.value}
-                  onChange={() => saveLangSettings(name === 'lang' ? { lang: o.value as typeof lang } : { currency: o.value as typeof currency })} />
-                {o.label}
+      <div className="px-4 flex flex-col gap-5 pb-6">
+        {/* Final look (Anya 00:25): the five dark looks as swatches first. */}
+        <section aria-labelledby="g-theme">
+          <h2 id="g-theme" className="section-label uppercase tracking-wide text-sm mb-2">{tr('Theme')}</h2>
+          <div role="radiogroup" aria-labelledby="g-theme" className="grid grid-cols-5 gap-2">
+            {themes.filter((t) => dark(t.value)).map((t) => (
+              <label key={t.value} className={`flex flex-col gap-2 p-1.5 rounded-lg cursor-pointer border-2 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-primary ${s.theme === t.value ? 'border-primary' : 'border-transparent bg-base-200'}`}>
+                <input type="radio" name="theme" className="sr-only" checked={s.theme === t.value} onChange={() => update({ ...s, theme: t.value })} />
+                <span aria-hidden className="flex h-10 rounded-md overflow-hidden"><span className="flex-[2]" style={{ background: t.sw[0] }} /><span className="flex-1" style={{ background: t.sw[1] }} /></span>
+                <span className="text-xs font-bold text-base-content truncate text-center">{t.label}</span>
               </label>
             ))}
           </div>
-          <p className="text-sm text-muted mt-1">{hint}</p>
-        </fieldset>
-      ))}
-      <CurrencySettings />
-      {/* Fran: per-owner phone alerts. Shown only once a vehicle has an owner tag. Stored on this phone only. */}
-      {owners.length > 0 && (
-        <fieldset className="fieldset bg-base-200 rounded-box p-4 mb-4 min-w-0">
-          <legend className="fieldset-legend text-lg">{tr('Alerts on this phone')}</legend>
-          <ul className="grid gap-2">
+        </section>
+
+        <ul className="rounded-lg bg-base-200 divide-y divide-neutral">
+          <SetRow icon="palette" tint="violet" label={tr('Look')} value={`${themeName} · ${sizeName}`} onClick={() => setSheet('look')} />
+          <SetRow icon="language" tint="blue" label={tr('Language')} value={LANGS.find((l) => l.value === lang)?.label ?? ''} onClick={() => setSheet('lang')} />
+          <SetRow icon="pound" tint="green" label={tr('Money')} value={CURRENCIES.find((c) => c.value === currency)?.label ?? ''} onClick={() => setSheet('money')} />
+          <SetRow icon="straighten" tint="teal" label={tr('Distance')} value={tr('Miles or km, per vehicle')} onClick={() => setSheet('distance')} />
+          <SetRow icon="bell" tint="amber" label={tr('Reminders on this phone')} value={owners.length ? tr('{n} of {total} people', { n: owners.length - muted.length, total: owners.length }) : tr('On')} onClick={() => setSheet('alerts')} />
+          <SetRow icon="folderOpen" tint="orange" label={tr('Back up to a folder')} value={vault ? vault.name : tr('Not set')} onClick={() => setSheet('folder')} />
+          {hasPersonal && <li><Link to="/import" className="w-full min-h-14 flex items-center gap-3 px-3 py-2"><IconTile name="note" tint="grey" size={36} /><span className="flex-1 text-strong">{tr('Bring in my notes')}</span><Icon name="chevron" className="text-muted" /></Link></li>}
+        </ul>
+
+        <div className="flex flex-col gap-3">
+          <button type="button" className="btn btn-primary w-full" onClick={() => setSheet('export')}><Icon name="download" />{tr('Export my data')}</button>
+          {inDemo
+            ? <button type="button" className="btn btn-tonal w-full" onClick={exitDemo}>{tr('Exit demo')}</button>
+            : <button type="button" className="btn btn-tonal w-full" onClick={enterDemo}><Icon name="play" />{tr('Try demo mode')}</button>}
+          <p role="status" className="text-sm">{backupMsg}</p>
+        </div>
+
+        <section aria-labelledby="g-about" className="text-sm text-muted">
+          <h2 id="g-about" className="sr-only">{tr('About')}</h2>
+          <p className="mb-1">{tr('Everything stays on this device. Nothing is sent anywhere unless you make a backup or choose a notes folder.')}</p>
+          <p>{tr('Version')} {__APP_BUILD__}</p>
+          {install && <button type="button" className="btn btn-tonal min-h-11 mt-3" onClick={() => { void install.prompt(); setInstall(null) }}>{tr('Install on this phone')}</button>}
+        </section>
+      </div>
+
+      <Sheet open={sheet === 'look'} title={tr('Look')} onClose={() => setSheet(null)}>
+        <p className="text-sm text-muted mb-2">{tr('Text size')}</p>
+        <div role="radiogroup" aria-label={tr('Text size')} className="flex gap-1 p-1 rounded-lg bg-base-300 mb-5">
+          {sizes.map((t) => (
+            <label key={t.value} className={`${pick} ${s.textSize === t.value ? 'bg-[var(--nav-pill)] text-strong' : 'text-muted'}`}>
+              <input type="radio" name="size" className="sr-only" checked={s.textSize === t.value} onChange={() => update({ ...s, textSize: t.value })} />{t.label}
+            </label>
+          ))}
+        </div>
+        <p className="text-sm text-muted mb-2">{tr('More looks')}</p>
+        <ul className="divide-y divide-neutral">
+          {themes.filter((t) => !dark(t.value)).map((t) => (
+            <li key={t.value}><label className="flex items-center gap-3 min-h-12 cursor-pointer">
+              <input type="radio" name="theme2" className="radio radio-primary" checked={s.theme === t.value} onChange={() => update({ ...s, theme: t.value })} />
+              <span aria-hidden className="inline-flex w-9 h-6 rounded-md overflow-hidden border border-neutral shrink-0"><span className="flex-1" style={{ background: t.sw[0] }} /><span className="flex-1" style={{ background: t.sw[1] }} /></span>
+              {t.label}
+            </label></li>
+          ))}
+        </ul>
+      </Sheet>
+
+      <Sheet open={sheet === 'lang'} title={tr('Language')} onClose={() => setSheet(null)}>
+        <PickerList options={LANGS} value={lang} onPick={(v) => saveLangSettings({ lang: v })} />
+        <p className="text-sm text-muted mt-3">{tr('Changes words, dates and numbers. The app restarts.')}</p>
+      </Sheet>
+
+      <Sheet open={sheet === 'money'} title={tr('Money')} onClose={() => setSheet(null)}>
+        <PickerList options={CURRENCIES} value={currency} onPick={(v) => saveLangSettings({ currency: v })} />
+        <p className="text-sm text-muted mt-3 mb-4">{tr('Your main money. Spending totals are shown in it.')}</p>
+        <CurrencySettings />
+      </Sheet>
+
+      <Sheet open={sheet === 'distance'} title={tr('Distance')} onClose={() => setSheet(null)}>
+        <p className="mb-2">{tr('Each vehicle keeps its own miles or km, so a UK car and a European bike can sit side by side.')}</p>
+        <p className="text-muted">{tr('To change one, open the vehicle and use ⋯ > km or miles. Readings already saved are converted.')}</p>
+      </Sheet>
+
+      <Sheet open={sheet === 'alerts'} title={tr('Reminders on this phone')} onClose={() => setSheet(null)}>
+        <p className="mb-3">{tr('Phone alerts come with the Android app: 9 am, a set number of days before and on the day.')}</p>
+        {owners.length > 0 && (
+          <ul className="grid gap-2 mb-3">
             {owners.map((o) => (
               <li key={o}><label className="flex items-center gap-3 min-h-11 cursor-pointer">
-                <input type="checkbox" className="toggle toggle-primary" checked={!muted.includes(o)}
-                  onChange={(e) => { setOwnerAlerts(o, e.target.checked); void syncNotifications() }} />
+                <input type="checkbox" className="toggle toggle-primary" checked={!muted.includes(o)} onChange={(e) => { setOwnerAlerts(o, e.target.checked); void syncNotifications() }} />
                 <span>{tr('Alert me for {name}\'s vehicles', { name: o })}</span>
               </label></li>
             ))}
           </ul>
-          <p className="text-sm text-muted mt-1">{tr('Your own vehicles always alert. Reminders still show in the app when alerts are off.')}</p>
-        </fieldset>
-      )}
-      <h2 id="g-data" className="section-label mt-6 mb-2 first:mt-2">{tr('Your data')}</h2>
+        )}
+        <p className="text-sm text-muted">{tr('Your own vehicles always alert. Reminders still show in the app when alerts are off.')}</p>
+      </Sheet>
 
-      <section aria-labelledby="backup-h" className="bg-base-200 rounded-box p-4 mt-4">
-        <h2 id="backup-h" className="text-lg font-bold mb-1">{tr('Backup')}</h2>
-        <p className="mb-3">{tr('Saves everything to one zip file: your data for restoring, spreadsheet files (CSV) for Excel, and your photos.')}</p>
-        <div className="flex flex-wrap gap-2">
-          <button className="btn btn-primary" onClick={download}>{tr('Download backup')}</button>
-          <label className="btn btn-outline">
-            {tr('Restore from backup')}
-            <input type="file" accept=".zip,application/zip" className="sr-only" onChange={async (e) => {
-              const f = e.target.files?.[0]
-              e.target.value = ''
-              if (!f) return
-              try { setBackupMsg(await restoreBackup(f)) } catch (err) { setBackupMsg(err instanceof Error ? err.message : 'Could not read that file.') }
-            }} />
-          </label>
-        </div>
-        <p role="status" className="mt-3">{backupMsg}</p>
-        <p className="text-sm opacity-80 mt-1">{tr('Restoring adds or updates items from the backup. Nothing else is deleted.')}</p>
-      </section>
-
-      <section aria-labelledby="vault-h" className="bg-base-200 rounded-box p-4 mt-4">
-        <h2 id="vault-h" className="text-lg font-bold mb-1">{tr('Notes folder (Obsidian)')}</h2>
+      <Sheet open={sheet === 'folder'} title={tr('Back up to a folder')} onClose={() => setSheet(null)}>
         <p className="mb-3">{tr('Keeps a copy of everything as linked notes you can open in Obsidian: one note per vehicle, project, job and tool, with your photos. Your own writing under "My notes" is kept.')}</p>
         {canPickFolder() ? (
           vault ? (
             <>
-              <p className="mb-2">{tr('Saving to')}{' '}<b>{vault.name}</b>{vault.ok ? ' after every change.' : tr(". The browser needs your OK again.")}</p>
-              <div className="flex flex-wrap gap-2">
+              <p className="mb-3">{tr('Saving to')}{' '}<b>{vault.name}</b>{vault.ok ? '' : tr(". The browser needs your OK again.")}</p>
+              <div className="flex flex-col gap-2">
                 {!vault.ok && <button className="btn btn-primary" onClick={async () => setVault({ ...vault, ok: await reconnectVaultFolder() })}>{tr('Allow saving again')}</button>}
-                {vault.ok && <button className="btn btn-outline" onClick={async () => { setVaultMsg('Reading your notes…'); setVaultMsg(await rescanVault()) }}>{tr('Read my edits from the folder')}</button>}
-                <button className="btn btn-outline" onClick={async () => { await forgetVaultFolder(); setVault(undefined); setVaultMsg('Stopped. The notes already in the folder stay there.') }}>{tr('Stop saving there')}</button>
+                {vault.ok && <button className="btn btn-tonal" onClick={async () => { setVaultMsg(tr('Reading your notes…')); setVaultMsg(await rescanVault()) }}>{tr('Read my edits from the folder')}</button>}
+                <button className="btn btn-tonal" onClick={async () => { await forgetVaultFolder(); setVault(undefined); setVaultMsg(tr('Stopped. The notes already in the folder stay there.')) }}>{tr('Stop saving there')}</button>
               </div>
             </>
           ) : (
-            <button className="btn btn-outline" onClick={async () => {
-              try { const name = await pickVaultFolder(); setVault({ name, ok: true }); setVaultMsg(`Saved your notes to ${name}.`) } catch { setVaultMsg('No folder chosen.') }
+            <button className="btn btn-primary w-full" onClick={async () => {
+              try { const name = await pickVaultFolder(); setVault({ name, ok: true }); setVaultMsg(tr('Saved your notes to {x}.', { x: name })) } catch { setVaultMsg(tr('No folder chosen.')) }
             }}>{tr('Choose a folder')}</button>
           )
-        ) : <p className="text-sm opacity-80 mb-2">{tr('This browser can\'t save to a folder. Download the notes as a zip instead; the Android app will save to a folder.')}</p>}
-        <button className="btn btn-outline mt-2" onClick={async () => { setVaultMsg('Making the notes…'); const z = await vaultZip(); save(z, `garage-notes-${today()}.zip`); setVaultMsg(`Notes made (${Math.round(z.size / 1024)} KB).`) }}>{tr('Download notes as a zip')}</button>
+        ) : <p className="text-sm text-muted">{tr('This browser can\'t save to a folder. Use Export my data instead; the Android app will save to a folder.')}</p>}
         <p role="status" className="mt-3">{vaultMsg}</p>
-      </section>
+      </Sheet>
 
-      <section aria-labelledby="demo-h" className="bg-base-200 rounded-box p-4 mt-4">
-        <h2 id="demo-h" className="text-lg font-bold mb-1">{tr('Demo')}</h2>
-        <p className="mb-3">{tr('Try the app with made-up vehicles, jobs, kit and reminders in a separate space. Your own data is never touched, and exiting throws the demo away.')}</p>
-        {inDemo
-          ? <button className="btn btn-primary" onClick={exitDemo}>{tr('Exit demo')}</button>
-          : <button className="btn btn-outline" onClick={enterDemo}>{tr('Try the demo')}</button>}
-      </section>
-
-      {/* Mao: import entry. Only when this copy has src/personal/ (the owner's own notes, never on GitHub). */}
-      {hasPersonal && <section aria-labelledby="import-h" className="bg-base-200 rounded-box p-4 mt-4">
-        <h2 id="import-h" className="text-lg font-bold mb-1">{tr('Bring in all my notes')}</h2>
-        <p className="mb-3">{tr('Your vehicles and figures from your own notes, and the tools and projects from your old tool finder.')}</p>
-        <Link to="/import" className="btn btn-secondary">{tr('Bring in my notes')}</Link>
-      </section>}
-
-      {/* Mark (Anya S6/S8): About. */}
-      <h2 id="g-about" className="section-label mt-6 mb-2">{tr('About')}</h2>
-      <section aria-labelledby="g-about" className="bg-base-200 rounded-box p-4">
-        <p className="mb-2">{tr('Everything stays on this device. Nothing is sent anywhere unless you make a backup or choose a notes folder.')}</p>
-        <p className="text-sm text-muted">{tr('Version')} {__APP_BUILD__}</p>
-        {install && <button type="button" className="btn btn-tonal min-h-11 mt-3" onClick={() => { void install.prompt(); setInstall(null) }}>{tr('Install on this phone')}</button>}
-      </section>
-      </div>
+      <Sheet open={sheet === 'export'} title={tr('Export my data')} onClose={() => setSheet(null)}>
+        <ul className="flex flex-col gap-2 mb-4">
+          <li><button type="button" className="w-full rounded-lg bg-base-300 min-h-14 px-4 py-3 text-left" onClick={() => { setSheet(null); void download() }}>
+            <span className="block font-bold text-strong">{tr('Backup (zip)')}</span><span className="text-sm text-muted">{tr('Everything, to restore later. Includes spreadsheet files (CSV) and your photos.')}</span></button></li>
+          <li><button type="button" className="w-full rounded-lg bg-base-300 min-h-14 px-4 py-3 text-left" onClick={async () => { setSheet(null); setBackupMsg(tr('Making the notes…')); const z = await vaultZip(); save(z, `garage-notes-${today()}.zip`); setBackupMsg(tr('Notes made ({kb} KB).', { kb: Math.round(z.size / 1024) })) }}>
+            <span className="block font-bold text-strong">{tr('Notes for Obsidian (zip)')}</span><span className="text-sm text-muted">{tr('Linked Markdown notes you can read anywhere.')}</span></button></li>
+        </ul>
+        <label className="btn btn-text px-0">
+          {tr('Restore from backup')}
+          <input type="file" accept=".zip,application/zip" className="sr-only" onChange={async (e) => {
+            const f = e.target.files?.[0]
+            e.target.value = ''
+            if (!f) return
+            setSheet(null)
+            try { setBackupMsg(await restoreBackup(f)) } catch (err) { setBackupMsg(err instanceof Error ? err.message : tr('Could not read that file.')) }
+          }} />
+        </label>
+        <p className="text-sm text-muted">{tr('Restoring adds or updates items from the backup. Nothing else is deleted.')}</p>
+      </Sheet>
     </>
+  )
+}
+
+function SetRow({ icon, tint, label, value, onClick }: { icon: IconName; tint: Tint; label: string; value: string; onClick: () => void }) {
+  return (
+    <li>
+      <button type="button" className="w-full min-h-14 flex items-center gap-3 px-3 py-2 text-left" onClick={onClick}>
+        <IconTile name={icon} tint={tint} size={36} />
+        <span className="flex-1 min-w-0 text-strong">{label}</span>
+        <span className="text-sm text-muted truncate max-w-[45%]">{value}</span>
+        <Icon name="chevron" className="text-muted" />
+      </button>
+    </li>
   )
 }
