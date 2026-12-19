@@ -66,7 +66,7 @@ export function JobPage() {
   const photoList = (photos ?? []).filter((p) => !p.sketch)
   // Cover: the newest progress photo until the job is finished, then the one picked on Finish job.
   const cover = (j.status === 'Done' && j.coverPhotoId && photoList.find((p) => p.id === j.coverPhotoId)) || photoList[photoList.length - 1]
-  const spent = j.parts.reduce((t, p) => t + (p.price ?? 0) * (p.qty ?? 1), 0) + (j.shopCost ?? 0)
+  const spent = j.parts.filter((p) => p.bought).reduce((t, p) => t + (p.price ?? 0) * (p.qty ?? 1), 0) + (j.shopCost ?? 0)
   const meta = [tr('Started {date}', { date: fmtDate(j.createdAt, { day: 'numeric', month: 'short' }) }),
     j.steps.length ? tr('{done} of {n} steps', { done: doneSteps, n: j.steps.length }) : '', spent ? gbp(spent) : ''].filter(Boolean).join(' · ')
   const needN = needsCount(j, tools)

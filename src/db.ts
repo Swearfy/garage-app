@@ -53,6 +53,7 @@ export interface Tool {
   partNumber?: string
   later?: boolean                       // Mao: "Maybe later": wanted one day, kept off Shopping (false = asked for it)
   packSize?: number                     // optional: one bottle/box holds this much (in unit), for To buy
+  onFinish?: 'keep' | 'log'            // 19 Dec Kit item: when a job is finished, keep it in Kit or log it with the job (used up)
 }
 
 export interface Vehicle {
