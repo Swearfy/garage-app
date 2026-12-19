@@ -1,5 +1,4 @@
 import { ToastHost } from './inplace'
-import { ReminderSheetHost } from './ReminderSheet'
 import { FormSheetHost } from './FormSheet'
 import { useTrackHistory } from '../lib/backStack'
 import { NavLink, Outlet, useLocation } from 'react-router'
@@ -60,7 +59,6 @@ export function Layout() {
       </nav>
       <JotDown open={!!jot} preset={jot?.vid} onClose={closeJotDown} />
       <ToastHost />
-      <ReminderSheetHost />
       <FormSheetHost />
     </div>
   )

@@ -10,6 +10,7 @@ import { Dialog, DialogContent } from './shadcn/dialog'
 import { openReminder } from './ReminderSheet'
 import { locale } from '../i18n'
 import { tr } from '../i18n'
+import { DateField, aheadChips } from './DatePicker'
 
 type Item = { r: Reminder; v?: Vehicle; due: Due; showVehicle?: boolean }
 
@@ -94,10 +95,7 @@ export function DoneDialog({ open, r, onClose, onSave }: { open: boolean; r: Rem
       <DialogContent title={title}>
       <form className="mt-2" onSubmit={(e) => { e.preventDefault(); onSave({ newEnd: end || undefined, cost: cost.trim() === '' ? undefined : Number(cost) }) }}>
         {needsNewDate && (
-          <label className="block mb-4">
-            <span className="block text-sm font-bold mb-1">{tr('New end date')}</span>
-            <input type="date" className="input w-full" required value={end} onChange={(e) => setEnd(e.target.value)} />
-          </label>
+          <DateField label={tr('New end date')} value={end || undefined} onChange={(d) => setEnd(d ?? '')} quick={aheadChips()} />
         )}
         {!(needsNewDate && r.payment === 'monthly') && (
           <label className="block mb-2">

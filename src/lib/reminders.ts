@@ -15,6 +15,10 @@ export interface Reminder {
   /** 'mileage' kind: remind to update the reading this many days after the last one (default 14). */
   everyDays?: number
   lastDoneAt?: string; lastDoneReading?: number
+  /** One-off or fixed reminders: due at this reading (vehicle's unit), with or without a date. Whichever comes first. */
+  dueAt?: number
+  /** Does not repeat: marking it done turns it off instead of moving the date on. */
+  once?: boolean
   /** Date reminders: MOT due date, tax or insurance end date (YYYY-MM-DD). */
   dueDate?: string
   payment?: Payment; amount?: number
@@ -30,6 +34,9 @@ export interface Reminder {
 
 /** One 'done' mark. cost = what it cost that time (MOT fee, service bill), for Spending. */
 export interface DoneEntry { at: string; reading?: number; newDate?: string; cost?: number }
+
+/** Repeats counted from when it was last done (oil, tyres), as opposed to a fixed date (MOT) or a one-off. */
+export const afterDone = (r: Pick<Reminder, 'kind' | 'dueDate' | 'once'>) => !r.once && (r.kind === 'service' || (r.kind === 'other' && !r.dueDate))
 
 export const kindLabel: Record<ReminderKind, string> = { service: tr('Service'), mot: tr('MOT'), tax: tr('Tax'), insurance: tr('Insurance'), other: tr('Other date'), mileage: tr('Update the mileage') }
 
@@ -80,7 +87,7 @@ export function ratePerDay(entries: { at: string; reading: number }[]) {
  */
 export function soonWindow(r: Reminder, v?: Vehicle) {
   const capDist = r.remindDistance ?? (v?.unit === 'km' ? 800 : 500)
-  const repeats = r.kind === 'service' || (r.kind === 'other' && !r.dueDate)
+  const repeats = afterDone(r)
   const distance = repeats && r.every ? Math.min(capDist, Math.round(r.every * 0.2)) : capDist
   const days = repeats && r.everyMonths ? Math.min(r.remindDays, Math.max(1, Math.round(r.everyMonths * 30.4 * 0.2))) : r.remindDays
   return { days, distance }
@@ -95,12 +102,13 @@ export function dueOf(r: Reminder, v?: Vehicle, today = todayDay(), perDay?: num
   if (v?.laidUp && !stillApplies(r, v)) return { state: 'off', text: tr('Paused while laid up'), short: tr('Paused') }
   let date: string | undefined
   let at: number | undefined
-  if (r.kind === 'service' || (r.kind === 'other' && !r.dueDate)) {
+  if (afterDone(r)) {
     if (r.lastDoneAt && r.everyMonths) date = addMonths(r.lastDoneAt, r.everyMonths)
+    else if (r.lastDoneAt && r.everyDays) date = addDays(r.lastDoneAt, r.everyDays)
     if (r.lastDoneReading != null && r.every) at = r.lastDoneReading + r.every
   } else if (r.kind === 'mileage') {
     date = addDays((v?.mileageAt ?? r.createdAt).slice(0, 10), r.everyDays ?? 14)
-  } else date = r.dueDate
+  } else { date = r.dueDate; if (r.dueAt != null) at = r.dueAt }
   if (!date && at == null) return { state: 'unknown', text: r.kind === 'service' ? tr('Add when it was last done') : tr('Add the date'), short: tr('No date') }
 
   const daysLeft = date ? daysBetween(today, date) : undefined
@@ -147,17 +155,21 @@ export async function markDone(r: Reminder, v?: Vehicle, opts: { newEnd?: string
   const day = todayDay()
   const patch: Partial<Reminder> = { snoozedUntil: undefined, updatedAt: now() }
   const entry: DoneEntry = { at: day, reading: v?.mileage, cost }
-  if (r.kind === 'service' || (r.kind === 'other' && !r.dueDate)) {
+  if (r.once) {
+    patch.off = true
+  } else if (afterDone(r)) {
     patch.lastDoneAt = day
     if (v?.mileage != null) patch.lastDoneReading = v.mileage
   } else {
     // MOT: next one is a year after the old due date (you can MOT up to a month early and keep the date).
-    patch.dueDate = newEnd ?? addMonths(r.dueDate ?? day, 12)
+    patch.dueDate = newEnd ?? nextFixed(r, day)
   }
   if (patch.dueDate) entry.newDate = patch.dueDate
   patch.history = [...(r.history ?? []), entry]
   await db.reminders.update(r.id, patch)
 }
+/** Same date each time: the next due date after this one (every year unless the reminder says otherwise). */
+export const nextFixed = (r: Reminder, day = todayDay()) => r.everyDays && !r.everyMonths ? addDays(r.dueDate ?? day, r.everyDays) : addMonths(r.dueDate ?? day, r.everyMonths ?? 12)
 export const setOff = (r: Reminder, off: boolean) => db.reminders.update(r.id, { off: off || undefined, snoozedUntil: undefined, updatedAt: now() })
 /** For a service reminder with no starting point: count from today and the current reading. */
 export const startToday = (r: Reminder, v?: Vehicle) => db.reminders.update(r.id, { lastDoneAt: todayDay(), lastDoneReading: v?.mileage, updatedAt: now() })
@@ -232,7 +244,8 @@ export async function markRemindersDoneFromJob(ids: string[], opts: { reading?: 
     if (!r) continue
     const entry: DoneEntry = { at, reading: opts.reading }
     const patch: Partial<Reminder> = { snoozedUntil: undefined, updatedAt: now(), history: [...(r.history ?? []), entry] }
-    if (r.kind === 'mot') patch.dueDate = addMonths(r.dueDate ?? at, 12)
+    if (r.once) patch.off = true
+    else if (!afterDone(r)) patch.dueDate = nextFixed(r, at)
     else { patch.lastDoneAt = at; if (opts.reading != null) patch.lastDoneReading = opts.reading }
     await db.reminders.update(id, patch)
   }

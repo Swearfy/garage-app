@@ -66,7 +66,7 @@ export function OpenRoute({ to, open }: { to: string; open: (q: Record<string, s
 
 const titles: Record<FormKind, [string, string]> = {
   cost: [tr('Add a cost'), tr('Edit cost')],
-  reminder: [tr('Add reminder'), tr('Edit reminder')],
+  reminder: [tr('New reminder'), tr('Edit reminder')],
   item: [tr('Add to your stuff'), tr('More details')],
 }
 

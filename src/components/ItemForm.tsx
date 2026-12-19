@@ -9,6 +9,7 @@ import { openKitItem, type FormProps } from './FormSheet'
 import { kindOf, kindWord, linkOf, matchStuff, mergeItems, priceOf, statusOf } from '../lib/stuff'
 import { similarName } from '../lib/dupes'
 import { tr } from '../i18n'
+import { DateField, backChips } from './DatePicker'
 
 const NEW_CATEGORY = '__new'
 const commonPlaces = ['Toolbox', 'Garage shelf', 'Shed', 'In the van', 'In the car']
@@ -148,10 +149,8 @@ export function ItemForm({ id, q, done, guard }: FormProps) {
             </div>
             {f.kind === 'tool' && <section aria-labelledby="lent-h" className="card bg-base-200 p-4 mb-5">
               <h2 id="lent-h" className="font-bold mb-2">{tr('Lent to someone?')}</h2>
-              <div className="grid grid-cols-[1fr_10rem] gap-2">
-                <input className="input w-full" aria-label={tr('Lent to (name)')} placeholder={tr('Name')} value={f.lentName} onChange={set('lentName')} />
-                <input className="input w-full" aria-label={tr('Since')} type="date" value={f.lentSince || (f.lentName ? today() : '')} onChange={set('lentSince')} />
-              </div>
+              <input className="input w-full mb-3" aria-label={tr('Lent to (name)')} placeholder={tr('Name')} value={f.lentName} onChange={set('lentName')} />
+              {f.lentName && <DateField label={tr('Since')} value={f.lentSince || today()} max={today()} quick={backChips()} onChange={(d) => setF((x) => ({ ...x, lentSince: d ?? '' }))} />}
               {existing?.lentTo && <button type="button" className="btn btn-tonal mt-2 justify-self-start" onClick={() => setF({ ...f, lentName: '', lentSince: '' })}>{tr('Got it back')}</button>}
             </section>}
             <Field label={tr('Brand or model')} hint={tr('Optional.')}><input className="input w-full" value={f.ownedDetail} onChange={set('ownedDetail')} placeholder={tr('e.g. Magnusson 42–210 Nm')} /></Field>
@@ -213,7 +212,7 @@ export function ItemForm({ id, q, done, guard }: FormProps) {
         {f.state === 'owned' && f.kind === 'tool' && (
           <div className="grid grid-cols-2 gap-2">
             <Field label={tr('Price paid £')} hint={tr('Optional.')}><input className="input w-full" type="number" step="0.01" min="0" inputMode="decimal" value={f.paid} onChange={set('paid')} /></Field>
-            {f.paid && <Field label={tr('Bought on')} hint={tr('Counts in Spending.')}><input className="input w-full" type="date" value={f.boughtOn || today()} onChange={set('boughtOn')} /></Field>}
+            {f.paid && <DateField label={tr('Bought on')} hint={tr('Counts in Spending.')} value={f.boughtOn || today()} max={today()} quick={backChips()} onChange={(d) => setF((x) => ({ ...x, boughtOn: d ?? '' }))} />}
           </div>
         )}
 

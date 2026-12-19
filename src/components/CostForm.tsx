@@ -5,6 +5,7 @@ import { Field, Segmented } from './ui'
 import { showToast } from './inplace'
 import type { FormProps } from './FormSheet'
 import { tr } from '../i18n'
+import { DateField, backChips } from './DatePicker'
 
 type Kind = ExtraSpend['kind']
 const kinds: { value: Kind; label: string }[] = [
@@ -63,9 +64,7 @@ export function CostForm({ id, done, guard }: FormProps) {
         <Field label={tr('Amount in £')}>
           <input className="input w-full tabular" required inputMode="decimal" type="number" step="0.01" min="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
         </Field>
-        <Field label={tr('Date')}>
-          <input className="input w-full" type="date" required value={day} max={today()} onChange={(e) => setDay(e.target.value)} />
-        </Field>
+        <DateField label={tr('Date')} value={day || undefined} max={today()} onChange={(d) => { if (d) setDay(d) }} quick={backChips()} />
         <div className="-mx-4 mb-2"><Segmented label={tr('Type')} value={kind} onChange={setKind} options={kinds} /></div>
         <Field label={tr('Vehicle')} hint={tr('Optional.')}>
           <select className="select w-full" value={vehicleId} onChange={(e) => { setVehicleId(e.target.value); setProjectId('') }}>

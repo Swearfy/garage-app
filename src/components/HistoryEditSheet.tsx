@@ -4,6 +4,7 @@ import { Field } from './ui'
 import { Sheet, showToast } from './inplace'
 import { tr } from '../i18n'
 import type { DoneEntry } from '../lib/reminders'
+import { DateField, backChips } from './DatePicker'
 
 /** Fran: what a row of Service history or Mileage readings can edit. */
 export type HistoryTarget =
@@ -71,7 +72,7 @@ export function HistoryEditSheet({ target, onClose }: { target: HistoryTarget | 
   return (
     <Sheet open={!!target} title={title} onClose={onClose}>
       <form onSubmit={(e) => { e.preventDefault(); void save() }}>
-        <Field label={tr('Date')}><input type="date" className="input w-full" required value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+        <DateField label={tr('Date')} value={date || undefined} onChange={(d) => { if (d) setDate(d) }} quick={backChips()} />
         <Field label={tr('Mileage')}><input type="number" inputMode="numeric" min="0" className="input w-full" required={target?.kind === 'reading'} value={reading} onChange={(e) => setReading(e.target.value)} /></Field>
         {target?.kind === 'done' && <Field label={tr('Cost')}><input type="number" inputMode="decimal" min="0" step="0.01" className="input w-full" value={cost} onChange={(e) => setCost(e.target.value)} /></Field>}
         <div className="flex flex-wrap gap-3 justify-between mt-2">
