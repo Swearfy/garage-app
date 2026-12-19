@@ -100,7 +100,7 @@ export function FinishJob({ job, open, onClose, onFinished }: { job: Job; open: 
           <input className="input w-24" inputMode="decimal" value={shop} onChange={(e) => setShop(e.target.value.replace(/[^\d.]/g, ''))} />
         </label>
 
-        <div className="rounded-[14px] bg-base-300 p-3 mb-4">
+        <div className="rounded-lg bg-base-300 p-3 mb-4">
           <p className="font-bold mb-1">{tr('This will also')}</p>
           <ul className="space-y-1">
             {live.filter((r) => suggested?.has(r.id)).map((r) => (

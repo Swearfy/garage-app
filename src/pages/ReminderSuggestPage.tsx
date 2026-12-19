@@ -112,7 +112,7 @@ export function ReminderSuggestPage() {
           </section>
         ))}
 
-        <section aria-labelledby="own-h" className="rounded-[20px] bg-base-200 p-4 mb-5">
+        <section aria-labelledby="own-h" className="rounded-lg bg-base-200 p-4 mb-5">
           <h2 id="own-h" className="font-bold mb-2">{tr('Add your own')}</h2>
           <input aria-label={tr('Name')} placeholder={tr('e.g. Gearbox oil')} className="input w-full mb-2" value={own.title} onChange={(e) => setOwn({ ...own, title: e.target.value })} />
           <div className="flex items-center gap-2 mb-3">

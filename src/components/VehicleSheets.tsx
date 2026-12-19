@@ -7,6 +7,7 @@ import { syncNotifications } from '../lib/remindersNotify'
 import { similarName } from '../lib/dupes'
 import { Sheet, saveWithUndo, showToast } from './inplace'
 import { Icon } from './Icon'
+import { distance, roadStatus } from '../lib/vehicles'
 import { tr } from '../i18n'
 
 /**
@@ -161,12 +162,15 @@ export function NewVehicleSheet({ open, onClose }: { open: boolean; onClose: () 
 /** The vehicle page's photo: tap to change it. Without one, a dashed "Add a photo" area in the same place. */
 export function VehiclePhoto({ v, onOpen }: { v: Vehicle; onOpen: () => void }) {
   const url = usePhotoUrl(v.photoId)
-  if (v.photoId && !url) return <div className="mx-4 mb-3 aspect-video rounded-[20px] bg-base-200" />
+  if (v.photoId && !url) return <div className="mx-4 mb-3 aspect-video rounded-lg bg-base-200" />
   return url
-    ? <button type="button" onClick={onOpen} aria-label={tr('Change photo')} className="block mx-4 mb-3 w-[calc(100%-2rem)] aspect-video rounded-[20px] overflow-hidden bg-neutral">
+    ? <button type="button" onClick={onOpen} aria-label={tr('Change photo')} className="relative block mx-4 mb-3 w-[calc(100%-2rem)] aspect-video rounded-lg overflow-hidden bg-neutral">
         <img src={url} alt="" className="w-full h-full object-cover" />
+        {/* Final look: status + mileage chips on the photo (the status itself changes from the line below). */}
+        <span className="photo-chip absolute top-2 left-2"><span className="status-dot" style={{ background: roadStatus(v).color }} />{roadStatus(v).word}</span>
+        {v.mileage != null && <span className="photo-chip absolute bottom-2 left-2 tabular">{distance(v.mileage, v.unit)}</span>}
       </button>
-    : <button type="button" onClick={onOpen} className="mx-4 mb-3 w-[calc(100%-2rem)] min-h-24 flex items-center justify-center gap-2 rounded-[20px] border-2 border-dashed border-neutral text-muted font-bold">
+    : <button type="button" onClick={onOpen} className="mx-4 mb-3 w-[calc(100%-2rem)] min-h-24 flex items-center justify-center gap-2 rounded-lg border-2 border-dashed border-neutral text-muted font-bold">
         <Icon name="camera" />{tr('Add a photo')}
       </button>
 }

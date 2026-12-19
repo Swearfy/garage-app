@@ -8,7 +8,10 @@ import { Icon } from '../components/Icon'
 import { VehicleRow } from '../components/VehicleRow'
 import { NowCard } from '../components/NowCard'
 import { IconTile } from '../components/IconTile'
-import { boardSummary, GENERAL } from '../lib/board'
+import { GENERAL, jobsFor, laneOf } from '../lib/board'
+import { buyLines, shoppingTotal } from '../lib/stuff'
+import type { IconName } from '../components/Icon'
+import type { Tint } from '../components/IconTile'
 import { enterDemo } from '../lib/demoMode'
 import { hasPersonal } from '../lib/personal'
 import { loadDue } from '../lib/reminders'
@@ -40,17 +43,21 @@ export function GaragePage() {
     return { total: parts.reduce((s, p) => s + p.value, 0), parts, budget: d.budget }
   }, [])
 
-  const general = useLiveQuery(() => boardSummary(GENERAL), [])
+  const general = useLiveQuery(async () => (await jobsFor(GENERAL)).filter((j) => laneOf(j.status) !== 'done').length, [])
+  const shop = useLiveQuery(async () => {
+    const lines = buyLines(await db.tools.toArray(), await db.jobs.toArray(), await db.vehicles.toArray()).filter((l) => !l.maybe)
+    return { n: lines.length, total: shoppingTotal(lines) }
+  }, [])
   const n = allVehicles?.length ?? 0
   const sub = allVehicles?.length ? tr('{n} vehicle', { n }) + (dueCount ? ` · ${tr('{n} thing due', { n: dueCount })}` : '') : undefined
 
   return (
     <>
       <TopBar title={tr('Garage')} sub={sub} search
-        action={<Link to="/settings" className="btn btn-ghost btn-circle" aria-label={tr('Settings')}><Icon name="settings" /></Link>} />
+        action={<Link to="/settings" className="btn btn-ghost btn-icon" aria-label={tr('Settings')}><Icon name="settings" /></Link>} />
       {/* Mark (Anya S7): first run leads with one clear action; no empty status cards. */}
       {vehicles?.length === 0 ? (
-        <section aria-labelledby="welcome-h" className="mx-4 mb-3 p-4 rounded-[20px] bg-base-200">
+        <section aria-labelledby="welcome-h" className="mx-4 mb-3 p-4 rounded-lg bg-base-200">
           <h2 id="welcome-h" className="text-xl font-bold mb-1">{tr('Welcome to your garage')}</h2>
           <p className="mb-4">{tr('Add a car, van or motorbike. Add a photo and the key figures you check most.')}</p>
           <button type="button" className="btn btn-primary w-full min-h-12" onClick={() => setAdding(true)}>{tr('Add your first vehicle')}</button>
@@ -59,6 +66,14 @@ export function GaragePage() {
           {hasPersonal && <Link to="/import" className="btn btn-text px-0 min-h-11 mt-2">{tr('Bring in my notes')}</Link>}
         </section>
       ) : <NowCard />}
+
+      {/* Final look (D): small stat tiles, 2 across. */}
+      <ul className="px-4 grid grid-cols-2 gap-3 mb-3" aria-label={tr('Summary')}>
+        <StatTile to="/reminders" icon="bell" tint="amber" label={tr('Reminders')} value={dueCount ? tr('{n} due', { n: dueCount }) : tr('All clear')} />
+        <StatTile to="/stuff" icon="cart" tint="blue" label={tr('Shopping')} value={shop?.n ? tr('{n} things', { n: shop.n }) : tr('Nothing')} sub={shop && shop.total > 0.004 ? gbp(shop.total) : undefined} />
+        <StatTile to="/garage/general" icon="toolbox" tint="grey" label={tr('General')} value={general ? tr('{n} open', { n: general }) : tr('Nothing')} />
+        <StatTile to="/spending" icon="receipt" tint="green" label={new Date().toLocaleDateString(locale(), { month: 'long' })} value={gbp(month?.total ?? 0)} />
+      </ul>
 
       {!!allVehicles?.length && <h2 className="section-label px-4 mt-4 mb-2">{tr('Vehicles')}</h2>}
       {owners.length > 0 && (
@@ -69,34 +84,32 @@ export function GaragePage() {
           ))}
         </div>
       )}
-      <ul className="px-4 grid grid-cols-[minmax(0,1fr)] gap-3 mb-3">
-        {vehicles?.map((v) => <li key={v.id}><VehicleRow v={v} /></li>)}
-        <li>
-          <Link to="/garage/general" className="flex items-center gap-3 p-4 rounded-[20px] bg-base-200">
-            <IconTile name="toolbox" tint="grey" />
-            <span className="flex-1 min-w-0">
-              <span className="block text-[19px] font-bold">{tr('General')}</span>
-              <span className="block text-muted">{general || tr("Ideas and jobs not tied to a vehicle")}</span>
-            </span>
-            <Icon name="chevron" />
-          </Link>
-        </li>
-        {month && month.total > 0.004 && (
+      {!!vehicles?.length && (
+        <ul className="px-4 grid grid-cols-2 gap-3 mb-3">
+          {vehicles.map((v) => <li key={v.id}><VehicleRow v={v} /></li>)}
           <li>
-            <Link to="/spending" className="flex items-center gap-3 p-4 rounded-[20px] bg-base-200">
-              <span className="flex-1">{tr('Spent in')}{' '}{new Date().toLocaleDateString(locale(), { month: 'long' })}</span>
-              <b className="tabular">{gbp(month.total)}</b>
-              <Icon name="chevron" />
-            </Link>
+            <button type="button" onClick={() => setAdding(true)} className="w-full h-full min-h-[180px] flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-neutral text-muted font-bold">
+              <Icon name="add" />{tr('Add a vehicle')}
+            </button>
           </li>
-        )}
-        {!!vehicles?.length && <li>
-          <button type="button" onClick={() => setAdding(true)} className="w-full flex items-center justify-center gap-2 min-h-16 rounded-[20px] border-2 border-dashed border-neutral text-muted font-bold">
-            <Icon name="add" />{tr('Add a vehicle')}
-          </button>
-        </li>}
-      </ul>
+        </ul>
+      )}
       <NewVehicleSheet open={adding} onClose={() => setAdding(false)} />
     </>
+  )
+}
+
+function StatTile({ to, icon, tint, label, value, sub }: { to: string; icon: IconName; tint: Tint; label: string; value: string; sub?: string }) {
+  return (
+    <li className="min-w-0">
+      <Link to={to} className="flex items-center gap-3 h-full min-h-16 p-3 rounded-lg bg-base-200">
+        <IconTile name={icon} tint={tint} size={36} />
+        <span className="min-w-0">
+          <span className="block text-sm text-muted truncate">{label}</span>
+          <span className="block font-display text-lg leading-tight text-strong truncate tabular">{value}</span>
+          {sub && <span className="block text-sm text-muted tabular">{sub}</span>}
+        </span>
+      </Link>
+    </li>
   )
 }

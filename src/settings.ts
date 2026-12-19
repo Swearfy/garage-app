@@ -1,10 +1,15 @@
-export type ThemeChoice = 'phone' | 'night-amber' | 'night-teal' | 'night-lavender' | 'night-moss' | 'night-burgundy' | 'brass' | 'sage' | 'dusk' | 'paper'
-export const DEFAULT_THEME: ThemeChoice = 'night-burgundy'
+export type ThemeChoice = 'phone' | 'ink' | 'burgundy' | 'graphite' | 'charcoal' | 'moss' | 'paper'
+export const DEFAULT_THEME: ThemeChoice = 'ink'
+// Mark (final look, 18 Dec 23:45): old theme ids move to the nearest new one. The old default (Night burgundy) moves to Ink.
+const OLD_THEMES: Record<string, ThemeChoice> = {
+  'night-burgundy': 'ink', 'night-lavender': 'ink', 'dusk': 'ink', 'night-amber': 'charcoal', 'brass': 'charcoal',
+  'night-teal': 'graphite', 'night-moss': 'moss', 'sage': 'moss', 'dark': 'ink', 'light': 'paper',
+}
 export type TextSize = 'normal' | 'large' | 'larger'
 
 const KEY = 'garage.settings'
 export interface Settings { theme: ThemeChoice; textSize: TextSize }
-const defaults: Settings = { theme: 'night-burgundy', textSize: 'normal' }
+const defaults: Settings = { theme: DEFAULT_THEME, textSize: 'normal' }
 
 export function loadSettings(): Settings {
   try {
@@ -19,6 +24,9 @@ export function loadSettings(): Settings {
       saved.theme = saved.theme === 'light' ? 'paper' : saved.theme === 'phone' ? 'phone' : DEFAULT_THEME
       saved.v = 5; localStorage.setItem(KEY, JSON.stringify(saved))
     }
+    // v6: final look themes.
+    if (saved.v < 6) { saved.theme = OLD_THEMES[saved.theme] ?? saved.theme; saved.v = 6; localStorage.setItem(KEY, JSON.stringify(saved)) }
+    if (!['phone', 'ink', 'burgundy', 'graphite', 'charcoal', 'moss', 'paper'].includes(saved.theme)) saved.theme = DEFAULT_THEME
     return { ...defaults, ...saved }
   } catch {
     return defaults
@@ -26,11 +34,11 @@ export function loadSettings(): Settings {
 }
 
 export function saveSettings(s: Settings): void {
-  localStorage.setItem(KEY, JSON.stringify({ ...s, v: 5 }))
+  localStorage.setItem(KEY, JSON.stringify({ ...s, v: 6 }))
   applySettings(s)
 }
 
-const sizes: Record<TextSize, string> = { normal: '106.25%', large: '118.75%', larger: '131.25%' }
+const sizes: Record<TextSize, string> = { normal: '100%', large: '112.5%', larger: '125%' }
 
 export function applySettings(s: Settings): void {
   const root = document.documentElement

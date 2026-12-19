@@ -18,7 +18,7 @@ export function reminderIcon(r: Reminder): { icon: IconName; tint: ReminderTint 
 }
 
 /** Tinted icon tile: 40 px in rows, 48 px on cards. Due items turn amber. */
-export function ReminderIcon({ r, due, size = 40 }: { r: Reminder; due?: Due; size?: 40 | 48 }) {
+export function ReminderIcon({ r, due, size = 40 }: { r: Reminder; due?: Due; size?: 36 | 40 | 48 }) {
   const m = reminderIcon(r)
   const tint = due && (due.state === 'overdue' || due.state === 'soon') ? 'amber' : due?.state === 'off' ? 'grey' : m.tint
   // QA CH19: the shared IconTile, so Warm paper gets light tiles like everywhere else.

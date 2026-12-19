@@ -32,7 +32,7 @@ export function ToastHost() {
   const host = document.querySelector<HTMLElement>('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]') ?? document.body
   return createPortal(
     <div role="status" aria-live="polite" data-toast className="fixed inset-x-0 bottom-[calc(88px+env(safe-area-inset-bottom))] z-50 flex justify-center px-4 pointer-events-none">
-      <div className="pointer-events-auto flex items-center gap-3 rounded-[14px] bg-base-300 border border-neutral px-4 min-h-12 max-w-md w-full">
+      <div className="pointer-events-auto flex items-center gap-3 rounded-lg bg-base-300 border border-neutral px-4 min-h-12 max-w-md w-full">
         <span className="flex-1">{t.text}</span>
         {t.undo && (
           <button type="button" className="btn btn-text min-h-11 h-11 px-2" onClick={async () => { const u = t.undo!; toast = null; clearTimeout(timer); emit(); await u() }}>
@@ -86,14 +86,14 @@ export function InlineText({ value, onSave, label, placeholder, multiline, class
       onKeyDown: (e: React.KeyboardEvent) => {
         if (e.key === 'Escape' || (e.key === 'Enter' && !multiline)) { e.preventDefault(); void commit() }
       },
-      className: `w-full bg-transparent rounded-[10px] outline outline-1 outline-primary px-2 py-1 ${inputClass}`,
+      className: `w-full bg-transparent rounded-lg outline outline-1 outline-primary px-2 py-1 ${inputClass}`,
     }
     return multiline ? <textarea rows={Math.max(3, text.split('\n').length)} {...common} /> : <input {...common} type={type} inputMode={type === 'number' ? 'decimal' : undefined} />
   }
   const empty = !(value ?? '').trim()
   return (
     <button type="button" onClick={() => setEditing(true)} aria-label={`${label}: ${empty ? 'empty' : value}. Tap to change`}
-      className={`group text-left w-full min-h-11 rounded-[10px] px-2 -mx-2 hover:bg-base-200 focus-visible:outline focus-visible:outline-1 focus-visible:outline-primary ${className}`}>
+      className={`group text-left w-full min-h-11 rounded-lg px-2 -mx-2 hover:bg-base-200 focus-visible:outline focus-visible:outline-1 focus-visible:outline-primary ${className}`}>
       {empty ? <span className="text-muted">{placeholder ?? `Add ${label.toLowerCase()}`}</span>
         : <span className={multiline ? 'whitespace-pre-wrap' : ''}>{format ? format(value!) : value}</span>}
       <Icon name="edit" size={16} className={`inline-block ms-2 align-[-2px] text-muted ${quiet ? 'opacity-0 group-hover:opacity-60 group-focus-visible:opacity-60' : 'opacity-60'}`} />

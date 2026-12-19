@@ -7,7 +7,9 @@ import { db, gbp, newId, now, quickLookKeys, type MileageEntry, type Vehicle } f
 import { syncNotifications } from '../lib/remindersNotify'
 import { canonicalOwner } from '../lib/owners'
 import { InlineText, MoreMenu, saveWithUndo } from '../components/inplace'
-import { removeRemindersFor } from '../lib/reminders'
+import { loadDue, removeRemindersFor } from '../lib/reminders'
+import { IconTile } from '../components/IconTile'
+import { reminderIcon } from '../components/ReminderIcon'
 import { TopBar, ConfirmDialog, PropRow, Tabs, LinkRow, useRemembered } from '../components/ui'
 import { loadSpending, monthlyBills, sum, thisMonth } from '../lib/spending'
 import { VehicleBoard } from '../components/VehicleBoard'
@@ -40,7 +42,7 @@ export function VehiclePage() {
   const [showAll, setShowAll] = useState(false)
   const [justSaved, setJustSaved] = useState<{ from?: number; at: string } | null>(null)
   const [editReading, setEditReading] = useState<MileageEntry | null>(null)
-  const [tab, setTab] = useRemembered<'board' | 'specs' | 'history'>('vehicleTab2', 'board')
+  const [tab, setTab] = useRemembered<'board' | 'reminders' | 'history' | 'specs'>('vehicleTab2', 'board')
 
   if (v === undefined) return <TopBar title={tr('Vehicle')} back="/" />
   if (v === null) return <TopBar title={tr('Vehicle not found')} back="/" />
@@ -77,7 +79,7 @@ export function VehiclePage() {
       {/* Anya 22:45: no Edit page link; change things where you see them. ⋯ holds the rest. */}
       <TopBar parent title={tr('Garage')} back="/" search={false} action={<span className="flex items-center gap-2">
         {/* User (preview comment 18 Dec 21:13): delete as an icon before ⋯. It still asks first. */}
-        <button type="button" className="btn btn-ghost btn-circle" aria-label={tr('Delete this vehicle')} onClick={() => setConfirmDelete(true)}><Icon name="trash" /></button>
+        <button type="button" className="btn btn-ghost btn-icon" aria-label={tr('Delete this vehicle')} onClick={() => setConfirmDelete(true)}><Icon name="trash" /></button>
         <MoreMenu title={v.nickname} actions={[
           { label: v.unit === 'mi' ? tr('Change to km') : tr('Change to miles'), onClick: () => setUnitOpen(true) },
         ]} />
@@ -105,7 +107,7 @@ export function VehiclePage() {
             {v.reg && <span aria-hidden="true">·</span>}
             {editing ? (
               <form className="inline-flex items-center gap-1" onSubmit={updateMileage}>
-                <input autoFocus aria-label={`Mileage in ${unitWord}`} className="w-28 bg-transparent rounded-[10px] outline outline-1 outline-primary px-2 py-1 tabular" type="number" inputMode="numeric" min="0"
+                <input autoFocus aria-label={`Mileage in ${unitWord}`} className="w-28 bg-transparent rounded-lg outline outline-1 outline-primary px-2 py-1 tabular" type="number" inputMode="numeric" min="0"
                   value={reading} placeholder={v.mileage != null ? String(v.mileage) : unitWord}
                   onChange={(e) => setReading(e.target.value)}
                   onBlur={() => { if (reading.trim()) void updateMileage(null); else setEditing(false) }}
@@ -113,7 +115,7 @@ export function VehiclePage() {
                 <span className="text-muted">{v.unit}</span>
               </form>
             ) : (
-              <button type="button" className="tabular min-h-11 rounded-[10px] px-2 -mx-2 hover:bg-base-200" onClick={() => setEditing(true)} aria-label={`Mileage: ${v.mileage != null ? distance(v.mileage, v.unit) : 'none yet'}. Tap to update`}>
+              <button type="button" className="tabular min-h-11 rounded-lg px-2 -mx-2 hover:bg-base-200" onClick={() => setEditing(true)} aria-label={`Mileage: ${v.mileage != null ? distance(v.mileage, v.unit) : 'none yet'}. Tap to update`}>
                 {v.mileage != null ? <>{distance(v.mileage, v.unit)} <span aria-hidden="true">·</span> <span className="text-primary font-bold">{tr('Update')}</span></> : <span className="text-primary font-bold">{tr('Add mileage')}</span>}
               </button>
             )}
@@ -128,10 +130,11 @@ export function VehiclePage() {
         </div>
       )}
 
+      <VehicleStats v={v} />
       <VehicleNext vehicleId={v.id} />
 
       <Tabs label={tr('Vehicle sections')} value={tab} onChange={setTab} options={[
-        { value: 'board', label: tr('Board') }, { value: 'specs', label: tr('Specs') }, { value: 'history', label: tr('Upkeep') },
+        { value: 'board', label: tr('Board') }, { value: 'reminders', label: tr('Reminders') }, { value: 'history', label: tr('History') }, { value: 'specs', label: tr('Specs') },
       ]} />
 
       {tab === 'board' && <VehicleBoard vehicleId={v.id} />}
@@ -139,12 +142,12 @@ export function VehiclePage() {
       {tab === 'specs' && (
         <>
 
-          <section aria-labelledby="ql-h" className="bg-base-200 rounded-[20px] mx-4 mb-4 px-4 py-2">
+          <section aria-labelledby="ql-h" className="bg-base-200 rounded-lg mx-4 mb-4 px-4 py-2">
             <h2 id="ql-h" className="section-label pt-2">{tr('Quick look')}</h2>
             {quickLookKeys.map(([k, label]) => {
               const f = v.specs?.[k]
               return (
-                <button key={k} type="button" className="block w-full text-left rounded-[10px] hover:bg-base-300/40" onClick={() => setFig([k, label, ''])} aria-label={`${label}: ${f?.value ?? tr('Not added')}`}>
+                <button key={k} type="button" className="block w-full text-left rounded-lg hover:bg-base-300/40" onClick={() => setFig([k, label, ''])} aria-label={`${label}: ${f?.value ?? tr('Not added')}`}>
                   {f?.value ? <PropRow label={label} value={f.value} confirmed={f.confirmed} />
                     : <PropRow label={label} value={<span className="text-primary font-bold">{tr('Add')}</span>} />}
                 </button>
@@ -155,7 +158,7 @@ export function VehiclePage() {
 
           <SpecSheet vehicleId={v.id} />
 
-          <section aria-labelledby="det-h" className="bg-base-200 rounded-[20px] mx-4 mb-4 px-4 py-2">
+          <section aria-labelledby="det-h" className="bg-base-200 rounded-lg mx-4 mb-4 px-4 py-2">
             <h2 id="det-h" className="section-label pt-2">{tr('Details')}</h2>
             {/* Anya 22:45: each detail edits in place; Undo in the toast is the way back. */}
             {([['reg', tr('Registration')], ['make', tr('Make')], ['model', tr('Model')], ['fuel', tr('Fuel')], ['engineCode', tr('Engine code')]] as const).map(([k, label]) => (
@@ -171,11 +174,12 @@ export function VehiclePage() {
         </>
       )}
 
+      {tab === 'reminders' && <ReminderList vehicleId={v.id} />}
+
       {tab === 'history' && (
         <>
-          <ReminderList vehicleId={v.id} />
           {history && history.length > 0 && (
-            <section aria-labelledby="mi-h" className="bg-base-200 rounded-[20px] mx-4 mb-4 px-4 py-2">
+            <section aria-labelledby="mi-h" className="bg-base-200 rounded-lg mx-4 mb-4 px-4 py-2">
               <h2 id="mi-h" className="section-label pt-2">{tr('Mileage readings')}</h2>
               <ul className="divide-y divide-neutral">
                 {history.slice(0, showAll ? undefined : 3).map((h) => (
@@ -206,9 +210,32 @@ export function VehiclePage() {
   )
 }
 
-/** This vehicle's spending this year, newest first (first 7), then a link to Spending. */
-function VehicleSpending({ vehicleId }: { vehicleId: string }) {
-  const d = useLiveQuery(async () => {
+/** Final look (Anya 00:25): three stat tiles under the header: MOT, Oil in, This year. */
+function VehicleStats({ v }: { v: Vehicle }) {
+  const due = useLiveQuery(() => loadDue(v.id), [v.id])
+  const year = useYearSpend(v.id)
+  const mot = due?.find((x) => x.r.kind === 'mot')
+  const oil = due?.find((x) => x.r.kind === 'service' && reminderIcon(x.r).icon === 'drop')
+  const tiles = [
+    { icon: 'motTick', tint: 'teal', label: tr('MOT'), value: mot ? mot.due.short : '–', warn: mot && mot.due.state !== 'ok' },
+    { icon: 'drop', tint: 'orange', label: tr('Oil in'), value: oil ? oil.due.short : '–', warn: oil && oil.due.state !== 'ok' },
+    { icon: 'receipt', tint: 'green', label: tr('This year'), value: year ? gbp(year.total) : '–', warn: false },
+  ] as const
+  return (
+    <ul className="mx-4 mb-3 grid grid-cols-3 gap-2" aria-label={tr('Summary')}>
+      {tiles.map((t) => (
+        <li key={t.label} className="min-w-0 rounded-lg bg-base-200 p-3">
+          <IconTile name={t.icon} tint={t.tint} size={32} />
+          <span className="block text-sm text-muted mt-2 truncate">{t.label}</span>
+          <span className={`block font-display text-lg leading-tight truncate tabular ${t.warn ? 'text-warning' : 'text-strong'}`}>{t.value}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function useYearSpend(vehicleId: string) {
+  return useLiveQuery(async () => {
     const all = await loadSpending(); const y = thisMonth().slice(0, 4)
     const mine = all.spends.filter((s) => s.vehicleId === vehicleId && s.day.startsWith(y)).sort((a, b) => b.day.localeCompare(a.day))
     const months = Array.from({ length: Number(thisMonth().slice(5, 7)) }, (_, i) => `${y}-${String(i + 1).padStart(2, '0')}`)
@@ -216,6 +243,11 @@ function VehicleSpending({ vehicleId }: { vehicleId: string }) {
     const billTotal = months.reduce((s, m) => s + monthlyBills(bills, m), 0)
     return { mine, total: sum(mine) + billTotal, billTotal, y }
   }, [vehicleId])
+}
+
+/** This vehicle's spending this year, newest first (first 7), then a link to Spending. */
+function VehicleSpending({ vehicleId }: { vehicleId: string }) {
+  const d = useYearSpend(vehicleId)
   if (!d) return null
   return (
     <>

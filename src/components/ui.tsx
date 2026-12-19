@@ -24,11 +24,11 @@ export function TopBar({ title, back, action, search = false, add, sub, parent }
     <header className="sticky top-0 z-10 bg-base-100 pt-[env(safe-area-inset-top)]">
       <div className="flex items-center gap-2 min-h-16 px-1">
         {back ? (
-          <a href={`#${back}`} onClick={(e) => { e.preventDefault(); goBack() }} className="btn btn-ghost btn-circle" aria-label={tr('Back')}><Icon name="arrowBack" /></a>
+          <a href={`#${back}`} onClick={(e) => { e.preventDefault(); goBack() }} className="btn btn-ghost btn-icon" aria-label={tr('Back')}><Icon name="arrowBack" /></a>
         ) : <span className="w-3" />}
         {parent ? <span className="flex-1 truncate text-muted font-bold">{title}</span>
           : <h1 className={`flex-1 truncate ${back ? 'text-xl font-bold' : 'page-title'}`}>{title}</h1>}
-        {search && <Link to="/search" className="btn btn-ghost btn-circle print:hidden" aria-label={tr('Search')}><Icon name="search" /></Link>}
+        {search && <Link to="/search" className="btn btn-ghost btn-icon print:hidden" aria-label={tr('Search')}><Icon name="search" /></Link>}
         {action}
         {add && (add.to
           ? <Link to={add.to} className="btn btn-text px-3"><Icon name="add" />{add.label}</Link>
@@ -157,7 +157,7 @@ export function FoldSection({ title, summary, open, children, className = '' }: 
   title: ReactNode; summary?: ReactNode; open?: boolean; children: ReactNode; className?: string
 }) {
   return (
-    <details className={`fold bg-base-200 rounded-[20px] mx-4 mb-3 ${className}`} open={open}>
+    <details className={`fold bg-base-200 rounded-lg mx-4 mb-3 ${className}`} open={open}>
       <summary>
         <span className="flex-1 font-bold">{title}</span>
         {summary != null && <span className="text-muted text-right">{summary}</span>}

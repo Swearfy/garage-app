@@ -15,17 +15,15 @@ import { CurrencySettings } from '../components/CurrencySettings'
 
 // Mark: Anya's darker set (DESIGN-SYSTEM.md, Themes). Swatch = [background, accent].
 const themes: { value: ThemeChoice; label: string; sw: [string, string] }[] = [
-  { value: 'night-burgundy', label: tr('Night, burgundy'), sw: ['#150C10', '#D496AB'] },
-  { value: 'night-lavender', label: tr('Night, lavender'), sw: ['#100E17', '#B3A8E8'] },
-  { value: 'night-amber', label: tr('Night, amber'), sw: ['#14100A', '#E2B06A'] },
-  { value: 'night-teal', label: tr('Night, teal'), sw: ['#0A1312', '#7FC9BD'] },
-  { value: 'night-moss', label: tr('Night, moss'), sw: ['#0E120A', '#ABC98B'] },
-  { value: 'brass', label: tr('Brass, dimmed'), sw: ['#0B0C0D', '#C9A253'] },
-  { value: 'sage', label: tr('Sage, dimmed'), sw: ['#0A0C0B', '#8FB89A'] },
-  { value: 'dusk', label: tr('Dusk, dimmed'), sw: ['#0A0B0E', '#8FA9D6'] },
+  { value: 'ink', label: tr('Ink'), sw: ['#15131D', '#A99FD6'] },
+  { value: 'burgundy', label: tr('Burgundy'), sw: ['#170F12', '#C994A6'] },
+  { value: 'graphite', label: tr('Graphite'), sw: ['#101616', '#86BDB3'] },
+  { value: 'charcoal', label: tr('Charcoal'), sw: ['#171513', '#D4AE74'] },
+  { value: 'moss', label: tr('Moss'), sw: ['#131610', '#A9C08D'] },
   { value: 'paper', label: tr('Warm paper (light)'), sw: ['#F4F3EF', '#E6B85C'] },
   { value: 'phone', label: tr('Match my phone'), sw: ['#000000', '#F4F3EF'] },
 ]
+const dark = (v: ThemeChoice) => v !== 'paper' && v !== 'phone'
 const sizes: { value: TextSize; label: string }[] = [
   { value: 'normal', label: tr('Normal') },
   { value: 'large', label: tr('Large') },
@@ -71,20 +69,22 @@ export function SettingsPage() {
       <h2 id="g-look" className="section-label mt-6 mb-2 first:mt-2">{tr('Appearance')}</h2>
       <fieldset className="fieldset bg-base-200 rounded-box p-4 mb-4 min-w-0">
         <legend className="fieldset-legend text-lg">{tr('Look')}</legend>
-        {/* Anya AN21: the five Night looks first; the rest fold under "More looks" (open if one of them is chosen). */}
-        {themes.filter((t) => t.value.startsWith('night-')).map((t) => (
-          <label key={t.value} className="label min-h-12 gap-3 text-base-content text-base">
-            <input type="radio" name="theme" className="radio radio-primary" checked={s.theme === t.value}
+        {/* Final look (Anya 00:25): the five dark looks as swatches first; Warm paper and Match my phone fold under "More looks". */}
+        <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+        {themes.filter((t) => dark(t.value)).map((t) => (
+          <label key={t.value} className={`flex flex-col gap-2 p-2 rounded-lg cursor-pointer border-2 ${s.theme === t.value ? 'border-primary' : 'border-transparent bg-base-300'}`}>
+            <input type="radio" name="theme" className="sr-only" checked={s.theme === t.value}
               onChange={() => update({ ...s, theme: t.value })} />
-            <span aria-hidden className="inline-flex w-9 h-6 rounded-md overflow-hidden border border-neutral shrink-0">
-              <span className="flex-1" style={{ background: t.sw[0] }} /><span className="flex-1" style={{ background: t.sw[1] }} />
+            <span aria-hidden className="flex h-10 rounded-md overflow-hidden">
+              <span className="flex-[2]" style={{ background: t.sw[0] }} /><span className="flex-1" style={{ background: t.sw[1] }} />
             </span>
-            <span className="whitespace-normal min-w-0">{t.label}</span>
+            <span className="text-sm font-bold text-base-content truncate">{t.label}</span>
           </label>
         ))}
-        <details className="mt-1" open={!s.theme.startsWith('night-')}>
+        </div>
+        <details className="mt-2" open={!dark(s.theme)}>
           <summary className="min-h-12 flex items-center font-bold cursor-pointer">{tr('More looks')}</summary>
-          {themes.filter((t) => !t.value.startsWith('night-')).map((t) => (
+          {themes.filter((t) => !dark(t.value)).map((t) => (
           <label key={t.value} className="label min-h-12 gap-3 text-base-content text-base">
             <input type="radio" name="theme" className="radio radio-primary" checked={s.theme === t.value}
               onChange={() => update({ ...s, theme: t.value })} />

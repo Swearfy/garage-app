@@ -34,30 +34,29 @@ export function Layout() {
         <Outlet />
       </main>
 
-      {/* v9 nav: Garage · Kit · Reminders · Jot down. Same places, same order, always. */}
-      <nav aria-label={tr('Main')} className="fixed bottom-0 inset-x-0 z-10 bg-base-200 pb-[env(safe-area-inset-bottom)]">
-        <ul className="mx-auto max-w-2xl grid grid-cols-4">
-          {sections.map((s) => (
-            <li key={s.to}>
-              <NavLink to={s.to} end={s.end} className="nav-item"
-                // Mark (Anya S4): tapping the tab you're on scrolls to the top instead of doing nothing.
-                onClick={(e) => { if (here === s.to) { e.preventDefault(); scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }) } }}>
-                {({ isActive }) => (
-                  <>
-                    <span className="nav-pill"><Icon name={isActive ? s.active : s.icon} /></span>
-                    <span className="nav-label">{s.label}</span>
-                  </>
-                )}
-              </NavLink>
-            </li>
-          ))}
-          <li className="min-w-0">
-            <button type="button" className="nav-item w-full" onClick={() => openJotDown()}>
-              <span className="nav-pill bg-primary text-primary-content"><Icon name="add" /></span>
-              <span className="nav-label">{tr('Jot down')}</span>
-            </button>
-          </li>
-        </ul>
+      {/* Final look (C): Garage · Kit · Reminders in one bar, plus a separate square + for Quick add. Same places, always. */}
+      <nav aria-label={tr('Main')} className="fixed bottom-0 inset-x-0 z-10 bg-base-100 pb-[env(safe-area-inset-bottom)]">
+        <div className="bottom-bar mx-auto max-w-2xl">
+          <ul className="bar-segments">
+            {sections.map((s) => (
+              <li key={s.to} className="min-w-0 flex">
+                <NavLink to={s.to} end={s.end} className="bar-seg flex-1"
+                  // Mark (Anya S4): tapping the tab you're on scrolls to the top instead of doing nothing.
+                  onClick={(e) => { if (here === s.to) { e.preventDefault(); scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }) } }}>
+                  {({ isActive }) => (
+                    <>
+                      <Icon name={isActive ? s.active : s.icon} />
+                      <span className="nav-label">{s.label}</span>
+                    </>
+                  )}
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+          <button type="button" className="bar-add" aria-label={tr('Quick add')} title={tr('Quick add')} onClick={() => openJotDown()}>
+            <Icon name="add" />
+          </button>
+        </div>
       </nav>
       <JotDown open={!!jot} preset={jot?.vid} onClose={closeJotDown} />
       <ToastHost />

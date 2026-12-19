@@ -57,7 +57,7 @@ export function JotDown({ open, preset, onClose }: { open: boolean; preset?: str
   const chip = (on: boolean) => `min-h-11 px-4 rounded-xl border font-bold ${on ? 'bg-base-content text-base-100 border-base-content' : 'border-neutral'}`
   return (
     // shadcn Sheet (18 Dec), like every other sheet: focus stays inside, returns to Jot down on close.
-    <Sheet open title={tr('Jot down')} onClose={onClose}>
+    <Sheet open title={tr('Quick add')} onClose={onClose}>
       <form onSubmit={save}>
         <label className="block mb-3"><span className="block text-sm font-bold mb-1">{tr('What is it?')}</span>
           <textarea autoFocus className="textarea w-full text-lg" rows={3} placeholder={tr('e.g. Check sill rust')} value={text} onChange={(e) => setText(e.target.value)} />

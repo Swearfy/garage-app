@@ -9,7 +9,7 @@ import { useScrollLock } from '../../lib/scrollLock'
  * shadcn/ui Dialog and AlertDialog (copied in, step 1). Radix underneath; daisy tokens on top so the look is unchanged.
  * AlertDialog is for the one question we still ask (delete a vehicle): it can't be dismissed by tapping outside.
  */
-const box = 'fixed left-1/2 top-1/2 z-40 w-[calc(100%-32px)] max-w-md -translate-x-1/2 -translate-y-1/2 max-h-[85dvh] overflow-y-auto rounded-[28px] bg-base-200 p-6 outline-none focus:outline-none focus-visible:outline-none'
+const box = 'fixed left-1/2 top-1/2 z-40 w-[calc(100%-32px)] max-w-md -translate-x-1/2 -translate-y-1/2 max-h-[85dvh] overflow-y-auto rounded-lg bg-base-200 p-6 outline-none focus:outline-none focus-visible:outline-none'
 const overlay = 'fixed inset-0 z-40 bg-black/60'
 
 export function Dialog(props: React.ComponentProps<typeof DialogPrimitive.Root>) {

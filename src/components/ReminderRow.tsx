@@ -59,7 +59,7 @@ export function ReminderCard(x: Item) {
   const needsNewDate = r.kind === 'tax' || r.kind === 'insurance'
   const act = async (f: () => Promise<unknown>) => { await f(); void syncNotifications() }
   return (
-    <li className="rounded-[20px] bg-base-200 p-4 mb-3">
+    <li className="rounded-lg bg-base-200 p-4 mb-3">
       <button type="button" onClick={() => openReminder(r.id)} className="w-full text-left flex items-start gap-3 mb-3">
         <ReminderIcon r={r} due={due} size={48} />
         <span className="flex-1">
@@ -81,7 +81,7 @@ export function ReminderCard(x: Item) {
 }
 
 /** Mark as done: optional cost; tax and insurance also ask for the new end date. */
-function DoneDialog({ open, r, onClose, onSave }: { open: boolean; r: Reminder; onClose: () => void; onSave: (o: { newEnd?: string; cost?: number }) => void }) {
+export function DoneDialog({ open, r, onClose, onSave }: { open: boolean; r: Reminder; onClose: () => void; onSave: (o: { newEnd?: string; cost?: number }) => void }) {
   const [end, setEnd] = useState('')
   const [cost, setCost] = useState('')
   const needsNewDate = r.kind === 'tax' || r.kind === 'insurance'

@@ -29,7 +29,7 @@ export function RemindersBanner() {
   if (!urgent.length) return null
   const overdue = urgent.filter((x) => x.due.state === 'overdue').length
   return (
-    <Link to="/reminders" className="flex items-center gap-3 rounded-[20px] bg-base-200 min-h-14 px-4 mx-4 mb-3">
+    <Link to="/reminders" className="flex items-center gap-3 rounded-lg bg-base-200 min-h-14 px-4 mx-4 mb-3">
       <span className="w-2.5 h-2.5 rounded-[3px] bg-primary shrink-0" aria-hidden="true" />
       <span>{overdue ? tr('{n} overdue', { n: overdue }) : ''}{overdue && urgent.length > overdue ? ', ' : ''}{urgent.length > overdue ? tr('{n} due soon', { n: urgent.length - overdue }) : ''}. <b>{tr('See reminders')}</b></span>
     </Link>
@@ -48,7 +48,7 @@ export function TopReminder() {
   const { r, v, due } = top
   const urgent = due.state === 'overdue' || due.state === 'soon'
   return (
-    <Link to="/reminders" className="block rounded-[20px] bg-base-200 mx-4 mb-3 p-4">
+    <Link to="/reminders" className="block rounded-lg bg-base-200 mx-4 mb-3 p-4">
       <span className="flex items-center gap-3">
         <span className="flex-1">
           <span className="section-label inline-flex items-center gap-2">

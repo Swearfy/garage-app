@@ -76,7 +76,7 @@ export function PhotoCrop({ file, onDone, onCancel }: { file: File; onDone: (b: 
   return (
     <div>
       <p className="text-muted mb-2">{tr('Drag to move it. Zoom to fit what you want on the card.')}</p>
-      <div ref={frame} className="relative w-full aspect-video overflow-hidden rounded-[20px] bg-neutral touch-none select-none cursor-grab mb-3"
+      <div ref={frame} className="relative w-full aspect-video overflow-hidden rounded-lg bg-neutral touch-none select-none cursor-grab mb-3"
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
         onWheel={(e) => { const r = frame.current!.getBoundingClientRect(); zoomTo(v.z * (e.deltaY < 0 ? 1.1 : 1 / 1.1), e.clientX - r.left, e.clientY - r.top) }}>
         {img && url && <img src={url} alt="" draggable={false} className="absolute top-0 left-0 max-w-none origin-top-left pointer-events-none"
