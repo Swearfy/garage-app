@@ -21,6 +21,8 @@ export interface Reminder {
   once?: boolean
   /** Date reminders: MOT due date, tax or insurance end date (YYYY-MM-DD). */
   dueDate?: string
+  /** "Only this one": a date and/or reading for the current round only. Marking it done drops it and the usual rule carries on. */
+  only?: { date?: string; at?: number }
   payment?: Payment; amount?: number
   remindDays: number; remindDistance?: number
   snoozedUntil?: string
@@ -66,6 +68,8 @@ export interface Due {
   text: string
   /** Time left for the right-hand side of a row, e.g. "12 days", "5 months", "800 miles". */
   short: string
+  /** True when the date or reading was changed for this round only. */
+  only?: boolean
 }
 
 const unitWord = (u: Vehicle['unit'] | undefined) => (u === 'km' ? 'km' : tr('miles'))
@@ -109,6 +113,7 @@ export function dueOf(r: Reminder, v?: Vehicle, today = todayDay(), perDay?: num
   } else if (r.kind === 'mileage') {
     date = addDays((v?.mileageAt ?? r.createdAt).slice(0, 10), r.everyDays ?? 14)
   } else { date = r.dueDate; if (r.dueAt != null) at = r.dueAt }
+  if (r.only && r.kind !== 'mileage') { date = r.only.date; at = r.only.at }
   if (!date && at == null) return { state: 'unknown', text: r.kind === 'service' ? tr('Add when it was last done') : tr('Add the date'), short: tr('No date') }
 
   const daysLeft = date ? daysBetween(today, date) : undefined
@@ -141,7 +146,7 @@ export function dueOf(r: Reminder, v?: Vehicle, today = todayDay(), perDay?: num
     : daysLeft != null && (distanceLeft == null || daysLeft <= 60) ? (daysLeft === 0 ? tr('Today') : daysLeft > 60 ? plural(Math.round(daysLeft / 30.4), 'month') : plural(daysLeft, 'day'))
     : distanceLeft != null ? `${distanceLeft.toLocaleString(locale())} ${u}`
     : daysLeft != null ? plural(Math.round(daysLeft / 30.4), 'month') : ''
-  return { state, date, daysLeft, at, distanceLeft, estDate, estDays, text, short }
+  return { state, date, daysLeft, at, distanceLeft, estDate, estDays, text, short, only: r.only ? true : undefined }
 }
 
 const rank: Record<DueState, number> = { overdue: 0, soon: 1, unknown: 2, ok: 3, snoozed: 4, off: 5 }
@@ -149,11 +154,22 @@ export function sortByDue<T extends { due: Due }>(list: T[]) {
   return list.sort((a, b) => rank[a.due.state] - rank[b.due.state] || (a.due.daysLeft ?? a.due.estDays ?? 99999) - (b.due.daysLeft ?? b.due.estDays ?? 99999))
 }
 
+/** How far through its interval a reminder is, 0..1 (undefined when we can't tell). */
+export function progressOf(r: Reminder, due: Due): number | undefined {
+  if (due.state === 'overdue') return 1
+  if (r.every && due.distanceLeft != null) return 1 - due.distanceLeft / r.every
+  if (due.daysLeft != null && due.date) {
+    const total = r.lastDoneAt ? daysBetween(r.lastDoneAt, due.date) : r.everyMonths ? r.everyMonths * 30.4 : 365
+    if (total > 0) return 1 - due.daysLeft / total
+  }
+  return undefined
+}
+
 // ---- actions ----
 export async function markDone(r: Reminder, v?: Vehicle, opts: { newEnd?: string; cost?: number } = {}) {
   const { newEnd, cost } = opts
   const day = todayDay()
-  const patch: Partial<Reminder> = { snoozedUntil: undefined, updatedAt: now() }
+  const patch: Partial<Reminder> = { snoozedUntil: undefined, only: undefined, updatedAt: now() }
   const entry: DoneEntry = { at: day, reading: v?.mileage, cost }
   if (r.once) {
     patch.off = true
@@ -243,7 +259,7 @@ export async function markRemindersDoneFromJob(ids: string[], opts: { reading?: 
     const r = await db.reminders.get(id)
     if (!r) continue
     const entry: DoneEntry = { at, reading: opts.reading }
-    const patch: Partial<Reminder> = { snoozedUntil: undefined, updatedAt: now(), history: [...(r.history ?? []), entry] }
+    const patch: Partial<Reminder> = { snoozedUntil: undefined, only: undefined, updatedAt: now(), history: [...(r.history ?? []), entry] }
     if (r.once) patch.off = true
     else if (!afterDone(r)) patch.dueDate = nextFixed(r, at)
     else { patch.lastDoneAt = at; if (opts.reading != null) patch.lastDoneReading = opts.reading }

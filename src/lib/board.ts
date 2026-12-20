@@ -3,7 +3,7 @@ import { showToast } from '../components/inplace'
 import { money, tr } from '../i18n'
 
 /** Mark v9: the vehicle board. Lanes come from the job's status, so the rest of the app stays in step. */
-export type Lane = 'ideas' | 'next' | 'doing' | 'paused' | 'done'
+export type Lane = 'ideas' | 'next' | 'doing' | 'paused' | 'done' | 'dropped'
 export const lanes: { value: Exclude<Lane, 'done'>; label: string }[] = [
   { value: 'ideas', label: tr('Ideas') }, { value: 'next', label: tr('Next') }, { value: 'doing', label: tr('Doing') }, { value: 'paused', label: tr('Paused') },
 ]
@@ -11,16 +11,19 @@ export function laneOf(s: JobStatus): Lane {
   if (s === 'Idea') return 'ideas'
   if (s === 'In progress') return 'doing'
   if (s === 'Paused') return 'paused'
+  if (s === 'Dropped') return 'dropped'
   if (s === 'Done' || s === 'Sent to a shop') return 'done'
   return 'next' // Planned, Waiting for tools or parts
 }
-export const laneStatus: Record<Exclude<Lane, 'done'>, JobStatus> = { ideas: 'Idea', next: 'Planned', doing: 'In progress', paused: 'Paused' }
+export const laneStatus: Record<Exclude<Lane, 'done' | 'dropped'>, JobStatus> = { ideas: 'Idea', next: 'Planned', doing: 'In progress', paused: 'Paused' }
 
 /** Next lane order: by `order`, then oldest first. */
 export const byOrder = (a: Job, b: Job) => (a.order ?? 1e9) - (b.order ?? 1e9) || a.createdAt.localeCompare(b.createdAt)
 
 /** Move a job up or down within its lane on this vehicle (rewrites order 0..n). */
 /** The board for things not tied to a vehicle (Anya 22:12: "General"). */
+/** On the board (not finished, not dropped). */
+export const isOpenLane = (s: JobStatus) => { const l = laneOf(s); return l !== 'done' && l !== 'dropped' }
 export const GENERAL = 'general'
 export const jobsFor = (vehicleId: string) =>
   vehicleId === GENERAL ? db.jobs.filter((j) => !j.vehicleId).toArray() : db.jobs.where('vehicleId').equals(vehicleId).toArray()
@@ -49,7 +52,7 @@ export async function setOrder(ids: string[]) {
   showToast(tr('Order saved'), () => db.transaction('rw', db.jobs, async () => { for (const [id, o] of before) await db.jobs.update(id, { order: o }) }))
 }
 
-export async function setLane(job: Job, lane: Exclude<Lane, 'done'>, pausedReason?: string) {
+export async function setLane(job: Job, lane: Exclude<Lane, 'done' | 'dropped'>, pausedReason?: string) {
   await db.jobs.update(job.id, { status: laneStatus[lane], pausedReason: lane === 'paused' ? pausedReason ?? job.pausedReason : undefined, updatedAt: now() })
 }
 

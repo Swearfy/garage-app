@@ -4,6 +4,7 @@ import { notificationsAvailable } from '../lib/remindersNotify'
 import { useReminderView } from '../lib/remindersView'
 import { TopBar, EmptyState, FilterChips, LinkRow } from '../components/ui'
 import { ReminderCard, ReminderRow, recentlyDone, splitDue } from '../components/ReminderRow'
+import { Icon } from '../components/Icon'
 import { tr } from '../i18n'
 
 const MAX_ROWS = 6
@@ -32,21 +33,21 @@ export function RemindersPage() {
 
       {due.length > 0 && (
         <section aria-labelledby="due-h" className="mx-4 mb-2">
-          <h2 id="due-h" className="section-label mb-2">{tr('Due soon (')}{due.length})</h2>
+          <h2 id="due-h" className="section-label mb-2 flex items-center gap-2"><Icon name="bell" size={18} /><span className="flex-1">{tr('Due soon')}</span><span>{due.length}</span></h2>
           <ul>{due.map((x) => <ReminderCard key={x.r.id} {...x} showVehicle={showVehicle} />)}</ul>
         </section>
       )}
 
       {noDate.length > 0 && (
         <section aria-labelledby="start-h" className="card bg-base-200 mx-4 mb-3 px-4 pt-3">
-          <h2 id="start-h" className="section-label">{tr('Needs a starting point (')}{noDate.length})</h2>
+          <h2 id="start-h" className="section-label flex items-center gap-2"><span className="flex-1">{tr('Needs a starting point')}</span><span>{noDate.length}</span></h2>
           <ul>{noDate.map((x) => <ReminderRow key={x.r.id} {...x} showVehicle={showVehicle} />)}</ul>
         </section>
       )}
 
       {coming.length > 0 && (
         <section aria-labelledby="coming-h" className="card bg-base-200 mx-4 mb-3 px-4 pt-3">
-          <h2 id="coming-h" className="section-label">{tr('Coming up (')}{coming.length})</h2>
+          <h2 id="coming-h" className="section-label flex items-center gap-2"><Icon name="event" size={18} /><span className="flex-1">{tr('Coming up')}</span><span>{coming.length}</span></h2>
           <ul>{coming.slice(0, MAX_ROWS).map((x) => <ReminderRow key={x.r.id} {...x} showVehicle={showVehicle} />)}</ul>
           {coming.length > MAX_ROWS && <p className="text-muted text-sm pb-2">{tr('Plus')}{' '}{coming.length - MAX_ROWS}{' '}{tr('more in Later and done.')}</p>}
         </section>

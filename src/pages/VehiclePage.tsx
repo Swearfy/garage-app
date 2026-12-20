@@ -6,7 +6,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, gbp, newId, now, quickLookKeys, type Vehicle } from '../db'
 import { syncNotifications } from '../lib/remindersNotify'
 import { canonicalOwner } from '../lib/owners'
-import { InlineText, MoreMenu, saveWithUndo } from '../components/inplace'
+import { InlineText, MoreMenu, PickerList, Sheet, saveWithUndo } from '../components/inplace'
 import { loadDue, removeRemindersFor } from '../lib/reminders'
 import { IconTile } from '../components/IconTile'
 import { reminderIcon } from '../components/ReminderIcon'
@@ -19,7 +19,8 @@ import { distance } from '../lib/vehicles'
 import { ReminderList } from '../components/ReminderList'
 import { SpecSheet } from '../components/SpecSheet'
 import { ServiceHistory } from '../components/ServiceHistory'
-import { locale } from '../i18n'
+import { CURRENCIES, currency as settingsCurrency, locale } from '../i18n'
+import { multiCurrency, vehicleCurrency } from '../lib/currency'
 import { tr } from '../i18n'
 import { UnitChangeSheet } from '../components/UnitChangeSheet'
 import { PhotoSheet, FigureSheet, RoadStatus, VehiclePhoto } from '../components/VehicleSheets'
@@ -30,6 +31,7 @@ export function VehiclePage() {
   const v = useLiveQuery(() => db.vehicles.get(id), [id])
   const [reading, setReading] = useState('')
   const [saved, setSaved] = useState('')
+  const [curOpen, setCurOpen] = useState(false)
   const [unitOpen, setUnitOpen] = useState(false) // Mark: miles ↔ km
   const [photoOpen, setPhotoOpen] = useState(false)
   const [fig, setFig] = useState<[string, string, string] | null>(null)
@@ -81,6 +83,10 @@ export function VehiclePage() {
         ]} />
       </span>} />
       <UnitChangeSheet v={v} open={unitOpen} onClose={() => setUnitOpen(false)} />
+      <Sheet open={curOpen} title={tr('Money for this vehicle')} onClose={() => setCurOpen(false)}>
+        <PickerList value={vehicleCurrency(v)} options={CURRENCIES.map((c) => ({ value: c.value, label: c.label }))}
+          onPick={async (c) => { setCurOpen(false); await save({ currency: c === settingsCurrency ? undefined : c }) }} />
+      </Sheet>
       <PhotoSheet v={v} open={photoOpen} onClose={() => setPhotoOpen(false)} />
       <FigureSheet v={v} k={fig?.[0] ?? null} label={fig?.[1] ?? ''} placeholder={fig?.[2] ?? ''} onClose={() => setFig(null)} />
       {/* Mark (K's feedback: "cant add picture", hidden under ⋯): the photo, or a clear place to add one, on top. */}
@@ -161,6 +167,12 @@ export function VehiclePage() {
               <PropRow key={k} label={label} value={<InlineText label={label} placeholder={tr('Not added')} value={v[k]} onSave={(x) => save({ [k]: x || undefined })} />} />
             ))}
             <PropRow label={tr('Owner')} value={<InlineText label={tr('Owner')} placeholder={tr('Me')} value={v.owner} onSave={async (x) => { await save({ owner: await canonicalOwner(x) }); void syncNotifications() }} />} />
+            {multiCurrency() && (
+              <PropRow label={tr('Money')} value={
+                <button type="button" className="min-h-11 px-2 -mx-2 rounded-lg hover:bg-base-300 text-right" aria-label={tr('Money: {x}. Tap to change', { x: CURRENCIES.find((c) => c.value === vehicleCurrency(v))!.label })} onClick={() => setCurOpen(true)}>
+                  {CURRENCIES.find((c) => c.value === vehicleCurrency(v))!.label}
+                </button>} />
+            )}
             <PropRow label={tr('Year')} value={<InlineText label={tr('Year')} placeholder={tr('Not added')} value={v.year ? String(v.year) : ''} onSave={(x) => { const n = Number(x); if (!x || (n > 1885 && n < 2100)) return save({ year: x ? n : undefined }) }} />} />
             {v.firstRegistered && <PropRow label={tr('First registered')} value={new Date(v.firstRegistered).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' })} />}
             <div className="py-2"><span className="block text-muted mb-1">{tr('Notes')}</span>

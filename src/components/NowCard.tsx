@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db'
-import { daysBetween, kindLabel, loadDue, markDone, snooze, type Due, type Reminder } from '../lib/reminders'
+import { kindLabel, loadDue, markDone, progressOf, snooze } from '../lib/reminders'
 import { syncNotifications } from '../lib/remindersNotify'
 import { openReminder } from './ReminderSheet'
 import { laneOf, byOrder } from '../lib/board'
@@ -12,17 +12,6 @@ import { DoneDialog } from './ReminderRow'
 import { IconTile } from './IconTile'
 import { NextCard } from './ui'
 import { tr } from '../i18n'
-
-/** How far through its interval a reminder is, 0..1 (undefined when we can't tell). */
-function progressOf(r: Reminder, due: Due): number | undefined {
-  if (due.state === 'overdue') return 1
-  if (r.every && due.distanceLeft != null) return 1 - due.distanceLeft / r.every
-  if (due.daysLeft != null && due.date) {
-    const total = r.lastDoneAt ? daysBetween(r.lastDoneAt, due.date) : r.everyMonths ? r.everyMonths * 30.4 : 365
-    if (total > 0) return 1 - due.daysLeft / total
-  }
-  return undefined
-}
 
 /**
  * Mark (final look, D's Now card): the one thing to do now. The most urgent reminder due within 2 weeks

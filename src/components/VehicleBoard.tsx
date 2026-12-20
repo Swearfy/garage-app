@@ -6,14 +6,14 @@ import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, us
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { restrictToVerticalAxis } from '@dnd-kit/modifiers'
-import { laneOf, byOrder, moveInLane, setOrder, jotIdea, jobLine, jobsFor, GENERAL, type Lane } from '../lib/board'
+import { isOpenLane, laneOf, byOrder, moveInLane, setOrder, jotIdea, jobLine, jobsFor, GENERAL, type Lane } from '../lib/board'
 import { JobStatusPicker } from './JobStatusPicker'
 import { FinishJob } from './FinishJob'
 import { Icon, type IconName } from './Icon'
 import { IconTile, type Tint } from './IconTile'
 
 /** Final look (Anya 00:25): each lane has a tinted status tile on its rows. */
-const laneLook: Record<Lane, [IconName, Tint]> = { doing: ['build', 'amber'], next: ['schedule', 'blue'], paused: ['pause', 'violet'], ideas: ['note', 'grey'], done: ['taskAlt', 'green'] }
+const laneLook: Record<Lane, [IconName, Tint]> = { doing: ['build', 'amber'], next: ['schedule', 'blue'], paused: ['pause', 'violet'], ideas: ['note', 'grey'], done: ['taskAlt', 'green'], dropped: ['close', 'grey'] }
 import { tr } from '../i18n'
 
 /** Mark: a board per vehicle, one list: Doing, Next (in order), Paused, Ideas folded. Done lives in Upkeep. */
@@ -45,7 +45,7 @@ export function VehicleBoard({ vehicleId }: { vehicleId: string }) {
       {/* Anya 22:21 (U7): one list with headings, no second tab row. Empty groups are hidden. */}
       {!doing.length && !next.length && !paused.length && <p className="mx-4 my-3 text-muted">{tr('Nothing planned yet. Jot an idea down, then tap its status to move it to Next.')}</p>}
       {/* Final look: filter chips. None pressed = the whole board (Ideas folded); one pressed = only that lane. */}
-      {jobs.some((j) => laneOf(j.status) !== 'done') && (
+      {jobs.some((j) => isOpenLane(j.status)) && (
         <div role="group" aria-label={tr('Show')} className="mx-4 mb-3 flex flex-wrap gap-2">
           {([['doing', tr('Doing'), doing], ['next', tr('Next'), next], ['ideas', tr('Ideas'), ideas], ['paused', tr('Paused'), paused]] as const).map(([l, label, list]) => (
             <button key={l} type="button" aria-pressed={only === l} onClick={() => setOnly(only === l ? null : l)}

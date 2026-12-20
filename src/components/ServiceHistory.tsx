@@ -35,7 +35,7 @@ export function ServiceHistory({ vehicleId }: { vehicleId: string }) {
   const data = useLiveQuery(async () => {
     const [v, jobs, rems, miles] = await Promise.all([
       db.vehicles.get(vehicleId),
-      db.jobs.where('vehicleId').equals(vehicleId).filter((j) => j.status === 'Done' || j.status === 'Sent to a shop').toArray(),
+      db.jobs.where('vehicleId').equals(vehicleId).filter((j) => j.status === 'Done' || j.status === 'Sent to a shop' || j.status === 'Dropped').toArray(),
       db.reminders.where('vehicleId').equals(vehicleId).toArray(),
       db.mileage.where('vehicleId').equals(vehicleId).sortBy('at'),
     ])
@@ -89,7 +89,7 @@ export function ServiceHistory({ vehicleId }: { vehicleId: string }) {
 function RowView({ r, v, onOpen }: { r: Row; v: Vehicle; onOpen: () => void }) {
   const day = fmtDate(r.at.slice(0, 10), { day: 'numeric', month: 'short', year: r.at.slice(0, 4) === todayDay().slice(0, 4) ? undefined : 'numeric' })
   const meta = r.kind === 'reading' ? `${day} · ${tr('reading')}`
-    : [day, r.reading != null && distance(r.reading, v.unit), r.kind === 'job' ? (r.job.doneBy ? tr('by {x}', { x: r.job.doneBy }) : tr('job done')) : tr('reminder done')].filter(Boolean).join(' · ')
+    : [day, r.reading != null && distance(r.reading, v.unit), r.kind === 'job' ? (r.job.status === 'Dropped' ? tr('dropped') : r.job.doneBy ? tr('by {x}', { x: r.job.doneBy }) : tr('job done')) : tr('reminder done')].filter(Boolean).join(' · ')
   const body = (
     <>
       <span aria-hidden className={`w-9 h-9 shrink-0 rounded-lg flex items-center justify-center icon-tile`} style={{ '--tile': r.kind === 'reading' ? '#9FB8E0' : r.kind === 'job' ? '#86C98F' : '#DDB36E' } as React.CSSProperties}>

@@ -8,6 +8,7 @@ import { openForm, openKitItem } from '../components/FormSheet'
 import { IconTile } from '../components/IconTile'
 import { addAmount, buyItem, buyLines, kindOf, lookOf, priceOf, shoppingTotal, statusOf, toneClass, tracked, type ShopLine } from '../lib/stuff'
 import { tr } from '../i18n'
+import { isOpenLane } from '../lib/board'
 import { similarName } from '../lib/dupes'
 
 type Tab = 'buy' | 'have'
@@ -248,7 +249,7 @@ export function StuffPage() {
                   <label className="flex-1"><span className="sr-only">{tr('Add to which job')}</span>
                     <select className="select w-full" value={toJob} onChange={(e) => setToJob(e.target.value)}>
                       <option value="">{tr('Add to a job…')}</option>
-                      {jobs.filter((x) => x.status !== 'Done' && x.status !== 'Sent to a shop').map((x) => <option key={x.id} value={x.id}>{[vehicles.find((v) => v.id === x.vehicleId)?.nickname ?? 'General', x.title].join(': ')}</option>)}
+                      {jobs.filter((x) => isOpenLane(x.status)).map((x) => <option key={x.id} value={x.id}>{[vehicles.find((v) => v.id === x.vehicleId)?.nickname ?? 'General', x.title].join(': ')}</option>)}
                     </select>
                   </label>
                   <button className="btn btn-primary" disabled={!toJob}>{tr('Add')}</button>

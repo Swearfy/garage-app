@@ -3,6 +3,7 @@ import type { Job, JobStatus, Tool } from '../db'
 import { Icon, type IconName } from './Icon'
 import { IconTile, type Tint } from './IconTile'
 import { needsOf } from '../lib/stuff'
+import { isOpenLane } from '../lib/board'
 import { tr, trv } from '../i18n'
 
 /** Progress bar with words beside it ("3 of 10 jobs"). Colour is never the only signal. */
@@ -30,7 +31,7 @@ export const inOrder = (jobs: Job[]) =>
 
 /** The one next job: something in progress first, otherwise the first open job in order. */
 export const nextJob = (jobs: Job[]) => {
-  const open = inOrder(jobs).filter((j) => j.status !== 'Done' && j.status !== 'Sent to a shop')
+  const open = inOrder(jobs).filter((j) => isOpenLane(j.status))
   return open.find((j) => j.status === 'In progress') ?? open[0]
 }
 
@@ -47,7 +48,7 @@ export function missing(j: Job, tools: Tool[]) {
 /** One icon and tint per job status, the same everywhere. */
 export const statusLook: Record<JobStatus, [IconName, Tint]> = {
   'In progress': ['build', 'blue'], 'Waiting for tools or parts': ['pause', 'amber'], Planned: ['schedule', 'grey'],
-  Done: ['taskAlt', 'green'], 'Sent to a shop': ['storefront', 'grey'], Idea: ['add', 'grey'], Paused: ['pause', 'violet'],
+  Done: ['taskAlt', 'green'], 'Sent to a shop': ['storefront', 'grey'], Idea: ['add', 'grey'], Paused: ['pause', 'violet'], Dropped: ['close', 'grey'],
 }
 
 /** Job row: title, vehicle and project chips, then a steps bar or what it's waiting for. */

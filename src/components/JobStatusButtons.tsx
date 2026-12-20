@@ -10,7 +10,7 @@ import { tr } from '../i18n'
  */
 export function JobStatusButtons({ j, update, onFinish }: { j: Job; update: (patch: Partial<Job>) => Promise<void>; onFinish?: () => void }) {
   const [asking, setAsking] = useState(false)
-  if (j.status === 'Done' || j.status === 'Sent to a shop') return null
+  if (j.status === 'Done' || j.status === 'Sent to a shop' || j.status === 'Dropped') return null
   const notStarted = j.status === 'Idea' || j.status === 'Planned' || j.status === 'Waiting for tools or parts'
   return (
     // QA AN4/CH18: one row; Start / Carry on is the accent button (same as the vehicle page); Pause and Finish are tonal, no icons.

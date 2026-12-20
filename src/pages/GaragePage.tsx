@@ -8,7 +8,7 @@ import { Icon } from '../components/Icon'
 import { VehicleRow } from '../components/VehicleRow'
 import { NowCard } from '../components/NowCard'
 import { IconTile } from '../components/IconTile'
-import { GENERAL, jobsFor, laneOf } from '../lib/board'
+import { GENERAL, isOpenLane, jobsFor } from '../lib/board'
 import { buyLines, shoppingTotal } from '../lib/stuff'
 import type { IconName } from '../components/Icon'
 import type { Tint } from '../components/IconTile'
@@ -43,7 +43,7 @@ export function GaragePage() {
     return { total: parts.reduce((s, p) => s + p.value, 0), parts, budget: d.budget }
   }, [])
 
-  const general = useLiveQuery(async () => (await jobsFor(GENERAL)).filter((j) => laneOf(j.status) !== 'done').length, [])
+  const general = useLiveQuery(async () => (await jobsFor(GENERAL)).filter((j) => isOpenLane(j.status)).length, [])
   const shop = useLiveQuery(async () => {
     const lines = buyLines(await db.tools.toArray(), await db.jobs.toArray(), await db.vehicles.toArray()).filter((l) => !l.maybe)
     return { n: lines.length, total: shoppingTotal(lines) }

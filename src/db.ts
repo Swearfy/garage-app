@@ -92,7 +92,7 @@ export interface Photo {
 export interface LogEntry { id: string; at: string; stepId?: string; photoId?: string; text?: string }
 
 // v9 board: Idea → Ideas; Planned / Waiting → Next; In progress → Doing; Paused → Paused; Done / Sent to a shop → Done.
-export const jobStatuses = ['Idea', 'Planned', 'Waiting for tools or parts', 'In progress', 'Paused', 'Done', 'Sent to a shop'] as const
+export const jobStatuses = ['Idea', 'Planned', 'Waiting for tools or parts', 'In progress', 'Paused', 'Done', 'Sent to a shop', 'Dropped'] as const
 export type JobStatus = (typeof jobStatuses)[number]
 export interface Step { id: string; text: string; done: boolean; stageId?: string /* v9: which stage it belongs to */ }
 /** v9: a named group of steps inside a job, e.g. Sand · Fill · Prime · Paint · Refit. */

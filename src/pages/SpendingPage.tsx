@@ -8,6 +8,7 @@ import { Icon } from '../components/Icon'
 import { billCountsIn, loadSpending, monthlyBills, sane, setBudget, spendKinds, sum, type Spend } from '../lib/spending'
 import { locale } from '../i18n'
 import { moneyIn } from '../lib/currency'
+import { ownersOf } from '../lib/owners'
 import { tr } from '../i18n'
 
 type Period = 'month' | 'year' | 'all'
@@ -34,9 +35,19 @@ export function SpendingPage() {
   const setSplit = (s: SplitBy) => { localStorage.setItem('garage.spending.split', s); setSplitRaw(s) }
   const [ym, setYm] = useState(today().slice(0, 7))
   const [editBudget, setEditBudget] = useState<string | null>(null)
+  // Whose spending: null = everyone, '' = mine, else an owner's name. Remembered on this phone.
+  const [ownerSel, setOwnerSel] = useState<string | null>(() => { const s = localStorage.getItem('garage.spending.owner'); return s === null || s === '\u0000' ? null : s })
+  const pickOwner = (o: string | null) => { localStorage.setItem('garage.spending.owner', o === null ? '\u0000' : o); setOwnerSel(o) }
 
   if (!data) return <TopBar title={tr('Spending')} back="/" />
-  const { spends, bills, toBuy, noPrice, budget, unconverted } = data
+  const { toBuy, noPrice, budget, unconverted } = data
+  const owners = ownersOf(vehicles ?? [])
+  // A stale choice (that owner has no vehicles any more) shows everyone.
+  const who = owners.length && ownerSel !== null && (ownerSel === '' || owners.includes(ownerSel)) ? ownerSel : null
+  // Spending with no vehicle (tools, shop stock) counts as mine.
+  const ownerOf = (vid?: string) => (vid ? vehicles?.find((v) => v.id === vid)?.owner ?? '' : '')
+  const spends = who === null ? data.spends : data.spends.filter((s) => ownerOf(s.vehicleId) === who)
+  const bills = who === null ? data.bills : data.bills.filter((b) => ownerOf(b.vehicleId) === who)
   const key = period === 'month' ? ym : period === 'year' ? ym.slice(0, 4) : ''
   const inPeriod = spends.filter((s) => s.day.startsWith(key)).sort((a, b) => b.day.localeCompare(a.day))
   // A mistyped date (year 0020, or a blank) must not stretch All time over centuries of months, each with its monthly bills.
@@ -46,7 +57,7 @@ export function SpendingPage() {
   const periodMonths = period === 'month' ? [ym] : period === 'year' ? Array.from({ length: 12 }, (_, i) => `${key}-${String(i + 1).padStart(2, '0')}`) : allMonths
   const billsInPeriod = periodMonths.reduce((s, m) => s + monthlyBills(bills, m), 0)
   const total = sum(inPeriod) + billsInPeriod
-  const periodBudget = budget != null && period !== 'all' ? budget * (period === 'month' ? 1 : 12) : undefined
+  const periodBudget = budget != null && period !== 'all' && who === null ? budget * (period === 'month' ? 1 : 12) : undefined
   const vName = (id?: string) => vehicles?.find((v) => v.id === id)?.nickname ?? 'Not for a vehicle'
 
   // Breakdown by type, and by vehicle (tools count as "Not for a vehicle").
@@ -74,6 +85,14 @@ export function SpendingPage() {
     <>
       <TopBar title={tr('Spending')} back="/" add={{ onClick: () => openForm({ kind: 'cost' }), label: tr('Add a cost') }} />
       <Segmented label={tr('Show')} value={period} onChange={setPeriod} options={[{ value: 'month', label: tr('Month') }, { value: 'year', label: tr('Year') }, { value: 'all', label: tr('All time') }]} />
+      {owners.length > 0 && (
+        <div role="group" aria-label={tr('Show spending of')} className="px-4 mb-3 flex flex-wrap gap-2">
+          {([[null, tr('All')], ['', tr('Mine')], ...owners.map((o) => [o, tr("{name}'s", { name: o })] as const)] as const).map(([val, label]) => (
+            <button key={String(val)} type="button" aria-pressed={who === val} onClick={() => pickOwner(val)}
+              className={`min-h-11 px-4 rounded-xl font-bold ${who === val ? 'bg-base-300 text-base-content' : 'bg-base-200 text-muted'}`}>{label}</button>
+          ))}
+        </div>
+      )}
       {period !== 'all' && (
         <div className="flex items-center justify-between px-2 mb-2">
           <button type="button" className="btn btn-ghost min-h-12" onClick={() => setYm(shiftMonth(ym, period === 'month' ? -1 : -12))} aria-label={period === 'month' ? tr("Previous month") : tr("Previous year")}><Icon name="arrowBack" /></button>
@@ -90,7 +109,7 @@ export function SpendingPage() {
               <div className="h-3 rounded-[3px] bg-base-300" aria-hidden="true"><div className="h-3 rounded-[3px] bg-primary" style={{ width: `${Math.min(100, Math.round((total / Math.max(periodBudget, 1)) * 100))}%` }} /></div>
               <p>{tr('Budget')}{' '}{gbp(periodBudget)} · {left! >= 0 ? <>{gbp(left!)} left</> : <>{gbp(-left!)} over</>}</p>
             </>
-          ) : <p className="text-sm text-muted">{budget != null ? `Monthly budget ${gbp(budget)}. Pick Month or Year to compare.` : tr("No budget set yet.")}</p>}
+          ) : <p className="text-sm text-muted">{budget != null ? who !== null ? tr('The budget is for everyone, so it is hidden here. Pick All to compare.') : `Monthly budget ${gbp(budget)}. Pick Month or Year to compare.` : tr("No budget set yet.")}</p>}
           {editBudget == null ? (
             <button type="button" className="btn btn-tonal self-start" onClick={() => setEditBudget(budget?.toString() ?? '')}>{budget != null ? tr("Change monthly budget") : tr("Set a monthly budget")}</button>
           ) : (

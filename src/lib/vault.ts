@@ -84,7 +84,7 @@ export async function buildVault(): Promise<VaultFiles> {
 
   files.set('_app/mileage.csv', toCsv(mileage.map((m) => ({ ...m, vehicle: vName.get(m.vehicleId) }))))
   files.set('_app/costs.csv', toCsv((await db.spends.toArray()).map((x) => ({ ...x, vehicle: x.vehicleId ? vName.get(x.vehicleId) : undefined, project: x.projectId ? pName.get(x.projectId) : undefined }))))
-  files.set('_app/reminders.csv', toCsv(reminders.map((r) => ({ ...r, history: r.history ? JSON.stringify(r.history) : undefined, vehicle: r.vehicleId ? vName.get(r.vehicleId) : undefined }))))
+  files.set('_app/reminders.csv', toCsv(reminders.map((r) => ({ ...r, history: r.history ? JSON.stringify(r.history) : undefined, only: r.only ? JSON.stringify(r.only) : undefined, vehicle: r.vehicleId ? vName.get(r.vehicleId) : undefined }))))
   // Settings worth keeping (budget, Fran's reminder templates). The folder handle and internal flags stay out.
   const keep = (await db.settings.toArray()).filter((x) => !['vaultHandle', 'vaultWrittenAt', 'filledFromNotes'].includes(x.key))
   files.set('_app/settings.json', JSON.stringify(Object.fromEntries(keep.map((x) => [x.key, x.value])), null, 1))

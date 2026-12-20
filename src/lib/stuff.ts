@@ -55,7 +55,7 @@ export const toneClass = { buy: 'text-primary', have: 'text-success', lent: 'tex
 
 /** Jobs whose needs count. Paused jobs, ideas and laid-up or archived vehicles don't. */
 export function counts(j: Job, vehicles?: Vehicle[]) {
-  if (j.status === 'Done' || j.status === 'Sent to a shop' || j.status === 'Paused' || j.status === 'Idea') return false
+  if (j.status === 'Done' || j.status === 'Sent to a shop' || j.status === 'Paused' || j.status === 'Dropped' || j.status === 'Idea') return false
   const v = j.vehicleId ? vehicles?.find((x) => x.id === j.vehicleId) : undefined
   return !(v && (v.archived || (v as { laidUp?: boolean }).laidUp))
 }

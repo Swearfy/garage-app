@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import type { Vehicle } from '../db'
-import { addMonths, markDone, setOff, snooze, startToday, todayDay, type Due, type Reminder } from '../lib/reminders'
+import { addMonths, markDone, progressOf, setOff, snooze, startToday, todayDay, type Due, type Reminder } from '../lib/reminders'
 import { syncNotifications } from '../lib/remindersNotify'
 import { Icon } from './Icon'
 import { ReminderIcon } from './ReminderIcon'
@@ -36,12 +36,12 @@ export function ReminderRow(x: Item) {
     <li className="border-b border-neutral last:border-b-0">
       {/* Mark (Anya 22:45): a reminder opens as a sheet; its details edit in place. */}
       <button type="button" onClick={() => openReminder(r.id)} className="w-full text-left flex items-center gap-3 min-h-[68px] py-2">
-        <ReminderIcon r={r} due={due} />
-        <span className="flex-1">
-          <Title {...x} />
-          <span className="block text-sm text-muted">{due.text}{r.payment ? tr(r.payment === 'monthly' ? ' · paid monthly' : ' · paid in one go') : ''}</span>
+        <ReminderIcon r={r} due={due} size={36} />
+        <span className="flex-1 min-w-0">
+          <span className="block font-display text-strong"><Title {...x} /></span>
+          <span className="block text-sm text-muted">{due.text}{due.only ? tr(' · this one only') : ''}{r.payment ? tr(r.payment === 'monthly' ? ' · paid monthly' : ' · paid in one go') : ''}</span>
         </span>
-        <span className={`tabular text-right ${due.state === 'overdue' || due.state === 'soon' ? 'font-bold' : 'text-muted'}`}>{due.short}</span>
+        <span className={`tabular text-right ${due.state === 'overdue' || due.state === 'soon' ? 'font-display text-strong' : 'text-muted'}`}>{due.short}</span>
         <Icon name="chevron" />
       </button>
       {canStart && (
@@ -53,28 +53,39 @@ export function ReminderRow(x: Item) {
   )
 }
 
-/** Card for something due soon or overdue: Mark as done, Snooze a week. */
+/** Card for something due soon or overdue (same look as the Garage Now card): big number, progress, Mark done + Snooze. */
 export function ReminderCard(x: Item) {
   const { r, v, due } = x
   const [open, setOpen] = useState(false)
   const needsNewDate = r.kind === 'tax' || r.kind === 'insurance'
   const act = async (f: () => Promise<unknown>) => { await f(); void syncNotifications() }
+  const m = due.short.match(/^(-?[\d.,]+)\s*(.*)$/)
+  const p = progressOf(r, due)
   return (
-    <li className="rounded-lg bg-base-200 p-4 mb-3">
-      <button type="button" onClick={() => openReminder(r.id)} className="w-full text-left flex items-start gap-3 mb-3">
-        <ReminderIcon r={r} due={due} size={48} />
-        <span className="flex-1">
-          <DueMark due={due} />
-          <span className="block text-lg font-bold mt-1">{v && x.showVehicle ? `${v.nickname}: ` : ''}{r.title}{unconfirmed(r) && <> <NotConfirmed /></>}</span>
-          <span className="block text-muted">{due.text}</span>
+    <li className="card bg-base-200 p-4 mb-3">
+      <button type="button" onClick={() => openReminder(r.id)} className="w-full text-left flex items-start gap-3">
+        <ReminderIcon r={r} due={due} size={36} />
+        <span className="flex-1 min-w-0">
+          <span className="block text-sm text-muted"><DueMark due={due} />{!(due.state === 'overdue' || due.state === 'soon') && tr('Reminder')}{v && x.showVehicle ? ` · ${v.nickname}` : ''}</span>
+          <span className="block font-display text-xl text-strong">{r.title}{unconfirmed(r) && <> <NotConfirmed /></>}</span>
         </span>
       </button>
-      <div className="flex gap-2 flex-wrap">
-        {r.kind === 'mileage' && v ? <Link to={`/garage/${v.id}`} className="btn btn-tonal min-h-12"><Icon name="speed" />{tr('Update mileage')}</Link> : <button className="btn btn-tonal min-h-12" onClick={() => setOpen(true)}>
-          <Icon name="check" />{r.kind === 'mot' ? tr("Passed MOT") : needsNewDate ? tr("Renewed") : tr("Mark as done")}
+      <p className="mt-3">
+        {m ? <><span className={`font-display text-4xl tabular ${due.state === 'overdue' ? 'text-warning' : 'text-strong'}`}>{m[1]}</span> <span className="text-muted">{m[2]}</span></>
+          : <span className="font-display text-2xl text-strong">{due.short}</span>}
+      </p>
+      <p className="text-sm text-muted">{due.text}{due.only ? tr(' · this one only') : ''}</p>
+      {p != null && (
+        <div className="now-bar mt-3" role="progressbar" aria-label={tr('Progress')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(Math.min(1, Math.max(0, p)) * 100)}>
+          <span style={{ width: `${Math.min(1, Math.max(0, p)) * 100}%` }} />
+        </div>
+      )}
+      <div className="flex gap-2 flex-wrap mt-4">
+        {r.kind === 'mileage' && v ? <Link to={`/garage/${v.id}`} className="btn btn-primary flex-1"><Icon name="speed" />{tr('Update mileage')}</Link> : <button className="btn btn-primary flex-1" onClick={() => setOpen(true)}>
+          {r.kind === 'mot' ? tr("Passed MOT") : needsNewDate ? tr("Renewed") : tr("Mark done")}
         </button>}
-        <button className="btn btn-text min-h-12" onClick={() => act(() => snooze(r, 7))}><Icon name="snooze" />{tr('Snooze a week')}</button>
-        <button className="btn btn-text min-h-12" onClick={() => act(() => setOff(r, true))}>{tr('Not needed')}</button>
+        <button className="btn btn-tonal flex-1" onClick={() => act(() => snooze(r, 7))}>{tr('Snooze a week')}</button>
+        <button className="btn btn-text" onClick={() => act(() => setOff(r, true))}>{tr('Not needed')}</button>
       </div>
       <DoneDialog open={open} r={r} onClose={() => setOpen(false)} onSave={(o) => act(() => markDone(r, v, o)).then(() => setOpen(false))} />
     </li>

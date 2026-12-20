@@ -57,20 +57,26 @@ export function ReminderForm({ id, q, done, guard }: FormProps) {
   const [picker, setPicker] = useState(false)
   const [alerts, setAlerts] = useState(false)
   const [problem, setProblem] = useState('')
+  // What the sheet showed when it opened, to tell whether the date/mileage or the repeat rule was changed.
+  const [initial, setInitial] = useState<{ date?: string; miles: string }>({ miles: '' })
+  const [ask, setAsk] = useState<{ all: Reminder; only: Reminder } | null>(null)
 
   // Fill the screen from the stored reminder once it loads (edit), or from the link's kind (add).
   useEffect(() => {
     if (!existing) { if (!id && q.kind && q.kind !== 'other') pick(chipsFor(undefined).find((c) => c.kind === q.kind)); return }
     setR(existing)
     const ru = ruleOf(existing)
-    if (existing.once) { setMode('none'); setDate(existing.dueDate); setMiles(existing.dueAt?.toString() ?? '') }
+    const ov = existing.only
+    if (existing.once) { setMode('none'); setDate(existing.dueDate); setMiles(existing.dueAt?.toString() ?? ''); setInitial({ date: existing.dueDate, miles: existing.dueAt?.toString() ?? '' }) }
     else if (ru.anchor === 'done') {
       setMode('custom'); setRule(ru)
-      setDate(existing.lastDoneAt && ru.n ? addRule(existing.lastDoneAt.slice(0, 10), ru) : undefined)
-      setMiles(existing.lastDoneReading != null && existing.every ? String(existing.lastDoneReading + existing.every) : '')
+      const d0 = ov ? ov.date : existing.lastDoneAt && ru.n ? addRule(existing.lastDoneAt.slice(0, 10), ru) : undefined
+      const m0 = ov ? (ov.at?.toString() ?? '') : existing.lastDoneReading != null && existing.every ? String(existing.lastDoneReading + existing.every) : ''
+      setDate(d0); setMiles(m0); setInitial({ date: d0, miles: m0 })
     } else {
       setMode(!existing.everyDays && (!existing.everyMonths || existing.everyMonths === 12) ? 'year' : 'custom'); setRule(ru)
-      setDate(existing.dueDate); setMiles(existing.dueAt?.toString() ?? '')
+      const d0 = ov ? ov.date : existing.dueDate, m0 = (ov ? ov.at : existing.dueAt)?.toString() ?? ''
+      setDate(d0); setMiles(m0); setInitial({ date: d0, miles: m0 })
     }
   }, [existing]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -143,7 +149,7 @@ export function ReminderForm({ id, q, done, guard }: FormProps) {
     if (live.anchor === 'date') {
       if (!date) return tr('Add the date it is due.')
       if (!live.n) return tr('Say how often it repeats.')
-      return { ...base, ...clear, kind: fixedKind, dueDate: date, ...interval(live), ...(mode === 'year' ? { everyMonths: undefined } : {}) }
+      return { ...base, ...clear, kind: fixedKind, dueDate: date, dueAt: milesN, ...interval(live), ...(mode === 'year' ? { everyMonths: undefined } : {}) }
     }
     if (!live.n && !live.dist) return tr('Say how often it repeats.')
     const out: Reminder = { ...base, ...clear, kind: 'service', dueDate: undefined, every: live.dist, ...interval(live) }
@@ -162,7 +168,23 @@ export function ReminderForm({ id, q, done, guard }: FormProps) {
     e.preventDefault()
     const x = build()
     if (typeof x === 'string') { setProblem(x); return }
-    await persist(x)
+    const ex = existing
+    if (ex && !ex.once && !x.once) {
+      const sameRule = x.every === ex.every && x.everyMonths === ex.everyMonths && x.everyDays === ex.everyDays && afterDone(x) === afterDone(ex) && x.kind === ex.kind
+      const moved = date !== initial.date || miles.trim() !== initial.miles.trim()
+      if (sameRule && !moved) {
+        // Nothing about the schedule changed: keep exactly what was stored (including any "only this one" date).
+        await persist({ ...x, dueDate: ex.dueDate, dueAt: ex.dueAt, lastDoneAt: ex.lastDoneAt, lastDoneReading: ex.lastDoneReading, only: ex.only })
+        return
+      }
+      if (sameRule && moved) {
+        // Same repeat, new date or mileage: ask whether it is just this round or the whole series.
+        const only: Reminder = { ...x, dueDate: ex.dueDate, dueAt: ex.dueAt, lastDoneAt: ex.lastDoneAt, lastDoneReading: ex.lastDoneReading, only: { date: date || undefined, at: milesN } }
+        setAsk({ all: { ...x, only: undefined }, only })
+        return
+      }
+    }
+    await persist({ ...x, only: undefined })
   }
   async function remove() {
     const before = existing
@@ -269,6 +291,18 @@ export function ReminderForm({ id, q, done, guard }: FormProps) {
         {id && <button type="button" className="btn btn-tonal" onClick={() => void remove()}><Icon name="trash" />{tr('Delete')}</button>}
       </div>
 
+      <Sheet open={!!ask} title={tr('Change which ones?')} onClose={() => setAsk(null)}>
+        <p className="text-muted mb-4">{tr('This repeats. You changed when it is due.')}</p>
+        <div className="flex flex-col gap-3">
+          <button type="button" className="rounded-lg bg-base-300 min-h-14 px-4 py-3 text-left" onClick={() => { const x = ask?.only; setAsk(null); if (x) void persist(x) }}>
+            <span className="block text-strong font-bold">{tr('Only this one')}</span><span className="text-sm text-muted">{tr('The next one after it stays as it was.')}</span>
+          </button>
+          <button type="button" className="rounded-lg bg-base-300 min-h-14 px-4 py-3 text-left" onClick={() => { const x = ask?.all; setAsk(null); if (x) void persist(x) }}>
+            <span className="block text-strong font-bold">{tr('All of them')}</span><span className="text-sm text-muted">{tr('This and every one after it follow the new date.')}</span>
+          </button>
+          <button type="button" className="btn btn-text" onClick={() => setAsk(null)}>{tr('Cancel')}</button>
+        </div>
+      </Sheet>
       <DatePickerSheet open={picker} title={tr('Due date')} value={date} quick={aheadChips()} onPick={(d) => { guard.touch(); setDate(d); setProblem('') }} onClose={() => setPicker(false)} />
       <AlertSheet open={alerts} r={r} du={du} showDistance={!!(milesN || live?.dist)} onClose={() => setAlerts(false)} onChange={set} />
     </form>
