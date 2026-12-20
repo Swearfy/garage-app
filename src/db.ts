@@ -79,6 +79,8 @@ export type Mark =
   | { kind: 'circle'; color: string; cx: number; cy: number; r: number }
   | { kind: 'text'; color: string; x: number; y: number; text: string }
   | { kind: 'pen'; color: string; points: number[] }
+  /** 20 Dec: a measuring line with end ticks; label is what the user typed (e.g. "42 mm"), never worked out by the app. */
+  | { kind: 'measure'; color: string; x1: number; y1: number; x2: number; y2: number; label?: string }
 
 export interface Photo {
   id: string; blob: Blob; createdAt: string

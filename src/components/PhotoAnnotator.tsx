@@ -3,21 +3,21 @@ import type { Mark } from '../db'
 import { PhotoMarks } from './PhotoMarks'
 import { tr } from '../i18n'
 
-type Tool = 'move' | 'arrow' | 'circle' | 'text' | 'pen'
+type Tool = 'move' | 'arrow' | 'circle' | 'text' | 'pen' | 'measure'
 const tools: { v: Tool; label: string }[] = [
   { v: 'move', label: tr('Move or edit') },
-  { v: 'arrow', label: tr('Arrow') }, { v: 'circle', label: tr('Circle') }, { v: 'text', label: tr('Text') }, { v: 'pen', label: tr('Pen') },
+  { v: 'arrow', label: tr('Arrow') }, { v: 'circle', label: tr('Circle') }, { v: 'text', label: tr('Text') }, { v: 'pen', label: tr('Pen') }, { v: 'measure', label: tr('Measure') },
 ]
 /** Rough box around a mark, in photo pixels, for tapping and dragging it. */
 function bbox(m: Mark, fs: number) {
-  if (m.kind === 'arrow') return { x: Math.min(m.x1, m.x2), y: Math.min(m.y1, m.y2), w: Math.abs(m.x2 - m.x1), h: Math.abs(m.y2 - m.y1) }
+  if (m.kind === 'arrow' || m.kind === 'measure') return { x: Math.min(m.x1, m.x2), y: Math.min(m.y1, m.y2), w: Math.abs(m.x2 - m.x1), h: Math.abs(m.y2 - m.y1) }
   if (m.kind === 'circle') return { x: m.cx - m.r, y: m.cy - m.r, w: m.r * 2, h: m.r * 2 }
   if (m.kind === 'text') return { x: m.x, y: m.y - fs, w: m.text.length * fs * 0.6, h: fs * 1.2 }
   const xs = m.points.filter((_, i) => i % 2 === 0), ys = m.points.filter((_, i) => i % 2 === 1)
   return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) }
 }
 function shift(m: Mark, dx: number, dy: number): Mark {
-  if (m.kind === 'arrow') return { ...m, x1: m.x1 + dx, y1: m.y1 + dy, x2: m.x2 + dx, y2: m.y2 + dy }
+  if (m.kind === 'arrow' || m.kind === 'measure') return { ...m, x1: m.x1 + dx, y1: m.y1 + dy, x2: m.x2 + dx, y2: m.y2 + dy }
   if (m.kind === 'circle') return { ...m, cx: m.cx + dx, cy: m.cy + dy }
   if (m.kind === 'text') return { ...m, x: m.x + dx, y: m.y + dy }
   return { ...m, points: m.points.map((v, i) => v + (i % 2 ? dy : dx)) }
@@ -70,6 +70,7 @@ export function PhotoAnnotator({ url, width, height, initial, onSave, onCancel }
     if (tool === 'arrow') setDraft({ kind: 'arrow', color, x1: p.x, y1: p.y, x2: p.x, y2: p.y })
     if (tool === 'circle') setDraft({ kind: 'circle', color, cx: p.x, cy: p.y, r: 0 })
     if (tool === 'pen') setDraft({ kind: 'pen', color, points: [p.x, p.y] })
+    if (tool === 'measure') setDraft({ kind: 'measure', color, x1: p.x, y1: p.y, x2: p.x, y2: p.y })
   }
   function move(e: PointerEvent) {
     if (drag.current && sel != null) {
@@ -79,15 +80,19 @@ export function PhotoAnnotator({ url, width, height, initial, onSave, onCancel }
     }
     if (!draft) return
     const p = pt(e)
-    if (draft.kind === 'arrow') setDraft({ ...draft, x2: p.x, y2: p.y })
+    if (draft.kind === 'arrow' || draft.kind === 'measure') setDraft({ ...draft, x2: p.x, y2: p.y })
     if (draft.kind === 'circle') setDraft({ ...draft, r: Math.round(Math.hypot(p.x - draft.cx, p.y - draft.cy)) })
     if (draft.kind === 'pen') setDraft({ ...draft, points: [...draft.points, p.x, p.y] })
   }
   function up() {
     drag.current = null
     if (!draft) return
-    const tiny = (draft.kind === 'arrow' && Math.hypot(draft.x2 - draft.x1, draft.y2 - draft.y1) < 10) || (draft.kind === 'circle' && draft.r < 8)
-    if (!tiny) setMarks([...marks, draft])
+    const tiny = ((draft.kind === 'arrow' || draft.kind === 'measure') && Math.hypot(draft.x2 - draft.x1, draft.y2 - draft.y1) < 10) || (draft.kind === 'circle' && draft.r < 8)
+    if (!tiny) {
+      setMarks([...marks, draft])
+      // A measuring line asks for its length straight away (the app never guesses it).
+      if (draft.kind === 'measure') { setSel(marks.length); setTool('move') }
+    }
     setDraft(null)
   }
 
@@ -118,10 +123,15 @@ export function PhotoAnnotator({ url, width, height, initial, onSave, onCancel }
 
       {sel != null && marks[sel] && (
         <div className="card bg-base-200 mx-4 mt-3 p-3">
-          <p className="text-sm text-muted mb-2">{tr('Selected')}{' '}{marks[sel].kind === 'text' ? 'label' : marks[sel].kind}{tr('. Drag it on the photo to move it, or pick a colour above.')}</p>
+          <p className="text-sm text-muted mb-2">{tr('Selected')}{' '}{marks[sel].kind === 'text' ? tr('label') : marks[sel].kind === 'measure' ? tr('measuring line') : marks[sel].kind}{tr('. Drag it on the photo to move it, or pick a colour above.')}</p>
           {marks[sel].kind === 'text' && (
             <input className="input w-full mb-2" aria-label={tr('Edit label text')} value={(marks[sel] as Extract<Mark, { kind: 'text' }>).text}
               onChange={(e) => update(sel, { ...(marks[sel] as Extract<Mark, { kind: 'text' }>), text: e.target.value })} />
+          )}
+          {marks[sel].kind === 'measure' && (
+            <input autoFocus className="input w-full mb-2" aria-label={tr('How long is it?')} placeholder={tr('How long is it? e.g. 42 mm')}
+              value={(marks[sel] as Extract<Mark, { kind: 'measure' }>).label ?? ''}
+              onChange={(e) => update(sel, { ...(marks[sel] as Extract<Mark, { kind: 'measure' }>), label: e.target.value || undefined })} />
           )}
           <div className="flex flex-wrap gap-2">
             <button type="button" className="btn btn-ghost text-error" onClick={() => { setMarks(marks.filter((_, k) => k !== sel)); setSel(null) }}>{tr('Delete this mark')}</button>

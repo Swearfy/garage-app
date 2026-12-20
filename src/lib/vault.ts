@@ -1,4 +1,5 @@
 import { strToU8, zipSync, type Zippable } from 'fflate'
+import { flattenedCached } from './flattenMarks'
 import { db, type Job, type Photo, type Project, type Tool, type Vehicle } from '../db'
 import { quickLookKeys } from '../db'
 import { toCsv } from './export'
@@ -61,10 +62,16 @@ export async function buildVault(): Promise<VaultFiles> {
   const photoFile = new Map<string, string>()
   for (const p of [...photos].sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {
     const owner = p.jobId ? jName.get(p.jobId) : vehicles.find((v) => v.photoId === p.id)?.nickname
-    const fname = `${name(`${owner ?? 'Photo'} ${p.createdAt.slice(0, 10)}`)}.${ext(p.blob)}`
+    const base = name(`${owner ?? 'Photo'} ${p.createdAt.slice(0, 10)}`)
+    const fname = `${base}.${ext(p.blob)}`
     photoFile.set(p.id, fname)
     files.set(`attachments/${fname}`, p.blob)
-    if (p.marks?.length) files.set(`attachments/${fname}.annotations.json`, JSON.stringify({ id: p.id, caption: p.caption, width: p.width, height: p.height, marks: p.marks }, null, 1))
+    if (p.marks?.length) {
+      files.set(`attachments/${fname}.annotations.json`, JSON.stringify({ id: p.id, caption: p.caption, width: p.width, height: p.height, marks: p.marks }, null, 1))
+      // Mark 20 Dec: a flattened copy with the drawing on it; notes embed this one so the marks show in any app.
+      const flat = await flattenedCached(p)
+      if (flat) { files.set(`attachments/${base}.annotated.png`, flat); photoFile.set(p.id, `${base}.annotated.png`) }
+    }
   }
 
   for (const v of vehicles) files.set(`Vehicles/${vName.get(v.id)}.md`, vehicleNote(v, vName.get(v.id)!, projects, jobs, pName, jName, photoFile, reminders.filter((r) => r.vehicleId === v.id)))
