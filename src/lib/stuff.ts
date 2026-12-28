@@ -1,5 +1,6 @@
 import { photoIdsOf, photoPatch } from './photoIds'
-import { db, gbp, newId, today as localDay, type ExtraSpend, type Job, type JobPart, type StuffKind, type Tool, type Vehicle } from '../db'
+import { fitsPatch, fitsShown, numbersOf, numbersPatch, numberWords } from './fits'
+import { db, gbp, newId, today as localDay, type Cart, type ExtraSpend, type Job, type JobPart, type StuffKind, type Tool, type Vehicle } from '../db'
 import type { IconName } from '../components/Icon'
 import type { Tint } from '../components/IconTile'
 import { locale, num } from '../i18n'
@@ -8,7 +9,7 @@ import { shortDayFmt, tr } from '../i18n'
 
 /**
  * Stuff = the tools table. kind 'tool' comes back; kind 'material' gets used up (parts, fluids, consumables).
- * state owned = Have, wishlist = To buy. Rules: research/tools-vs-materials.md.
+ * state owned = Have, wishlist = To buy, listed = only on a vehicle's parts list. Rules: research/tools-vs-materials.md.
  */
 export const kindOf = (t: Tool): StuffKind => ((t.kind as string) === 'part' || (t.kind as string) === 'fluid' ? 'material' : t.kind ?? 'tool')
 export const kindWord: Record<StuffKind, string> = { tool: 'Tool', material: 'Material' }
@@ -50,9 +51,73 @@ export const onHand = (t: Tool) => (ownTool(t) ? Math.max(1, t.amount ?? 1) : tr
 
 /** Used up: owned, counted, and none left. It sorts with low stock but doesn't count as owned. */
 export const ranOut = (t: Tool) => t.state === 'owned' && tracked(t) && t.amount! <= 0
+function cartSum(carts: Cart[] = []) { return carts.reduce((a, c) => a + (c.qty ?? 0), 0) }
+const tidy = (n: number) => Number(n.toFixed(3))
+/** Owned, and by now enough for every cart: nothing is wanted any more. */
+const covered = (t: Tool) => t.state === 'owned' && tracked(t) && !!t.carts?.length && t.carts.every((c) => c.qty != null) && cartSum(t.carts) <= t.amount!
 /** Owned, and on the wishlist as well: put there with Buy again, or because it is running low and nobody took it off. */
-export const wantedAgain = (t: Tool) => t.state === 'owned' && (t.again ?? (kindOf(t) === 'material' && !!t.low))
+export const wantedAgain = (t: Tool) => t.state === 'owned' && (t.again ? !covered(t) : t.again ?? (kindOf(t) === 'material' && !!t.low))
+/**
+ * How much the cart on a parts list asked for. On the wishlist only while the item still says that number: once somebody
+ * types another one there, that one counts as any other wishlist quantity.
+ */
+export const cartQty = (t: Tool): number | undefined => (covered(t) ? undefined : t.state === 'owned' && t.again && tracked(t) && cartSum(t.carts) > t.amount! ? tidy(cartSum(t.carts) - t.amount!) : t.againQty == null || t.againQty <= 0 ? undefined
+  : t.state === 'owned' ? (t.again ? t.againQty : undefined) : t.state === 'wishlist' && (parseAmount(t.ownedDetail)?.amount ?? (t.ownedDetail ? undefined : 1)) === t.againQty ? t.againQty : undefined)
+/** No longer wanted by a cart: bought, or taken off. */
+const cartOff = { again: undefined, againQty: undefined, carts: undefined }
+/**
+ * What an item looks like with these carts and no others. The wishlist asks for what all of them take together, less what
+ * is owned, so stock counts once. A number somebody typed on the wishlist is the new total: a cart after that adds or takes off its own amount.
+ */
+export function cartPatch(t: Tool, carts: Cart[], unit = t.unit): Partial<Tool> {
+  const owned = t.state === 'owned', typed = parseAmount(t.ownedDetail)
+  const extra = t.state === 'wishlist' ? tidy((typed ? inUnit(typed.amount, typed.unit, unit) : t.againQty ?? 0) - cartSum(t.carts)) : 0
+  const all = tidy(cartSum(carts) + extra - (owned && tracked(t) ? t.amount! : 0)), known = extra !== 0 || carts.some((c) => c.qty != null)
+  if ((!carts.length && extra <= 0) || (known && all <= 0)) return owned ? { ...cartOff, again: false } : { state: 'listed', ...cartOff, ownedDetail: undefined, high: undefined, wishStatus: undefined }
+  const cart = { carts: carts.length ? carts : undefined, againQty: known && carts.length ? all : undefined }
+  return owned ? { ...cart, again: true } : { ...cart, state: 'wishlist', later: false, unit, ownedDetail: known && (all > 1 || isMeasure(unit)) ? amountPlain(all, unit) : undefined }
+}
+/** Everything a cart writes, always with all the keys, so two of them can be compared. */
+export const cartFields = (t: Partial<Tool>) => ({ state: t.state, again: t.again, againQty: t.againQty, carts: t.carts, ownedDetail: t.ownedDetail, unit: t.unit, later: t.later, high: t.high, wishStatus: t.wishStatus })
+/** What projects take of it, before what is owned. */
+type Takes = { job: Job; qty: number }[]
+const takesOf = (t: Tool, jobs: Job[], vehicles?: Vehicle[]): Takes => jobs.filter((j) => (tracked(t) ? counts(j, vehicles) : !finished(j))).flatMap((job) => job.parts.filter((p) => p.itemId === t.id && !settled(p)).map((p) => ({ job, qty: p.qty ?? 1 })))
+const takenFor = (takes: Takes, vehicleId: string) => takes.reduce((a, x) => a + (x.job.vehicleId === vehicleId ? x.qty : 0), 0)
+/** Carts and projects together: for one vehicle the larger of the two, different vehicles add up. 0 = no cart asks. */
+function askedWith(t: Tool, takes: Takes) {
+  const asked = cartQty(t)
+  if (!asked || !t.carts?.length || !takes.length) return asked ?? 0
+  const extra = t.state === 'wishlist' ? asked - cartSum(t.carts) : 0
+  return Math.max(0, tidy(takes.reduce((a, x) => a + x.qty, 0) + t.carts.reduce((a, c) => a + Math.max(0, (c.qty ?? 0) - takenFor(takes, c.vehicleId)), 0) + extra - onHand(t)))
+}
+/** What the carts on the parts lists still need, with what projects take from the same stock. */
+export const askedFor = (t: Tool, jobs: Job[], vehicles?: Vehicle[]) => askedWith(t, takesOf(t, jobs, vehicles))
+/** How much more the wishlist asks for with this cart on top. */
+export function cartAdds(t: Tool, cart: Cart, jobs: Job[], vehicles?: Vehicle[]) {
+  const takes = takesOf(t, jobs, vehicles), all = (carts: Cart[]) => Math.max(0, takes.reduce((a, x) => a + x.qty, 0) + carts.reduce((a, c) => a + Math.max(0, (c.qty ?? 0) - takenFor(takes, c.vehicleId)), 0) - (tracked(t) ? onHand(t) : 0))
+  const others = (t.carts ?? []).filter((c) => c.vehicleId !== cart.vehicleId)
+  return tidy(all([...others, cart]) - all(others))
+}
+/** How much of it each cart is short of, on top of its vehicle's projects: what is owned goes to projects first, then to the carts in turn. */
+export function cartShares(t: Tool, jobs: Job[] = [], vehicles?: Vehicle[]): Cart[] {
+  const takes = takesOf(t, jobs, vehicles)
+  let left = Math.max(0, onHand(t) - takes.reduce((a, x) => a + x.qty, 0)), room = (t.state === 'wishlist' && parseAmount(t.ownedDetail)?.amount) || Infinity
+  return (t.carts ?? []).map((c) => {
+    if (c.qty == null) return c
+    const want = Math.max(0, c.qty - takenFor(takes, c.vehicleId)), got = Math.min(left, want), qty = Math.min(room, want - got)
+    left -= got; room -= qty
+    return { ...c, qty: tidy(qty) }
+  })
+}
+/** A purchase without a project counts for the vehicle it was put on the wishlist for, else for the first one it fits. */
+const costVehicle = (t: Tool) => t.carts?.[0]?.vehicleId ?? t.vehicleId
 /** Counted one by one (no L or kg, no packs): a price on it is the price of each. */
+/** The same amount in another unit: only litres and millilitres, kilos and grams. Any other pair keeps the number. */
+export function inUnit(n: number, from?: string, to?: string) {
+  const size: Record<string, [string, number]> = { l: ['l', 1], ltr: ['l', 1], litre: ['l', 1], liter: ['l', 1], litres: ['l', 1], liters: ['l', 1], litru: ['l', 1], litri: ['l', 1], cl: ['l', 0.01], ml: ['l', 0.001], kg: ['g', 1000], g: ['g', 1] }
+  const a = size[from?.toLowerCase() ?? ''], b = size[to?.toLowerCase() ?? '']
+  return a && b && a[0] === b[0] ? Number(((n * a[1]) / b[1]).toFixed(3)) : n
+}
 /** Litres, kilos, metres. Any other word ('sheets', 'cans') is a thing you count, like pcs. */
 const MEASURES = new Set(['ml', 'cl', 'dl', 'l', 'ltr', 'litre', 'liter', 'litres', 'liters', 'litru', 'litri', 'mg', 'g', 'gr', 'kg', 'oz', 'lb', 'lbs', 'mm', 'cm', 'm', 'metre', 'meter', 'metres', 'meters', 'metru', 'metri', 'ft', 'feet', 'inch', 'gal', 'pt', 'pint', 'pints'])
 export const isMeasure = (unit?: string) => !!unit && MEASURES.has(unit.toLowerCase())
@@ -69,6 +134,7 @@ export function statusOf(t: Tool): { text: string; tone: 'buy' | 'have' | 'lent'
     }
     return { text: t.where ? tr('Owned · {x}', { x: t.where }) : tr('Owned'), tone: 'have' }
   }
+  if (t.state === 'listed') return { text: tr('Not owned'), tone: 'buy' }
   const shop = shopOf(t)
   return { text: shop ? tr('Need to get · {x}', { x: shop }) : tr('Need to get'), tone: 'buy' }
 }
@@ -211,7 +277,7 @@ export function matchStuff(tools: Tool[], q: string) {
   // The same forgiving match as the search boxes too: a typo or a missing space still finds it.
   const query = parseQuery(q)
   return tools.filter((t) => words.every((w) => forms(w).some((f) => norm(t.name).includes(f))) || matches(query, t.name))
-    .sort((a, b) => (a.state === b.state ? a.name.localeCompare(b.name) : a.state === 'owned' ? -1 : 1)).slice(0, 6)
+    .sort((a, b) => Number(b.state === 'owned') - Number(a.state === 'owned') || a.name.localeCompare(b.name)).slice(0, 6)
 }
 
 /**
@@ -222,14 +288,14 @@ export function matchStuff(tools: Tool[], q: string) {
 export async function buyItem(t: Tool, paid?: number, amountBought?: number, job?: Job) {
   const ts = new Date().toISOString()
   if (kindOf(t) === 'material') {
-    if (paid != null) await db.spends.add({ id: newId(), day: localDay(), amount: paid, kind: 'Parts', label: t.name, itemId: t.id, vehicleId: job?.vehicleId ?? t.vehicleId, projectId: job?.id, createdAt: ts, updatedAt: ts })
-    await db.tools.update(t.id, { state: 'owned', low: false, again: undefined, wishStatus: undefined, updatedAt: ts, ...(amountBought != null && t.trackAmount !== false ? { amount: (t.amount ?? 0) + amountBought } : {}) })
+    if (paid != null) await db.spends.add({ id: newId(), day: localDay(), amount: paid, kind: 'Parts', label: t.name, itemId: t.id, vehicleId: job?.vehicleId ?? costVehicle(t), projectId: job?.id, createdAt: ts, updatedAt: ts })
+    await db.tools.update(t.id, { state: 'owned', low: false, ...cartOff, wishStatus: undefined, updatedAt: ts, ...(amountBought != null && t.trackAmount !== false ? { amount: (t.amount ?? 0) + amountBought } : {}) })
     return
   }
   // One more of a tool you have: what the first one cost stays in Spending, and there are two of them now.
   const second = t.state === 'owned'
   if (second) await keepCost(t)
-  await db.tools.update(t.id, { state: 'owned', paid, boughtAt: localDay(), undated: undefined, low: false, again: undefined, wishStatus: undefined, updatedAt: ts, ...(second ? { amount: (t.amount ?? 1) + 1 } : {}) })
+  await db.tools.update(t.id, { state: 'owned', paid, boughtAt: localDay(), undated: undefined, low: false, ...cartOff, wishStatus: undefined, updatedAt: ts, ...(second ? { amount: (t.amount ?? 1) + 1 } : {}) })
 }
 
 /** Add what was bought to the item's amount (pooled stock, rule 7). */
@@ -245,7 +311,7 @@ export async function addAmount(t: Tool | undefined, amountBought?: number) {
 export function specWarning(t: Tool | undefined, v: Vehicle | undefined): string | undefined {
   if (!t || !v || kindOf(t) !== 'material' || !/\boil\b/i.test(t.name) || /filter|drain|pump|seal/i.test(t.name)) return undefined
   const flat = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
-  const text = flat([t.name, t.partNumber, t.notes, t.ownedDetail].filter(Boolean).join(' '))
+  const text = flat([t.name, numberWords(t), t.notes, t.ownedDetail].filter(Boolean).join(' '))
   const missing = (['oilSpec', 'oilGrade'] as const).map((k) => v.specs?.[k]?.value?.trim()).filter((x): x is string => !!x)
     .filter((want) => !want.split(/[,/]| or /i).some((one) => flat(one) && text.includes(flat(one))))
   return missing.length ? `${v.nickname} needs ${missing.join(', ')}. Check the bottle before you use it.` : undefined
@@ -264,7 +330,7 @@ export const priorityPatch = (p: Priority | undefined, t?: Tool): Pick<Tool, 'hi
 export const priorityRank = (t?: Tool) => ({ high: 0, low: 2 })[priorityOf(t)!] ?? 1
 
 /** Counted things get their number in front, "4 x exhaust bolts". */
-export const countName = (name: string, n?: number) => (n && n > 1 ? `${n} x ${name}` : name)
+export const countName = (name: string, n?: number) => (n && n > 1 ? `${num(n)} x ${name}` : name)
 
 /** Lent out, or past its date: said in amber wherever the item is offered. */
 export const troubleOf = (t: Tool) => (t.lentTo ? tr('Lent to {name}', { name: t.lentTo.name }) : t.useBy && t.useBy < localDay() ? tr('Out of date') : undefined)
@@ -282,18 +348,27 @@ export function mergedItem(from: Tool, into: Tool): Tool {
   // A price without a day isn't in Spending: it never adds itself to one that is.
   const priced = [into, from].filter((t) => t.paid != null), dated = priced.filter((t) => !t.undated), counts = dated.length ? dated : priced
   const paid = counts.length ? counts.reduce((a, t) => a + t.paid!, 0) : undefined, undated = (priced.length > 0 && !dated.length) || undefined
+  // Numbers and vehicles are joined; what `into` says about one of them wins.
+  const flat = (x: string) => x.replace(/[^\p{L}\p{N}]/gu, '').toLowerCase(), numbers = [...numbersOf(into)]
+  for (const n of numbersOf(from)) { const same = numbers.findIndex((x) => flat(x.number) === flat(n.number)); if (same < 0) numbers.push(n); else if (!numbers[same].make && n.make) numbers[same] = { ...numbers[same], make: n.make } }
+  const listed = !!into.fits || !!from.fits, unit = into.unit ?? from.unit
+  const fits = [...fitsShown(into), ...fitsShown(from).filter((f) => !fitsShown(into).some((x) => x.vehicleId === f.vehicleId)).map((f) => ({ ...f, qty: f.qty == null ? undefined : inUnit(f.qty, from.unit, unit) }))]
+  const more = (from.carts ?? []).filter((c) => !into.carts?.some((x) => x.vehicleId === c.vehicleId)).map((c) => ({ ...c, qty: c.qty == null ? undefined : inUnit(c.qty, from.unit, unit) }))
   const filled = Object.fromEntries(Object.entries(into).filter(([, v]) => v != null && v !== '')) as Partial<Tool>
-  return {
+  const out: Tool = {
     ...from, ...filled, ...amounts, paid, undated,
     ...photoPatch([...photoIdsOf(into), ...photoIdsOf(from)]), needsDetails: into.needsDetails,
+    ...(listed ? fitsPatch(fits) : { fits: undefined, vehicleId: into.vehicleId ?? from.vehicleId }), ...numbersPatch(numbers),
     id: into.id, name: into.name, kind: into.kind, part: into.part, createdAt: into.createdAt, updatedAt: into.updatedAt,
     ownedDetail: 'ownedDetail' in amounts ? amounts.ownedDetail : into.ownedDetail,
     priceEach: into.price != null ? into.priceEach : from.priceEach,
     packSize: into.packSize ?? (sameUnit ? from.packSize : undefined), seedId: into.seedId,
-    state: owned ? 'owned' : into.state, low: into.state === 'owned' ? into.low : from.state === 'owned' ? from.low : undefined, again: into.again,
+    state: owned ? 'owned' : into.state === 'wishlist' || from.state === 'wishlist' ? 'wishlist' : into.state, low: into.state === 'owned' ? into.low : from.state === 'owned' ? from.low : undefined, again: into.again, againQty: into.againQty, carts: into.carts,
     later: owned ? undefined : into.later, high: owned ? undefined : into.high, wishStatus: owned ? undefined : into.wishStatus,
     notes: [into.notes, from.notes].filter(Boolean).join('\n') || undefined, fields: fields.length ? fields : undefined,
   }
+  // Both were asked for: the carts add up, less what is owned now.
+  return more.length ? { ...out, ...cartPatch(out, [...(into.carts ?? []), ...more], unit) } : out
 }
 
 /** Where the merged item is: at one of the two places, or at both, which notes what is at the other one. */
@@ -349,16 +424,28 @@ export async function snapshotItems(ids: string[]): Promise<() => Promise<void>>
   }
 }
 
+/**
+ * Taken off the wishlist by hand. Something that isn't owned stays on its vehicles' parts lists; without one there is
+ * nowhere left to keep it, and false says so. Projects' own lines are not touched.
+ */
+export async function offWishlist(t: Tool): Promise<boolean> {
+  const ts = new Date().toISOString()
+  if (t.state === 'owned') await db.tools.update(t.id, { ...cartOff, again: false, updatedAt: ts })
+  else if (t.fits?.length) await db.tools.update(t.id, { state: 'listed', ...cartOff, ownedDetail: undefined, high: undefined, wishStatus: undefined, updatedAt: ts })
+  else return false
+  return true
+}
+
 /** Something you already had: no price, no date, nothing in Spending. Buying is the tick on the Wishlist. */
 export async function moveItem(t: Tool, to: 'owned' | 'wishlist') {
   const ts = new Date().toISOString(), material = kindOf(t) === 'material'
   if (to === 'owned') {
     const got = material ? parseAmount(t.ownedDetail) : undefined
-    await db.tools.update(t.id, { state: 'owned', low: false, again: undefined, later: undefined, wishStatus: undefined, updatedAt: ts, ...(got ? { amount: got.amount, unit: got.unit ?? t.unit, ownedDetail: undefined } : {}) })
+    await db.tools.update(t.id, { state: 'owned', low: false, ...cartOff, later: undefined, wishStatus: undefined, updatedAt: ts, ...(got ? { amount: got.amount, unit: got.unit ?? t.unit, ownedDetail: undefined } : {}) })
   } else {
     // Older stock has one price for all of it; on the wishlist it is for one.
     const whole = tracked(t) && perUnit(t) && !t.priceEach && t.price != null && t.amount! > 1
-    await db.tools.update(t.id, { ...(whole ? { price: Number((t.price! / t.amount!).toFixed(2)), priceEach: true } : {}), state: 'wishlist', low: false, again: undefined, needsDetails: undefined, later: false, updatedAt: ts, ...(material && t.amount != null ? { ownedDetail: amountPlain(t.amount, t.unit), amount: undefined } : {}) })
+    await db.tools.update(t.id, { ...(whole ? { price: Number((t.price! / t.amount!).toFixed(2)), priceEach: true } : {}), state: 'wishlist', low: false, ...cartOff, needsDetails: undefined, later: false, updatedAt: ts, ...(material && t.amount != null ? { ownedDetail: amountPlain(t.amount, t.unit), amount: undefined } : {}) })
   }
 }
 
@@ -369,7 +456,7 @@ export interface ShopLine { key: string; name: string; sub: string; price?: numb
 
 /** One project's part of something being bought. */
 export interface Share { job: Job; part?: JobPart; qty: number; cost?: number }
-export interface Plan { shares: Share[]; /** how much gets bought */ amount: number; cost?: number }
+export interface Plan { shares: Share[]; /** what the parts list asks for on top of the projects: no project pays for it */ spare?: { qty: number; cost?: number }; /** how much gets bought */ amount: number; cost?: number }
 
 export const lineTotal = (l: ShopLine) => l.total ?? (l.price == null ? undefined : Number((l.price * l.qty).toFixed(2)))
 
@@ -387,8 +474,8 @@ function split(total: number, weights: number[]) {
  */
 /** The number on a wishlist item counted one by one, "6 pcs", or how many of a tool: the price beside it is for one. */
 export const wantedCount = (t: Tool) => {
-  if (t.state === 'wishlist' && kindOf(t) === 'tool') return t.amount ?? 0
-  const got = t.state === 'wishlist' && kindOf(t) === 'material' && !measured(t) ? parseAmount(t.ownedDetail) : undefined
+  if (t.state !== 'owned' && kindOf(t) === 'tool') return t.amount ?? 0
+  const got = t.state !== 'owned' && kindOf(t) === 'material' && !measured(t) ? parseAmount(t.ownedDetail) : undefined
   return got && !isMeasure(got.unit) ? got.amount : 0
 }
 
@@ -403,7 +490,7 @@ export function planBuy(item: Tool, tools: Tool[], jobs: Job[], vehicles: Vehicl
     const qty = stock!.byPart.get(part.id)!.short, each = part.price ?? priceOf(item), cost = each == null ? undefined : Number((each * qty).toFixed(2))
     return { shares: [{ job, part, qty, cost }], amount: qty, cost }
   }
-  const known = (shares: Share[]) => (shares.some((x) => x.cost != null) ? Number(shares.reduce((a, x) => a + (x.cost ?? 0), 0).toFixed(2)) : undefined)
+  const known = (shares: { cost?: number }[]) => (shares.some((x) => x.cost != null) ? Number(shares.reduce((a, x) => a + (x.cost ?? 0), 0).toFixed(2)) : undefined)
   if (tracked(item)) {
     const stock = stockPlan(jobs, tools, vehicles), s = stock.short.get(item.id)
     if (!s) return undefined
@@ -411,12 +498,14 @@ export function planBuy(item: Tool, tools: Tool[], jobs: Job[], vehicles: Vehicl
       const mine = job.parts.filter((p) => p.itemId === item.id && stock.byPart.get(p.id)?.short)
       return { job, part: mine[0], qty: mine.reduce((a, p) => a + stock.byPart.get(p.id)!.short, 0) }
     })
-    const packs = item.packSize ? Math.ceil(s.amount / item.packSize) : 1
+    // Asked for by a cart as well: never twice for one vehicle.
+    const all = Math.max(s.amount, askedFor(item, jobs, vehicles)), spare: Plan['spare'] = all > s.amount ? { qty: Number((all - s.amount).toFixed(3)) } : undefined
+    const packs = item.packSize ? Math.ceil(all / item.packSize) : 1
     const each = priceOf(item) ?? shares.find((x) => x.part?.price != null)?.part!.price
-    if (each != null) split(stockCost(item, each, s.amount), shares.map((x) => x.qty)).forEach((cost, i) => { shares[i].cost = cost })
-    return { shares, amount: item.packSize ? packs * item.packSize : s.amount, cost: known(shares) }
+    if (each != null) split(stockCost(item, each, all), [...shares, ...(spare ? [spare] : [])].map((x) => x.qty)).forEach((cost, i) => { (shares[i] ?? spare!).cost = cost })
+    return { shares, spare, amount: item.packSize ? packs * item.packSize : all, cost: known([...shares, ...(spare ? [spare] : [])]) }
   }
-  if (item.state !== 'wishlist') return undefined
+  if (item.state === 'owned') return undefined
   const need = jobs.filter((j) => !finished(j)).sort(jobOrder).flatMap((job): Share[] => {
     const part = job.parts.find((p) => p.itemId === item.id && !p.bought)
     if (!part && !job.toolIds.includes(item.id)) return []
@@ -426,8 +515,11 @@ export function planBuy(item: Tool, tools: Tool[], jobs: Job[], vehicles: Vehicl
   // One tick buys it for every project that says it needs it, a paused one too, so the line is all of them.
   const shares = need
   if (!shares.length) return undefined
-  // What the projects need is the amount: the item's own number only counts without a project.
-  return { shares, amount: shares.reduce((a, x) => a + x.qty, 0), cost: known(shares) }
+  // What the projects need is the amount: the item's own number only counts without a project, or when a cart on a parts
+  // list asked for more. A measured thing has one price for all of it, so there the extra costs nothing by itself.
+  const sum = shares.reduce((a, x) => a + x.qty, 0), more = askedWith(item, shares) - sum, own = priceOf(item)
+  const spare = more > 0 ? { qty: Number(more.toFixed(3)), cost: own == null || measured(item) ? undefined : Number((own * more).toFixed(2)) } : undefined
+  return { shares, spare, amount: sum + (spare?.qty ?? 0), cost: known([...shares, ...(spare ? [spare] : [])]) }
 }
 
 /**
@@ -456,12 +548,18 @@ export function buyLines(tools: Tool[], jobs: Job[], vehicles: Vehicle[]): ShopL
       continue
     }
     if (t.state === 'owned') {
-      if (wantedAgain(t)) out.push({ key: t.id, name: t.name, item: t, section, qty: 1, low: t.low || undefined, price: priceOf(t) ?? t.paid, sub: [t.low && tr('Running low'), shopOf(t)].filter(Boolean).join(' · ') })
+      const asked = tracked(t) && cartQty(t) ? askedFor(t, jobs, vehicles) : undefined
+      if (asked) {
+        const packs = t.packSize ? Math.ceil(asked / t.packSize) : 1, short = t.packSize ? packs * t.packSize : asked
+        out.push({ key: t.id, name: t.name, item: t, section, qty: packs, short, low: t.low || undefined, price: linePrice(t, priceOf(t), asked), sub: [tr('{x} more', { x: amountText(short, t.unit) }), shopOf(t)].filter(Boolean).join(' · ') })
+      } else if (wantedAgain(t)) out.push({ key: t.id, name: t.name, item: t, section, qty: 1, low: t.low || undefined, price: priceOf(t) ?? t.paid, sub: [t.low && tr('Running low'), shopOf(t)].filter(Boolean).join(' · ') })
       continue
     }
     if (tracked(t) && jobFor.has(t.id)) continue // an open job needs it and there is enough on hand
     // QA U3: Maybe later = set aside, or only wanted by ideas / paused jobs. "Move to Shopping" sets later = false.
     const wantedBy = jobs.filter((x) => x.toolIds.includes(t.id) || x.parts.some((p) => p.itemId === t.id && !settled(p)))
+    // On a vehicle's parts list only, and no open project asks for it.
+    if (t.state === 'listed' && !linked(t).length) continue
     if (t.later !== false && (t.later || (wantedBy.length && !wantedBy.some((x) => counts(x, vehicles))))) {
       const lj = linked(t)[0]
       const lp = lj?.parts.find((p) => p.itemId === t.id && !settled(p))
@@ -486,7 +584,7 @@ export function buyLines(tools: Tool[], jobs: Job[], vehicles: Vehicle[]): ShopL
   // A thing several projects need is one line with everything to buy.
   return out.map((l) => {
     const plan = l.item && planBuy(l.item, tools, jobs, vehicles, l.maybe ? l.job : undefined)
-    if (!plan || plan.shares.length < 2) {
+    if (!plan || (plan.shares.length < 2 && !plan.spare)) {
       const wanted = l.item && l.short == null && !l.job ? wantedCount(l.item) : 0
       return wanted > l.qty ? { ...l, qty: wanted } : l
     }
@@ -582,7 +680,7 @@ export async function keeper() {
 
 const addSpend = (item: Tool, amount: number, job?: Job, buyId?: string, buyQty?: number, day = localDay()) => {
   const ts = new Date().toISOString()
-  return db.spends.add({ id: newId(), day, buyQty, amount, kind: kindOf(item) === 'tool' ? 'Tools' : 'Parts', label: item.name, itemId: item.id, buyId, vehicleId: job?.vehicleId ?? item.vehicleId, projectId: job?.id, createdAt: ts, updatedAt: ts })
+  return db.spends.add({ id: newId(), day, buyQty, amount, kind: kindOf(item) === 'tool' ? 'Tools' : 'Parts', label: item.name, itemId: item.id, buyId, vehicleId: job?.vehicleId ?? costVehicle(item), projectId: job?.id, createdAt: ts, updatedAt: ts })
 }
 
 /** Change some lines of a project, read fresh. */
@@ -593,7 +691,9 @@ async function setParts(jobId: string, change: (p: JobPart) => JobPart) {
 
 function itemFrom(line: JobPart, job: Job): Tool {
   const type = (line as { kind?: ItemType }).kind ?? 'material', ts = new Date().toISOString()
-  return { id: newId(), name: line.name, ...typePatch(type), categoryId: '', state: 'wishlist', price: line.price, url: line.url, vehicleId: type === 'tool' ? undefined : job.vehicleId, createdAt: ts, updatedAt: ts }
+  // A part goes on the vehicle's list, and the project's need is what puts it on the wishlist.
+  const list = type === 'part' && !!job.vehicleId
+  return { id: newId(), name: line.name, ...typePatch(type), categoryId: '', state: list ? 'listed' : 'wishlist', price: line.price, url: line.url, vehicleId: type === 'tool' ? undefined : job.vehicleId, ...(list ? fitsPatch([{ vehicleId: job.vehicleId! }]) : {}), createdAt: ts, updatedAt: ts }
 }
 /** A bought line whose item is no longer in the inventory. Only true when the item isn't found: check that first. */
 export const wasDeleted = (p: JobPart | undefined) => !!p?.bought && !!p.itemId
@@ -667,11 +767,11 @@ export async function tickLine(l: ShopLine, paid?: number | null, bought?: numbe
   undo.itemId = item.id
   const [tools, jobs, vehicles] = await Promise.all([db.tools.toArray(), db.jobs.toArray(), db.vehicles.toArray()])
   const plan = planBuy(item, tools, jobs, vehicles, job)
-  const got = item.state === 'wishlist' && kindOf(item) === 'material' ? parseAmount(item.ownedDetail) : undefined
+  const got = item.state !== 'owned' && kindOf(item) === 'material' ? parseAmount(item.ownedDetail) : undefined
   const fresh = jobs.find((j) => j.id === job?.id)
   const own = fresh?.parts.find((p) => p.id === l.partId) ?? (line && fresh?.parts.find((p) => p.id === line.id))
   // An old tool link has no line to hold the price, so it gets one; otherwise it would count under "No project".
-  const linkOnly = !!fresh && !own && item.state === 'wishlist' && fresh.toolIds.includes(item.id)
+  const linkOnly = !!fresh && !own && item.state !== 'owned' && fresh.toolIds.includes(item.id)
   const single = l.price == null ? undefined : Number((l.price * l.qty).toFixed(2))
   let shares: Share[] = plan?.shares ?? (fresh && !l.short && (own || linkOnly) ? [{ job: fresh, part: own, qty: own?.qty ?? l.qty, cost: single }] : [])
   const needed = plan?.amount ?? (shares.length ? shares.reduce((a, x) => a + x.qty, 0) : undefined)
@@ -681,15 +781,19 @@ export async function tickLine(l: ShopLine, paid?: number | null, bought?: numbe
   const topUp = !material && item.state === 'owned' && !!plan
   const stock = topUp || (material && ((tracked(item) && !!plan) || (bought != null && needed != null && bought < needed)))
   const buyId = newId()
+  let spare = plan?.spare
   if (stock && bought != null && needed != null && bought < needed) {
     // Fill the projects in order; a project that gets nothing pays nothing.
     let left = bought
     shares = shares.map((x) => { const qty = Math.min(x.qty, left); left -= qty; return { ...x, qty, cost: x.cost == null ? undefined : x.cost * (qty / x.qty) } }).filter((x) => x.qty > 0)
+    if (spare) { const qty = Math.min(spare.qty, left); spare = qty > 0 ? { qty, cost: spare.cost == null ? undefined : spare.cost * (qty / spare.qty) } : undefined }
   }
+  /** Who pays: the projects, and last what the parts list wanted on top. */
+  const payers = [...shares, ...(spare ? [spare] : [])]
   /** The total for this tick, spread over the projects by what each would have cost, or by amount. */
-  const spread = (total: number) => split(total, shares.map((x) => (shares.every((y) => y.cost) && bought == null ? x.cost! : x.qty)))
-  const costs: (number | undefined)[] = paid === null ? shares.map(() => undefined) : paid != null ? spread(paid) : shares.map((x) => x.cost == null ? undefined : Number(x.cost.toFixed(2)))
-  const known = { state: 'owned' as const, low: false, again: undefined, later: undefined, wishStatus: undefined, updatedAt: ts }
+  const spread = (total: number) => split(total, payers.map((x) => (payers.every((y) => y.cost) && bought == null ? x.cost! : x.qty)))
+  const costs: (number | undefined)[] = paid === null ? payers.map(() => undefined) : paid != null ? spread(paid) : payers.map((x) => x.cost == null ? undefined : Number(x.cost.toFixed(2)))
+  const known = { state: 'owned' as const, low: false, ...cartOff, later: undefined, wishStatus: undefined, updatedAt: ts }
   const sum = () => (costs.some((c) => c != null) ? Number(costs.reduce((a: number, c) => a + (c ?? 0), 0).toFixed(2)) : undefined)
 
   if (stock) {
@@ -700,6 +804,7 @@ export async function tickLine(l: ShopLine, paid?: number | null, bought?: numbe
       if (costs[i] != null) await addSpend(item, costs[i]!, x.job, buyId, amount)
       else if (x.part) await setParts(x.job.id, (p) => (p.id === x.part!.id ? { ...p, unpaid: x.qty, boughtAt: localDay(), buyId, buyQty: amount } : p))
     }
+    if (spare && costs.at(-1) != null) await addSpend(item, costs.at(-1)!, undefined, buyId, amount)
     undo.amount = amount
     undo.total = sum()
   } else if (shares.length) {
@@ -713,6 +818,7 @@ export async function tickLine(l: ShopLine, paid?: number | null, bought?: numbe
         await db.jobs.update(j.id, { parts: [...j.parts, { id: newId(), name: item.name, url: item.url, qty: x.qty, ...patch }], toolIds: j.toolIds.filter((t) => t !== item!.id), updatedAt: ts })
       }
     }
+    if (spare && costs.at(-1) != null) await addSpend(item, costs.at(-1)!, undefined, buyId, all)
     // How many were bought is kept, so Owned says so. Words like "Half a can" stay as they are.
     const many = all
     const count = !material ? (many > 1 ? { amount: many } : {}) : item.trackAmount === false ? {}
@@ -734,14 +840,28 @@ export async function tickLine(l: ShopLine, paid?: number | null, bought?: numbe
     undo.amount = more ?? (material ? 1 : l.qty)
     undo.total = total
   }
+  await db.tools.update(item.id, { cartsBought: item.carts?.length ? { buyId, was: { ...cartFields(item), amount: item.amount } } : undefined })
+  if (item.carts?.length) await costPerCart(item, buyId, cartShares(item, jobs, vehicles))
   return undo
+}
+/** What no project paid for counts for the vehicles whose carts asked for it, by how much each was short of. */
+async function costPerCart(item: Tool, buyId: string, carts: Cart[]) {
+  const row = await db.spends.filter((x) => x.itemId === item.id && x.buyId === buyId && !x.projectId).first(), who = carts.filter((c) => c.qty !== 0)
+  // More was typed on the wishlist than the carts asked for: that part is for the first vehicle it fits.
+  const over = item.state === 'wishlist' ? (parseAmount(item.ownedDetail)?.amount ?? 0) - cartSum(item.carts) : 0, first = who.find((c) => c.vehicleId === item.vehicleId)
+  if (over > 0 && first?.qty != null) first.qty += over
+  else if (over > 0 && item.vehicleId && !first) who.push({ vehicleId: item.vehicleId, qty: over })
+  if (!row || !who.length) return
+  const costs = split(row.amount, who.map((c) => c.qty ?? 1))
+  await db.spends.update(row.id, { amount: costs[0], vehicleId: who[0].vehicleId })
+  await db.spends.bulkAdd(who.slice(1).map((c, i) => ({ ...row, id: newId(), amount: costs[i + 1], vehicleId: c.vehicleId })))
 }
 
 /**
  * The last time money went on this item: the whole purchase, with every project's share. A change or a refund goes
  * to all of them.
  */
-export interface Purchase { amount: number; day: string; /** there was another purchase before this one */ earlier: boolean; /** how much was bought */ qty?: number; /** Corrects how much was bought. */ setQty: (qty: number) => Promise<void>; /** what `jobId` paid of it, when others paid too */ share?: number
+export interface Purchase { id: string; amount: number; day: string; /** there was another purchase before this one */ earlier: boolean; /** how much was bought */ qty?: number; /** Corrects how much was bought. */ setQty: (qty: number) => Promise<void>; /** what `jobId` paid of it, when others paid too */ share?: number
   /** Corrects what was paid. */ set: (total: number) => Promise<Undo>; /** Corrects the day. */ setDay: (day: string) => Promise<Undo>; /** Takes it out of Spending. `keepLine`: the item goes back on the wishlist. */ take: (keepLine: boolean) => Promise<Undo> }
 
 /** One project's share of a purchase, wherever it is written down. */
@@ -783,7 +903,7 @@ export async function lastPurchase(item: Tool, jobId?: string): Promise<Purchase
   const restore = keeper
   return {
     // A price without a day has none to show.
-    amount: sum(g), day: g[0].tool && item.undated ? '' : g[0].day, earlier: groups.size > 1, qty: g[0].spend?.buyQty ?? g[0].line?.part.buyQty, share: jobId && g.some((e) => e.jobId !== jobId) ? sum(g.filter((e) => e.jobId === jobId)) : undefined,
+    id: g[0].buyId!, amount: sum(g), day: g[0].tool && item.undated ? '' : g[0].day, earlier: groups.size > 1, qty: g[0].spend?.buyQty ?? g[0].line?.part.buyQty, share: jobId && g.some((e) => e.jobId !== jobId) ? sum(g.filter((e) => e.jobId === jobId)) : undefined,
     async set(total) {
       const undo = await restore()
       // In the proportion already paid; by amount when nobody has paid yet.
@@ -817,7 +937,7 @@ export async function lastPurchase(item: Tool, jobId?: string): Promise<Purchase
     },
     async take(keepLine) {
       const undo = await restore()
-      const before = await db.jobs.toArray()
+      const before = await db.jobs.toArray(), costs = await db.spends.toArray()
       for (const e of g) {
         if (e.spend) await db.spends.delete(e.spend.id)
         else if (e.tool) await db.tools.update(item.id, { paid: undefined, boughtAt: undefined, undated: undefined })
@@ -826,7 +946,7 @@ export async function lastPurchase(item: Tool, jobId?: string): Promise<Purchase
           if (!cur) continue
           await db.jobs.update(cur.id, { updatedAt: new Date().toISOString(), parts: finished(cur) ? cur.parts.map((x) => (x.id === p.id ? { ...x, price: undefined, unpaid: undefined } : x))
             : !p.bought ? cur.parts.map((x) => (x.id === p.id ? { ...x, unpaid: undefined, boughtAt: undefined } : x))
-            : keepLine ? cur.parts.map((x) => (x.id === p.id ? { ...x, bought: false, boughtAt: undefined, price: priceBefore(item, p, before) } : x))
+            : keepLine ? cur.parts.map((x) => (x.id === p.id ? { ...x, bought: false, boughtAt: undefined, price: priceBefore(item, p, before, costs) } : x))
             : cur.parts.filter((x) => x.id !== p.id) })
         }
       }
@@ -836,14 +956,17 @@ export async function lastPurchase(item: Tool, jobId?: string): Promise<Purchase
 }
 
 /** On the wishlist the price of a counted thing is for one. It stays that once it is owned. */
-const stillEach = (was: Tool): Partial<Tool> => (was.state === 'wishlist' && was.amount == null && perUnit(was) ? { priceEach: true } : {})
+const stillEach = (was: Tool): Partial<Tool> => (was.state !== 'owned' && was.amount == null && perUnit(was) ? { priceEach: true } : {})
 
 /** What one cost on a bought line, so it goes back on the wishlist at that. A measured thing keeps its price whole. */
-function priceBefore(item: Tool, line: JobPart, jobs: Job[]) {
-  if (line.price == null || measured(item)) return line.price
-  // A shared purchase may include spare ones: what was paid in all, by how many were bought.
-  const same = line.buyId && line.buyQty ? jobs.flatMap((j) => j.parts).filter((p) => p.itemId === item.id && p.buyId === line.buyId) : []
-  return Number((same.length ? same.reduce((a, p) => a + (p.price ?? 0), 0) / line.buyQty! : line.price / (line.qty ?? 1)).toFixed(2))
+function priceBefore(item: Tool, line: JobPart, jobs: Job[], costs: ExtraSpend[]) {
+  if (line.price == null) return undefined
+  // A shared purchase may include spare ones, and ones for a vehicle's cart: what was paid in all, by how many were bought.
+  const same = line.buyId ? jobs.flatMap((j) => j.parts).filter((p) => p.itemId === item.id && p.buyId === line.buyId) : []
+  const lines = same.reduce((a, p) => a + (p.price ?? 0), 0), all = lines + (line.buyId ? costs.reduce((a, x) => a + (x.itemId === item.id && x.buyId === line.buyId ? x.amount : 0), 0) : 0)
+  // A measured thing has one price for all of it, so the projects' lines carry the carts' part too.
+  if (measured(item)) return lines > 0 ? Number(((line.price * all) / lines).toFixed(2)) : line.price
+  return Number((same.length && line.buyQty ? all / line.buyQty : line.price / (line.qty ?? 1)).toFixed(2))
 }
 
 /**
@@ -857,13 +980,13 @@ export const staysAfterReturn = (item: Tool, p: Purchase) => (kindOf(item) === '
  */
 export async function releaseLines(item: Tool): Promise<Undo> {
   const undo = await keeper()
-  const before = await db.jobs.toArray()
+  const before = await db.jobs.toArray(), costs = await db.spends.toArray()
   for (const j of before.filter((x) => !finished(x))) {
     const mine = j.parts.filter((p) => p.itemId === item.id && (p.bought || p.unpaid) && p.used === undefined)
     if (!mine.length) continue
     for (const p of mine) if (p.bought && p.price) await addSpend(item, p.price, j, p.buyId, p.buyQty, p.boughtAt)
     await db.jobs.update(j.id, { updatedAt: new Date().toISOString(), parts: j.parts.map((p) => (!mine.includes(p) ? p
-      : { ...p, unpaid: undefined, boughtAt: undefined, buyId: undefined, buyQty: undefined, ...(p.bought ? { bought: false, price: priceBefore(item, p, before) } : {}) })) })
+      : { ...p, unpaid: undefined, boughtAt: undefined, buyId: undefined, buyQty: undefined, ...(p.bought ? { bought: false, price: priceBefore(item, p, before, costs) } : {}) })) })
   }
   return undo
 }
@@ -875,7 +998,7 @@ export const moreText = (needed: number, item: Tool, x = tr('{x} more', { x: cou
 export async function keepCost(item: Tool): Promise<Undo> {
   if (item.paid == null || item.undated) return async () => {}
   const ts = new Date().toISOString(), id = newId()
-  await db.spends.add({ id, day: (item.boughtAt ?? item.createdAt).slice(0, 10), amount: item.paid, kind: kindOf(item) === 'tool' ? 'Tools' : 'Parts', label: item.name, itemId: item.id, vehicleId: item.vehicleId, createdAt: ts, updatedAt: ts })
+  await db.spends.add({ id, day: (item.boughtAt ?? item.createdAt).slice(0, 10), amount: item.paid, kind: kindOf(item) === 'tool' ? 'Tools' : 'Parts', label: item.name, itemId: item.id, vehicleId: costVehicle(item), createdAt: ts, updatedAt: ts })
   return async () => { await db.spends.delete(id) }
 }
 

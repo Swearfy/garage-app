@@ -1,102 +1,31 @@
-import { db, now, type Category, type Job, type MileageEntry, type Photo, type Tool, type Vehicle, type ExtraSpend, type Flag } from '../db'
-import { addDays, addMonths, todayDay, type Reminder } from './reminders'
+import { db, type Category, type ExtraSpend, type Flag, type Job, type JobPart, type LogEntry, type Mark, type MileageEntry, type Photo, type SketchGrid, type Tool, type Vehicle } from '../db'
+import { lang, trv } from '../i18n'
+import { demoPicture, type DemoPicture } from './demoPictures'
+import { fitsPatch, numbersPatch } from './fits'
 import { blankPage } from './jobLog'
+import { addDays, addMonths, todayDay, type Reminder } from './reminders'
 import type { Manual, SpecRow } from './specSheet'
-import { lang } from '../i18n'
 
 /**
- * Demo data (remade 26 Dec: camper job with ordered step photos, grid sketches and a laid-out board).
- * Rule: remake it at every major change and bump DEMO_VERSION. Made-up vehicles, jobs, Kit, reminders, photos and
- * spending so every screen shows something. Dates are relative to today, spread over about 8 months, so it never goes stale.
- * Only ever loaded into the separate demo database (see demoMode.ts), never into real data.
- * Nothing here comes from the owner's own notes (those live only in the gitignored src/personal/).
- * Names are English or Romanian, picked once from the app language (not via en.ts: demo text isn't UI text).
+ * Demo data: one made-up garage with a year behind it, saved the way the app saves it today.
+ * - Clio: the daily car, with everything filled in. Trafic: a big camper project. Street Twin: on SORN, on its second engine,
+ *   its panels half repaired. Duster: somebody else's, in km and euros, without a photo.
+ * - Remake it at every major change and bump DEMO_VERSION. Every page and tab should have something real to show.
+ * - Days count back from today, so it never goes stale. The plates are ones that are never issued, the numbers and makes don't exist.
+ * - It only ever goes into the demo's own database (demoMode.ts). Nothing here is the owner's: that lives in src/personal/ (gitignored).
+ * - English or Romanian, by the app's language when it is loaded. Not in the word files, because this isn't UI text.
  */
+export const DEMO_VERSION = 16
+const VERSION_KEY = 'demo.version'
 const D = 'demo-'
 const L = (en: string, ro: string) => (lang === 'ro' ? ro : en)
 
-export async function hasDemo(): Promise<boolean> {
-  return (await db.vehicles.where('id').startsWith(D).count()) > 0
-}
-
-// ---- made-up pictures, drawn on a canvas (no real photos) ----
-type Draw = (g: CanvasRenderingContext2D, w: number, h: number) => void
-async function picture(draw: Draw, w = 1200, h = 800): Promise<{ blob: Blob; width: number; height: number }> {
-  const c = document.createElement('canvas'); c.width = w; c.height = h
-  const g = c.getContext('2d')!
-  draw(g, w, h)
-  const blob = await new Promise<Blob>((res) => c.toBlob((b) => res(b!), 'image/jpeg', 0.82))
-  return { blob, width: w, height: h }
-}
-const sky = (g: CanvasRenderingContext2D, w: number, h: number, top: string, bottom: string, ground: string, horizon = 0.72) => {
-  const s = g.createLinearGradient(0, 0, 0, h); s.addColorStop(0, top); s.addColorStop(1, bottom)
-  g.fillStyle = s; g.fillRect(0, 0, w, h)
-  g.fillStyle = ground; g.fillRect(0, h * horizon, w, h * (1 - horizon))
-}
-const wheel = (g: CanvasRenderingContext2D, x: number, y: number, r: number) => {
-  g.fillStyle = '#1b1b1f'; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill()
-  g.fillStyle = '#9aa0a8'; g.beginPath(); g.arc(x, y, r * 0.5, 0, Math.PI * 2); g.fill()
-}
-const round = (g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) => {
-  g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); g.fill()
-}
-// Vehicle pictures are 3 to 2 like the cards, with the vehicle in the upper two thirds: words cover the bottom.
-const carPic: Draw = (g, w, h) => {
-  sky(g, w, h, '#7fa7c9', '#d9e4ec', '#5b5f63', 0.6)
-  g.fillStyle = '#b3262d'; round(g, 230, 260, 740, 170, 60); round(g, 380, 150, 400, 150, 70)
-  g.fillStyle = '#c9dbe6'; round(g, 420, 175, 150, 95, 20); round(g, 590, 175, 160, 95, 20)
-  wheel(g, 400, 440, 75); wheel(g, 800, 440, 75)
-}
-const vanPic: Draw = (g, w, h) => {
-  sky(g, w, h, '#a9b7c2', '#e8ecef', '#4d5054', 0.6)
-  g.fillStyle = '#e9e9e6'; round(g, 170, 130, 820, 300, 40)
-  g.fillStyle = '#e9e9e6'; round(g, 860, 210, 200, 220, 50)
-  g.fillStyle = '#26323b'; round(g, 900, 230, 120, 90, 18)
-  g.fillStyle = '#c94f2c'; g.fillRect(170, 320, 890, 24)
-  wheel(g, 330, 440, 72); wheel(g, 880, 440, 72)
-}
-const bikePic: Draw = (g, w, h) => {
-  sky(g, w, h, '#93b08f', '#e3ead9', '#56584f', 0.6)
-  wheel(g, 370, 395, 110); wheel(g, 830, 395, 110)
-  g.strokeStyle = '#2b2d33'; g.lineWidth = 30; g.lineCap = 'round'
-  for (const [a, b, c, d] of [[370, 395, 540, 270], [540, 270, 760, 250], [830, 395, 740, 190], [540, 270, 640, 400], [640, 400, 760, 250], [370, 395, 640, 400], [740, 190, 690, 160]]) { g.beginPath(); g.moveTo(a, b); g.lineTo(c, d); g.stroke() }
-  g.fillStyle = '#2f6f5e'; round(g, 570, 190, 190, 90, 40)                     // tank
-  g.fillStyle = '#1b1b1f'; round(g, 400, 215, 190, 48, 22)                     // seat
-  g.fillStyle = '#9aa0a8'; round(g, 560, 310, 150, 80, 24)                     // engine
-  g.fillStyle = '#ffe9a8'; g.beginPath(); g.arc(775, 195, 30, 0, Math.PI * 2); g.fill()
-}
-const workPic = (tone: string, marks: boolean): Draw => (g, w, h) => {
-  const s = g.createLinearGradient(0, 0, w, h); s.addColorStop(0, '#3a3530'); s.addColorStop(1, '#1f1c19')
-  g.fillStyle = s; g.fillRect(0, 0, w, h)
-  g.fillStyle = tone; g.beginPath(); g.ellipse(w * 0.5, h * 0.55, w * 0.36, h * 0.3, 0, 0, Math.PI * 2); g.fill()
-  if (marks) { g.fillStyle = '#7a4a22'; for (let i = 0; i < 40; i++) { g.beginPath(); g.arc(w * 0.38 + (i * 37) % 300, h * 0.45 + (i * 53) % 180, 6 + (i % 5) * 3, 0, Math.PI * 2); g.fill() } }
-  g.fillStyle = '#121212'; g.beginPath(); g.arc(w * 0.5, h * 0.55, h * 0.12, 0, Math.PI * 2); g.fill()
-}
-const bulbPic: Draw = (g, w, h) => {
-  g.fillStyle = '#16181c'; g.fillRect(0, 0, w, h)
-  const s = g.createRadialGradient(w / 2, h / 2, 20, w / 2, h / 2, 420); s.addColorStop(0, '#fff6d8'); s.addColorStop(1, 'rgba(255,240,200,0)')
-  g.fillStyle = s; g.fillRect(0, 0, w, h)
-  g.fillStyle = '#4a4f57'; round(g, 260, 250, 680, 300, 120)
-  g.fillStyle = '#fffbea'; g.beginPath(); g.arc(w / 2, h / 2, 110, 0, Math.PI * 2); g.fill()
-}
-
-const boltPic: Draw = (g, w, h) => {
-  g.fillStyle = '#3B3F45'; g.fillRect(0, 0, w, h)
-  g.fillStyle = '#565C64'; g.fillRect(0, h * 0.58, w, h * 0.16)
-  g.fillStyle = '#9A7A5E'; g.beginPath()
-  for (let i = 0; i < 6; i++) g.lineTo(600 + 170 * Math.cos((i * Math.PI) / 3), 370 + 150 * Math.sin((i * Math.PI) / 3))
-  g.closePath(); g.fill()
-  g.strokeStyle = '#5E4532'; g.lineWidth = 28; g.beginPath(); g.moveTo(530, 310); g.lineTo(670, 430); g.stroke()
-}
-
-/** Bump this whenever the demo data is remade (user rule 26 Dec: remake it at every major change). */
-export const DEMO_VERSION = 13
-const VERSION_KEY = 'demo.version'
+const hasDemo = async () => (await db.vehicles.where('id').startsWith(D).count()) > 0
 /** True when this browser still holds an older demo. It isn't replaced by itself: you may have tried things in it. */
-export const demoIsOld = async () => (await hasDemo()) && ((await db.settings.get(VERSION_KEY))?.value ?? 1) !== DEMO_VERSION
+export const demoIsOld = async () => (await hasDemo()) && (await db.settings.get(VERSION_KEY))?.value !== DEMO_VERSION
 
-/** A small made-up manual, so the reader has something to open. Plain letters only: these built-in PDF fonts have no Romanian ones. */
-function manualPdf(pages: { title: string; lines: [string, string?][] }[]): Blob {
+/** A small made-up handbook, so the reader has something to open. Plain letters only: these built-in PDF fonts have no Romanian ones. */
+function handbook(pages: { title: string; lines: [string, string?][] }[]): Blob {
   const esc = (t: string) => t.normalize('NFD').replace(/[^\x20-\x7e]/g, '').replace(/[\\()]/g, '\\$&')
   const objects = ['<< /Type /Catalog /Pages 2 0 R >>', `<< /Type /Pages /Kids [${pages.map((_, i) => `${4 + i * 2} 0 R`).join(' ')}] /Count ${pages.length} >>`, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>']
   pages.forEach((p, i) => {
@@ -110,315 +39,364 @@ function manualPdf(pages: { title: string; lines: [string, string?][] }[]): Blob
   return new Blob([out], { type: 'application/pdf' })
 }
 
-/** The back of a van, doors open, at each stage of a camper build (0 empty, 1 floor, 2 lined, 3 bed frame, 4 finished). */
-const camperPic = (stage: 0 | 1 | 2 | 3 | 4): Draw => (g, w, h) => {
-  sky(g, w, h, '#8fa9ba', '#dfe7ea', '#565a5d')
-  g.fillStyle = '#eceae4'; round(g, 90, 60, 1020, 640, 50)                     // body
-  g.fillStyle = stage >= 2 ? '#c9a06c' : '#8d9296'; round(g, 200, 120, 800, 500, 30)   // walls
-  if (stage >= 2) { g.fillStyle = '#a9814f'; for (let y = 180; y < 480; y += 60) g.fillRect(200, y, 800, 4) }
-  else { g.fillStyle = '#6f7478'; for (let x = 300; x < 1000; x += 150) g.fillRect(x, 130, 22, 360) }
-  g.fillStyle = stage >= 1 ? '#7b5a3a' : '#4a4e51'
-  g.beginPath(); g.moveTo(330, 480); g.lineTo(870, 480); g.lineTo(1000, 620); g.lineTo(200, 620); g.closePath(); g.fill()
-  if (stage >= 3) {
-    g.fillStyle = '#e0c193'; g.fillRect(230, 380, 740, 26); for (const x of [240, 470, 700, 935]) g.fillRect(x, 400, 26, 200)
-  }
-  if (stage === 4) {
-    g.fillStyle = '#31506b'; round(g, 230, 320, 740, 70, 24); g.fillStyle = '#f1ece1'; round(g, 250, 290, 190, 50, 18); round(g, 760, 290, 190, 50, 18)
-    g.fillStyle = '#d5b283'; g.fillRect(270, 420, 190, 170); g.fillRect(505, 420, 190, 170); g.fillRect(735, 420, 190, 170)
-    g.fillStyle = '#3a2c1d'; for (const x of [345, 580, 810]) g.fillRect(x, 445, 40, 10)
-    g.fillStyle = '#ffe9a8'; for (let x = 290; x < 960; x += 110) { g.beginPath(); g.arc(x, 150, 12, 0, Math.PI * 2); g.fill() }
-  }
-  g.fillStyle = '#d9d6ce'; g.fillRect(40, 60, 70, 620); g.fillRect(1090, 60, 70, 620)      // open doors
-  g.fillStyle = '#b3262d'; g.fillRect(100, 560, 40, 90); g.fillRect(1060, 560, 40, 90)     // lights
-}
-
 export async function loadDemo(): Promise<void> {
   if (await hasDemo()) return
-  const t = now(), day = todayDay()
-  const ago = (days: number) => addDays(day, -days)                     // YYYY-MM-DD
-  const at = (days: number) => `${ago(days)}T10:00:00.000Z`             // ISO time
-  const cat = async (name: string) => {
-    const found = (await db.categories.toArray()).find((c) => c.name === name)
-    if (found) return found.id
-    const c: Category = { id: D + 'cat-' + name, name, order: 99 }
-    await db.categories.add(c); return c.id
+  const day = todayDay()
+  const ago = (days: number) => addDays(day, -days)           // YYYY-MM-DD
+  const at = (days: number) => `${ago(days)}T10:00:00.000Z`   // ISO time
+  const CLIO = D + 'clio', VAN = D + 'van', BIKE = D + 'bike', DUSTER = D + 'duster'
+  const YEARS = 420                                           // when all of this was first written down
+
+  // ---------- Pictures ----------
+  const photos: Photo[] = []
+  const yellow = '#FFD54A', blue = '#7FD1FF', white = '#FFFFFF', red = '#FF5A4F'
+  const photo = async (id: string, picture: DemoPicture, days: number, more: Partial<Photo> = {}) => { photos.push({ id: D + id, ...(await demoPicture(picture)), createdAt: at(days), ...more }); return D + id }
+  const squares = (cell: number, scale: number, style: SketchGrid['style'] = 'squares'): SketchGrid => ({ style, cell, scale, unit: 'cm' })
+  const sketch = async (id: string, jobId: string, name: string, days: number, grid: SketchGrid, marks: Mark[]) => { photos.push({ id: D + id, blob: await blankPage(900, 1200, false), width: 900, height: 1200, jobId: D + jobId, sketch: true, name, grid, marks, createdAt: at(days) }); return D + id }
+  /** Under a step of a project, or loose (no step). */
+  const under = (step: string | undefined, days: number, what: Pick<LogEntry, 'photoId' | 'text' | 'url'>): LogEntry => ({ id: `${D}log-${step ?? 'loose'}-${what.photoId ?? days + (what.url ? 'u' : 't')}`, at: at(days), stepId: step && D + step, ...what })
+
+  // ---------- Vehicles ----------
+  const sticker = L('Door sticker', 'Eticheta de pe ușă'), book = (page: number) => ({ source: L(`Clio handbook, page ${page}`, `Manual Clio, pagina ${page}`), manualId: D + 'manual', page })
+  const vehicle = (id: string, kind: Vehicle['kind'], nickname: string, reg: string, make: string, model: string, year: number, miles: [number, number], extra: Partial<Vehicle>): Vehicle =>
+    ({ id, kind, nickname, reg, make, model, year, unit: 'mi', mileage: miles[1], mileageAt: at(miles[0]), archived: false, createdAt: at(YEARS), updatedAt: at(miles[0]), ...extra })
+  /** [days ago, what the display said], newest last. */
+  const readings: Record<string, [number, number][]> = {
+    [CLIO]: [[400, 52900], [350, 53980], [300, 55020], [255, 56010], [214, 56900], [170, 57870], [128, 58790], [92, 59560], [60, 60270], [31, 60880], [3, 61480]],
+    [VAN]: [[395, 109800], [330, 111300], [270, 112700], [205, 114200], [140, 115900], [80, 117300], [6, 118900]],
+    [BIKE]: [[390, 6900], [300, 7650], [210, 8300], [130, 8870], [85, 9130], [40, 9240]],
+    [DUSTER]: [[380, 121500], [250, 129300], [110, 137600], [12, 143200]],
   }
-  const [hand, fluids, lifting] = [await cat('Hand tools'), await cat('Servicing and fluids'), await cat('Lifting and holding')]
-  const [diy, electrics, stock] = [await cat('Drilling cutting and DIY'), await cat('Electrics'), await cat('Consumables to keep stocked')]
-  const body = await cat(L('Bodywork', 'Caroserie'))   // a category the user added
-
-  // ---- photos ----
-  const photo = async (id: string, draw: Draw, extra: Partial<Photo> = {}): Promise<Photo> => ({ id: D + id, ...(await picture(draw)), createdAt: t, ...extra })
-  const photos: Photo[] = [
-    await photo('ph-fiesta', carPic),
-    await photo('ph-van', vanPic),
-    await photo('ph-bike', bikePic),
-    await photo('ph-rust1', workPic('#8c7a6a', true), { jobId: D + 'rust', createdAt: at(9), caption: L('Rust bubbling under the paint', 'Rugină sub vopsea'),
-      marks: [{ kind: 'circle', color: '#ff5a4f', cx: 520, cy: 420, r: 150 }, { kind: 'arrow', color: '#ffd166', x1: 980, y1: 160, x2: 700, y2: 360 },
-        { kind: 'measure', color: '#7fd1ff', x1: 380, y1: 640, x2: 760, y2: 640, label: '95 mm' }] }),
-    await photo('ph-rust2', workPic('#9a9a96', false), { jobId: D + 'rust', createdAt: at(4), caption: L('Sanded back to bare metal', 'Șlefuit până la metal') }),
-    { id: D + 'ph-sketch', blob: await blankPage(), width: 1200, height: 900, jobId: D + 'rust', sketch: true, createdAt: at(3),
-      marks: [{ kind: 'pen', color: '#ffffff', points: [200, 600, 320, 420, 560, 360, 820, 400, 980, 600] },
-        { kind: 'measure', color: '#7fd1ff', x1: 200, y1: 680, x2: 980, y2: 680, label: '310 mm' },
-        { kind: 'text', color: '#ffd166', x: 430, y: 300, text: L('patch panel', 'petic') }] },
-    // Camper build: several photos and grid sketches under one step, in the order they were taken.
-    await photo('ph-c0', camperPic(0), { jobId: D + 'camper', createdAt: at(34), caption: L('Empty van', 'Duba goală') }),
-    await photo('ph-c1', camperPic(1), { jobId: D + 'camper', createdAt: at(27), caption: L('Floor down', 'Podea pusă') }),
-    await photo('ph-c2', camperPic(2), { jobId: D + 'camper', createdAt: at(19), caption: L('Walls lined', 'Pereți placați') }),
-    await photo('ph-c3', camperPic(3), { jobId: D + 'camper', createdAt: at(6), caption: L('Bed frame in', 'Cadrul patului'),
-      marks: [{ kind: 'measure', color: '#7fd1ff', x1: 230, y1: 350, x2: 970, y2: 350, label: '1850 mm' }, { kind: 'arrow', color: '#FFD54A', x1: 640, y1: 200, x2: 490, y2: 390 }, { kind: 'text', color: '#FFD54A', x: 560, y: 180, text: L('add a brace', 'adaugă o traversă') }] }),
-    await photo('ph-c4', camperPic(4), { jobId: D + 'camper', createdAt: at(2), caption: L('Trying the drawers', 'Probă sertare') }),
-    { id: D + 'ph-csk1', blob: await blankPage(900, 1200, false), width: 900, height: 1200, jobId: D + 'camper', sketch: true, name: L('Bed frame', 'Cadru pat'), grid: { style: 'squares', cell: 40, scale: 10, unit: 'cm' }, createdAt: at(8),
-      marks: [{ kind: 'box', color: '#FFD54A', x: 80, y: 280, w: 720, h: 480 }, { kind: 'line', color: '#ffffff', x1: 320, y1: 280, x2: 320, y2: 760 }, { kind: 'line', color: '#ffffff', x1: 560, y1: 280, x2: 560, y2: 760 },
-        { kind: 'text', color: '#7fd1ff', x: 120, y: 860, text: L('45 mm timber', 'lemn 45 mm') }] },
-    { id: D + 'ph-csk2', blob: await blankPage(900, 1200, false), width: 900, height: 1200, jobId: D + 'camper', sketch: true, name: L('Drawers', 'Sertare'), grid: { style: 'dots', cell: 40, scale: 5, unit: 'cm' }, createdAt: at(5),
-      marks: [{ kind: 'box', color: '#7fd1ff', x: 120, y: 320, w: 280, h: 400 }, { kind: 'box', color: '#7fd1ff', x: 440, y: 320, w: 280, h: 400 }, { kind: 'pen', color: '#ffffff', points: [200, 420, 230, 440, 270, 445, 310, 438, 330, 420] }, { kind: 'pen', color: '#ffffff', points: [520, 420, 550, 440, 590, 445, 630, 438, 650, 420] }] },
-    { id: D + 'ph-bench', blob: await blankPage(900, 1200, false), width: 900, height: 1200, jobId: D + 'bench', sketch: true, name: L('Workbench', 'Banc de lucru'), grid: { style: 'squares', cell: 40, scale: 10, unit: 'cm' }, createdAt: at(18),
-      marks: [{ kind: 'box', color: '#FFD54A', x: 80, y: 400, w: 720, h: 80 }, { kind: 'line', color: '#FFD54A', x1: 120, y1: 480, x2: 120, y2: 840 }, { kind: 'line', color: '#FFD54A', x1: 760, y1: 480, x2: 760, y2: 840 }] },
-    await photo('ph-bulb', bulbPic, { jobId: D + 'bulb', createdAt: at(21), caption: L('New bulb in', 'Bec nou montat') }),
-  ]
-
-  photos.push(await photo('ph-bolt', boltPic, { marks: [{ kind: 'circle', color: '#FFD166', cx: 600, cy: 370, r: 250, size: 3 }] }))
-  const flags: Flag[] = [
-    { id: D + 'fl1', vehicleId: D + 'van', text: L('Exhaust bolt might snap', 'Șurubul de la evacuare se poate rupe'), when: 'soon', photoId: D + 'ph-bolt', createdAt: at(6), updatedAt: t },
-    { id: D + 'fl2', vehicleId: D + 'fiesta', text: L('Left rear tyre is wearing on the inside', 'Anvelopa stânga spate se uzează pe interior'), when: 'next', createdAt: at(12), updatedAt: t },
-    { id: D + 'fl3', vehicleId: D + 'fiesta', text: L('Rear light', 'Lampa din spate'), when: 'soon', createdAt: at(30), updatedAt: t, sortedAt: at(17), fixedReading: 77400 },
-    { id: D + 'fl4', vehicleId: D + 'van', text: L('Side door seal is loose', 'Garnitura ușii laterale e slăbită'), when: 'someday', createdAt: at(20), updatedAt: t },
-  ]
-
+  const last = (v: string) => readings[v].at(-1)!
+  const mileage: MileageEntry[] = Object.entries(readings).flatMap(([vehicleId, list]) => list.map(([days, reading]) => ({ id: `${vehicleId}-mi-${days}`, vehicleId, at: at(days), reading, unit: vehicleId === DUSTER ? 'km' as const : 'mi' as const })))
   const vehicles: Vehicle[] = [
-    { id: D + 'fiesta', kind: 'car', nickname: L('Daily Fiesta', 'Fiesta de zi cu zi'), reg: 'AB12 CDE', make: 'Ford', model: 'Fiesta', year: 2012, fuel: 'Petrol', engineCode: 'SNJB',
-      unit: 'mi', mileage: 78200, mileageAt: ago(2), archived: false, createdAt: at(240), updatedAt: t, photoId: D + 'ph-fiesta',
+    vehicle(CLIO, 'car', 'Clio', 'TJ16 OQB', 'Renault', 'Clio', 2016, last(CLIO), {
+      fuel: L('Petrol', 'Benzină'), photoId: await photo('ph-clio', 'hatchback', YEARS), engineNumber: 'H4X-207731',
+      notes: L('Spare key is in the kitchen drawer. The locking wheel bolt key is under the boot floor.', 'Cheia de rezervă e în sertarul din bucătărie. Cheia pentru prezonul antifurt e sub podeaua portbagajului.'),
       specs: {
-        oilGrade: { value: '5W-20', source: L("Owner's manual (demo)", 'Manualul proprietarului (demo)'), confirmed: true },
-        oilSpec: { value: 'WSS-M2C948-B', source: L("Owner's manual (demo)", 'Manualul proprietarului (demo)'), confirmed: true },
-        oilCapacity: { value: '3.8 L', source: L('Forum post (demo)', 'Postare pe forum (demo)'), confirmed: false },
-        tyreFront: { value: '32 psi', source: L('Door sticker (demo)', 'Eticheta de pe ușă (demo)'), confirmed: true },
-        tyreRear: { value: '30 psi', source: L('Door sticker (demo)', 'Eticheta de pe ușă (demo)'), confirmed: true },
-        wheelTorque: { value: '120 Nm', source: L('Workshop manual (demo)', 'Manual de service (demo)'), confirmed: false },
-      } },
-    { id: D + 'van', kind: 'van', nickname: L('Work van', 'Duba'), reg: 'XY34 ZZZ', make: 'Ford', model: 'Transit', year: 2016, fuel: 'Diesel',
-      unit: 'mi', mileage: 112400, mileageAt: ago(5), archived: false, createdAt: at(239), updatedAt: t, photoId: D + 'ph-van', owner: 'Sam' },
-    { id: D + 'bike', kind: 'motorbike', nickname: L('Weekend bike', 'Motocicleta de weekend'), reg: 'MN56 OPQ', make: 'Honda', model: 'CB500', year: 2019,
-      unit: 'km', mileage: 14900, mileageAt: ago(40), archived: false, createdAt: at(238), updatedAt: t, laidUp: { since: ago(35), sorn: true }, photoId: D + 'ph-bike', engineNumber: 'DEMO-E-20417',
-      // Its engine was swapped at 13,800 on the display for one that had done 3,200.
-      engines: [{ id: D + 'swap', day: ago(130), display: 13800, engineHad: 3200, number: 'DEMO-E-20417', oldNumber: 'DEMO-E-00913', cost: 380, mileageId: D + 'mi-' + D + 'bike-2' }],
-      specs: { tyreSize: { value: '120/70 R17', confirmed: true },  tyreFront: { value: '36 psi', confirmed: false } } },
-    // No photo, no dates, no issues, no projects: a card with only a name and mileage, and the empty vehicle page.
-    { id: D + 'mini', kind: 'car', nickname: L('Old Mini', 'Mini-ul vechi'), reg: 'RS78 TUV', make: 'Mini', model: 'Cooper', year: 1998, fuel: 'Petrol',
-      unit: 'mi', mileage: 61300, mileageAt: ago(9), archived: false, createdAt: at(30), updatedAt: t },
+        oilGrade: { value: '5W-40', confirmed: true, ...book(2) }, oilSpec: { value: 'RN 0710', confirmed: true, ...book(2) }, oilCapacity: { value: '4.5 L', confirmed: true, ...book(2) },
+        tyreFront: { value: '33 psi', source: sticker, confirmed: true }, tyreRear: { value: '30 psi', source: sticker, confirmed: true }, tyreSize: { value: '185/65 R15', source: L('Side of the tyre', 'Pe flancul anvelopei'), confirmed: true },
+        wheelTorque: { value: '110 Nm', source: L('A forum post', 'O postare pe forum'), confirmed: false },
+      } }),
+    vehicle(VAN, 'van', 'Trafic', 'UX62 QVN', 'Renault', 'Trafic', 2012, last(VAN), {
+      fuel: L('Diesel', 'Motorină'), photoId: await photo('ph-van', 'van', YEARS - 1), createdAt: at(YEARS - 1),
+      notes: L('2 m high: too tall for the car park at work.', '2 m înălțime: nu încape în parcarea de la serviciu.'),
+      specs: { oilGrade: { value: '5W-30', source: L('Under the bonnet', 'Sub capotă'), confirmed: true }, oilCapacity: { value: '7.4 L', confirmed: false }, tyreFront: { value: '50 psi', source: sticker, confirmed: true }, tyreRear: { value: '55 psi', source: sticker, confirmed: true } } }),
+    vehicle(BIKE, 'motorbike', 'Street Twin', 'ZT17 QBK', 'Triumph', 'Street Twin', 2017, last(BIKE), {
+      fuel: L('Petrol', 'Benzină'), photoId: await photo('ph-bike', 'motorbike', YEARS - 2), createdAt: at(YEARS - 2), laidUp: { since: ago(35), sorn: true }, frameNumber: 'SMX-90417-Q', engineNumber: 'TW-55208',
+      notes: L('The battery is on the charger in the hall. Pump the tyres up before it goes back out.', 'Bateria e la încărcat pe hol. Umflă roțile înainte să iasă iar la drum.'),
+      // The first engine gave up at 8,870; the one in it now had done 3,150.
+      engines: [{ id: D + 'swap', day: ago(130), display: 8870, engineHad: 3150, number: 'TW-55208', oldNumber: 'TW-31874', cost: 640, mileageId: `${BIKE}-mi-130` }],
+      specs: { oilGrade: { value: '10W-40', source: L('Owner\'s manual', 'Manualul motocicletei'), confirmed: true }, oilCapacity: { value: '3.2 L', source: L('Owner\'s manual', 'Manualul motocicletei'), confirmed: true }, tyreFront: { value: '33 psi', confirmed: false }, tyreRear: { value: '38 psi', confirmed: false }, chainSlack: { value: '30 mm', source: L('Sticker on the swingarm', 'Eticheta de pe basculă'), confirmed: true } } }),
+    vehicle(DUSTER, 'car', 'Duster', 'B 417 QDX', 'Dacia', 'Duster', 2019, last(DUSTER), { fuel: L('Diesel', 'Motorină'), unit: 'km', currency: 'EUR', owner: 'Alex', createdAt: at(YEARS - 3), notes: L('Alex\'s car. Ask before booking anything.', 'Mașina lui Alex. Întreabă înainte să programezi ceva.') }),
   ]
 
-  // ---- mileage: readings over 8 months ----
-  const readings: [string, number[], number][] = [
-    [D + 'fiesta', [72100, 73300, 74400, 75600, 76500, 77400, 78200], 35],
-    [D + 'van', [104800, 106500, 108200, 109700, 111000, 112400], 42],
-    [D + 'bike', [12100, 12900, 13800, 14500, 14900], 45],
-    [D + 'mini', [61300], 30],
-  ]
-  // The last reading is on the vehicle's own mileage day.
-  const lastRead: Record<string, number> = { [D + 'fiesta']: 2, [D + 'van']: 5, [D + 'bike']: 40, [D + 'mini']: 9 }
-  const mileage: MileageEntry[] = readings.flatMap(([vehicleId, list, step]) => list.map((reading, i) => ({
-    id: `${D}mi-${vehicleId}-${i}`, vehicleId, reading, unit: vehicleId === D + 'bike' ? 'km' as const : 'mi' as const,
-    at: at((list.length - 1 - i) * step + lastRead[vehicleId]),
-  })))
+  // ---------- Inventory ----------
+  const known = await db.categories.toArray(), added: Category[] = []
+  const cat = (name: string) => {
+    const has = [...known, ...added].find((c) => c.name === name || c.name === trv(name))
+    if (has) return has.id
+    added.push({ id: D + 'cat-' + name, name: trv(name), order: 99 })
+    return added.at(-1)!.id
+  }
+  const hand = cat('Hand tools'), lifting = cat('Lifting and holding'), fluids = cat('Servicing and fluids'), brakesCat = cat('Brakes and suspension'), engine = cat('Engine and cooling'), bikeCat = cat('Motorbike-specific')
+  const electrics = cat('Electrics'), paint = cat('Bodywork rust and paint'), diy = cat('Drilling cutting and DIY'), safety = cat('Safety and workshop'), cleaning = cat('Cleaning and detailing'), stocked = cat('Consumables to keep stocked')
+  const toolbox = L('Toolbox', 'Trusa de scule'), shelf = L('Garage shelf', 'Raftul din garaj'), wall = L('Garage wall', 'Peretele din garaj'), inVan = L('In the van', 'În dubă'), shed = L('Shed', 'Magazie')
+  // What a part is for: the first is also the name of a reminder.
+  const oilChange = L('Oil change', 'Schimb de ulei'), brakes = L('Brakes', 'Frâne'), filters = L('Filters', 'Filtre'), ignition = L('Ignition', 'Aprindere'), chainUse = L('Chain', 'Lanț')
 
-  // ---- Kit ----
-  const item = (id: string, name: string, categoryId: string, extra: Partial<Tool> = {}): Tool =>
-    ({ id: D + id, name, categoryId, state: 'owned', kind: 'tool', createdAt: at(200), updatedAt: t, ...extra })
-  const kit: Tool[] = [
-    item('socket', L('Socket set (1/2 inch)', 'Set de tubulare (1/2 inch)'), hand, { where: L('Toolbox', 'Trusa de scule'), paid: 45, boughtAt: ago(170) }),
-    item('torque', L('Torque wrench', 'Cheie dinamometrică'), hand, { where: L('Toolbox', 'Trusa de scule'), paid: 38, boughtAt: ago(120), fields: [{ label: L('Range', 'Interval'), value: '28–210 Nm' }] }),
-    item('breaker', L('Breaker bar', 'Levier de forță'), hand, { where: L('In the van', 'În dubă'), paid: 22, boughtAt: ago(95), lentTo: { name: 'Sam', since: ago(14) } }),
-    item('jack', L('Trolley jack', 'Cric hidraulic'), lifting, { where: L('Garage', 'Garaj'), paid: 60, boughtAt: ago(150) }),
-    item('multimeter', L('Multimeter', 'Multimetru'), electrics, { where: L('Garage', 'Garaj'), paid: 19, boughtAt: ago(60) }),
-    item('sander', L('Orbital sander', 'Șlefuitor orbital'), diy, { where: L('Shed shelf', 'Raftul din magazie'), paid: 49, boughtAt: ago(12) }),
-    item('stands', L('Axle stands (pair)', 'Capre auto (pereche)'), lifting, { state: 'wishlist', wishStatus: 'Need now', price: 32, shop: 'Halfords' }),
-    item('filterwrench', L('Oil filter wrench', 'Cheie pentru filtrul de ulei'), fluids, { state: 'wishlist', wishStatus: 'Nice to have', price: 9 }),
-    item('compressor', L('Engine hoist', 'Macara pentru motor'), lifting, { state: 'wishlist', wishStatus: 'Hire or borrow' }),
-    item('washer', L('Pressure washer', 'Aparat de spălat cu presiune'), hand, { state: 'wishlist', wishStatus: 'Nice to have', price: 129 }),
-    item('oil', L('5W-20 engine oil', 'Ulei de motor 5W-20'), fluids, { kind: 'material', amount: 2, unit: 'L', packSize: 5, trackAmount: true, keepStocked: true, vehicleId: D + 'fiesta', where: L('Garage', 'Garaj'), paid: 32, boughtAt: ago(130) }),
-    item('filter', L('Oil filter', 'Filtru de ulei'), fluids, { kind: 'material', part: true, partNumber: 'DEMO-FL-0412', amount: 1, unit: 'pcs', trackAmount: true, vehicleId: D + 'fiesta', where: L('Shed shelf', 'Raftul din magazie'), paid: 8, boughtAt: ago(130) }),
-    item('filter2', L('Oil filters', 'Filtre de ulei'), fluids, { kind: 'material', part: true, amount: 1, unit: 'pcs', trackAmount: true, where: L('In the van', 'În dubă'), notes: L('Bought twice by mistake.', 'Cumpărat de două ori din greșeală.'), paid: 7, boughtAt: ago(70) }),
-    item('primer', L('Etch primer (aerosol)', 'Grund (spray)'), body, { kind: 'material', amount: 1, unit: L('can', 'cutie'), trackAmount: true, useBy: addMonths(day, 2), where: L('Shed shelf', 'Raftul din magazie'), boughtAt: ago(10) }),   // paid on the job, counted once
-    item('brakefluid', L('Brake fluid DOT 4', 'Lichid de frână DOT 4'), fluids, { kind: 'material', state: 'wishlist', price: 8, amount: 0, unit: 'L', trackAmount: true }),
-    item('chainlube', L('Chain lube', 'Spray pentru lanț'), fluids, { kind: 'material', low: true, keepStocked: true, trackAmount: false, ownedDetail: L('Half a can', 'Jumătate de cutie'), vehicleId: D + 'bike', where: L('Garage', 'Garaj') }),
-    item('jigsaw', L('Jigsaw', 'Fierăstrău pendular'), diy, { state: 'wishlist', price: 45, wishStatus: 'Need now', high: true }),   // a tool the camper still needs
-    item('screws', L('Wood screws, 4 × 40 mm', 'Șuruburi pentru lemn, 4 × 40 mm'), stock, { kind: 'material', amount: 60, unit: L('pcs', 'buc'), trackAmount: true, price: 6, where: L('Shed shelf', 'Raftul din magazie') }),   // the camper needs more than this
-    item('trim', L('Trim removal tools', 'Scule pentru tapițerie'), hand, { needsDetails: true }),   // only a name
-    item('paint', L('Touch-up paint, Race Red', 'Vopsea de retuș, roșu'), body, { kind: 'material', state: 'wishlist', wishStatus: 'Need now', high: true }),   // no price
-  ]
+  const kit = new Map<string, Tool>()
+  const spends: ExtraSpend[] = []
+  const item = (id: string, name: string, categoryId: string, extra: Partial<Tool>) => { const days = extra.boughtAt ? 0 : 200; kit.set(id, { id: D + id, name, categoryId, state: 'owned', createdAt: extra.boughtAt ? `${extra.boughtAt}T10:00:00.000Z` : at(days), updatedAt: at(20), ...extra }) }
+  /** A tool you own. `paid` = [price, days ago]. */
+  const tool = (id: string, name: string, categoryId: string, where: string, paid?: [number, number], extra: Partial<Tool> = {}) => item(id, name, categoryId, { kind: 'tool', where, ...(paid ? { paid: paid[0], boughtAt: ago(paid[1]) } : {}), ...extra })
+  const material = (id: string, name: string, categoryId: string, extra: Partial<Tool>) => item(id, name, categoryId, { kind: 'material', ...extra })
+  /** On a vehicle's Parts tab. fits = [vehicle, how much it takes, what for]. */
+  const part = (id: string, name: string, categoryId: string, numbers: [string, string?][], fits: [string, number | undefined, string?][], extra: Partial<Tool>) =>
+    material(id, name, categoryId, { state: 'listed', part: extra.unit === 'L' ? undefined : true, ...numbersPatch(numbers.map(([number, make]) => ({ number, make }))), ...fitsPatch(fits.map(([vehicleId, qty, use]) => ({ vehicleId, qty, use }))), ...extra })
+  /** A cost of its own: something bought for no project, or a bill. */
+  const spend = (id: string, days: number, amount: number, kind: ExtraSpend['kind'], label: string, extra: Partial<ExtraSpend> = {}) => spends.push({ id: `${D}sp-${id}`, day: ago(days), amount, kind, label, createdAt: at(days), updatedAt: at(days), ...extra })
+  const bought = (id: string, days: number, amount: number, qty: number, vehicleId?: string) => spend(id, days, amount, 'Parts', kit.get(id)!.name, { itemId: D + id, buyId: `${D}buy-${id}`, buyQty: qty, vehicleId })
 
-  // ---- jobs: one of every status ----
-  const job = (id: string, title: string, vehicleId: string | undefined, status: Job['status'], created: number, extra: Partial<Job> = {}): Job =>
-    ({ id: D + id, title, vehicleId, status, steps: [], toolIds: [], parts: [], createdAt: at(created), updatedAt: t, ...extra })
-  const steps = (prefix: string, ...items: [string, boolean, string?][]): Job['steps'] => items.map(([text, done, stageId], i) => ({ id: `${D}${prefix}-s${i}`, text, done, stageId: stageId ? D + stageId : undefined }))
-  const rustSteps = steps('rust',
-    [L('Mask off the area', 'Maschează zona'), true, 'st-sand'], [L('Sand to bare metal', 'Șlefuiește până la metal'), true, 'st-sand'], [L('Treat the rust', 'Tratează rugina'), true, 'st-sand'],
-    [L('Etch primer, 2 coats', 'Grund, 2 straturi'), false, 'st-prime'], [L('Filler primer and flat back', 'Grund de umplere și șlefuire'), false, 'st-prime'],
-    [L('Base coat', 'Strat de bază'), false, 'st-paint'], [L('Lacquer', 'Lac'), false, 'st-paint'])
-  rustSteps[3].notes = L('Thin coats, 10 minutes between them.\nKeep the can warm.', 'Straturi subțiri, 10 minute între ele.\nȚine spray-ul la cald.')
-  const camperSteps = steps('cmp',
-    [L('Empty and clean the van', 'Golește și curăță duba'), true, 'st-shell'], [L('Lay the floor', 'Montează podeaua'), true, 'st-shell'], [L('Line the walls', 'Plachează pereții'), true, 'st-shell'],
-    [L('Build the bed and drawers', 'Construiește patul și sertarele'), false, 'st-bed'], [L('Fit the mattress', 'Pune salteaua'), false, 'st-bed'], [L('Make the curtains', 'Fă perdelele'), false, 'st-bed'],
-    [L('Choose where the battery goes', 'Alege unde stă bateria'), false, 'st-power'],
-    [L('Fit the leisure battery', 'Montează bateria auxiliară'), false, 'st-power'], [L('Wire the LED strips', 'Leagă benzile LED'), false, 'st-power'])
+  tool('sockets', L('Socket set, 1/2 inch', 'Set tubulare, 1/2 inch'), hand, toolbox, [64, 392], { notes: L('The 13 mm is missing.', 'Lipsește cea de 13 mm.') })
+  tool('spanners', L('Combination spanners, 8 to 19 mm', 'Chei combinate, 8 - 19 mm'), hand, toolbox)
+  tool('torque', L('Torque wrench', 'Cheie dinamometrică'), hand, toolbox, [42, 268], { ownedDetail: 'Brackwell TW210', fields: [{ label: L('Range', 'Interval'), value: '28 - 210 Nm' }], photoId: await photo('ph-torque', 'torque', 268) })
+  tool('breaker', L('Breaker bar', 'Levier de forță'), hand, wall, [19, 236], { lentTo: { name: 'Sam', since: ago(16) } })
+  tool('drivers', L('Screwdriver set', 'Set de șurubelnițe'), hand, toolbox)
+  tool('hex', L('Hex keys', 'Chei imbus'), hand, toolbox)
+  tool('pliers', L('Pliers, set of 3', 'Clești, set de 3'), hand, toolbox, [27, 318])
+  tool('brush', L('Wire brush', 'Perie de sârmă'), hand, shelf)
+  tool('trim', L('Trim removal tools', 'Scule pentru tapițerie'), hand, '', undefined, { where: undefined, needsDetails: true, createdAt: at(7), updatedAt: at(7) })
+  tool('jack', L('Trolley jack', 'Cric crocodil'), lifting, wall, [79, 246], { ownedDetail: L('2 tonnes', '2 tone'), photoId: await photo('ph-jack', 'jack', 246) })
+  tool('chocks', L('Wheel chocks', 'Cale pentru roți'), lifting, wall, undefined, { amount: 2 })
+  tool('paddock', L('Paddock stand', 'Stander'), bikeCat, wall, [38, 176])
+  tool('pan', L('Oil drain pan', 'Tavă pentru ulei'), fluids, shelf, [12, 262])
+  tool('funnel', L('Funnel', 'Pâlnie'), fluids, shelf)
+  tool('meter', L('Multimeter', 'Multimetru'), electrics, toolbox, [23, 104], { photoId: await photo('ph-meter', 'meter', 104) })
+  tool('charger', L('Battery charger', 'Redresor'), electrics, L('Hall', 'Hol'), [45, 41])
+  tool('iron', L('Soldering iron', 'Ciocan de lipit'), electrics, shed)
+  tool('drill', L('Cordless drill', 'Bormașină cu acumulator'), diy, inVan, [89, 205], { photoId: await photo('ph-drill', 'drill', 205), notes: L('The second battery only lasts ten minutes.', 'A doua baterie ține doar zece minute.') })
+  tool('sander', L('Orbital sander', 'Șlefuitor orbital'), diy, inVan, undefined, { photoId: await photo('ph-sander', 'sander', 30) })
+  tool('grinder', L('Angle grinder', 'Polizor unghiular'), diy, shed, [48, 338])
+  tool('clamps', L('Clamps', 'Menghine de mână'), diy, shed, undefined, { amount: 4 })
+  tool('torch', L('Head torch', 'Lanternă de cap'), safety, toolbox, [16, 72])
+  material('gloves', L('Nitrile gloves', 'Mănuși de nitril'), stocked, { amount: 60, unit: 'pcs', where: shelf, price: 9 })
+  material('discs-sand', L('Sanding discs, P80 and P120', 'Discuri abrazive, P80 și P120'), stocked, { amount: 14, unit: 'pcs', where: inVan })
+  material('screws', L('Wood screws, 4 × 40 mm', 'Holșuruburi, 4 × 40 mm'), stocked, { amount: 60, unit: 'pcs', packSize: 200, price: 6, where: shed })
+  material('ties', L('Cable ties', 'Coliere de plastic'), stocked, { ownedDetail: L('Half a bag', 'Jumătate de pungă'), where: toolbox })
+  material('cleaner', L('Brake cleaner', 'Spray pentru frâne'), stocked, { amount: 2, unit: 'pcs', where: shelf })
+  material('penetrating', L('Penetrating oil spray', 'Spray degripant'), stocked, { low: true, keepStocked: true, trackAmount: false, price: 7, where: shelf })
+  material('primer', L('Etch primer', 'Grund reactiv'), paint, { amount: 1, unit: L('can', 'spray'), useBy: addDays(day, 24), where: shelf })
+  material('filler', L('Body filler', 'Chit auto'), paint, { ownedDetail: L('Half a tin', 'Jumătate de cutie'), useBy: ago(18), where: shed })
+  material('tape', L('Masking tape', 'Bandă de mascare'), paint, { amount: 3, unit: 'pcs', where: shed })
+  bought('gloves', 58, 9, 100)
+  bought('cleaner', 12, 8.5, 2, CLIO)
+
+  // Parts: the Clio's list has a row in every state.
+  part('oil', L('Engine oil 5W-40', 'Ulei de motor 5W-40'), fluids, [['RN0710-540', 'Norvane']], [[CLIO, undefined, oilChange]], { state: 'owned', amount: 1.5, unit: 'L', packSize: 5, price: 34, keepStocked: true, where: shelf, photoId: await photo('ph-oil', 'oil', 262) })
+  part('oilfilter', L('Oil filter', 'Filtru de ulei'), fluids, [['OF-4172', 'Norvane'], ['7701 0Q8 412', 'Renault']], [[CLIO, 1, oilChange]], { state: 'owned', amount: 1, unit: 'pcs', price: 8, where: shelf })
+  part('washer', L('Sump washer', 'Șaibă bușon ulei'), fluids, [['WS-16']], [[CLIO, 1, oilChange]], { price: 1.5 })
+  part('discs', L('Front disc', 'Disc de frână față'), brakesCat, [['BD-2580V', 'Kestrel']], [[CLIO, 2, brakes]], { state: 'owned', amount: 2, unit: 'pcs', price: 31, where: shelf })
+  part('pads', L('Front brake pads', 'Plăcuțe de frână față'), brakesCat, [['BP-1163', 'Kestrel']], [[CLIO, 1, brakes]], { state: 'owned', amount: 1, unit: 'pcs', price: 27, where: shelf })
+  // Two vehicles want it: one line on the wishlist.
+  part('brakefluid', L('Brake fluid DOT 4', 'Lichid de frână DOT 4'), fluids, [], [[CLIO, 0.5, brakes], [BIKE, 0.25, brakes]], { state: 'wishlist', unit: 'L', price: 9, ownedDetail: '0.75 L', againQty: 0.75, carts: [{ vehicleId: CLIO, qty: 0.5 }, { vehicleId: BIKE, qty: 0.25 }] })
+  part('airfilter', L('Air filter', 'Filtru de aer'), engine, [['AF-2210', 'Norvane']], [[CLIO, 1, filters]], { price: 13 })
+  part('cabinfilter', L('Cabin filter', 'Filtru de habitaclu'), engine, [['CF-0931', 'Norvane']], [[CLIO, 1, filters]], { state: 'wishlist', price: 11, carts: [{ vehicleId: CLIO, qty: 1 }], againQty: 1 })
+  part('plugs', L('Spark plug', 'Bujie'), engine, [['SP-77E', 'Kestrel']], [[CLIO, 4, ignition]], { state: 'owned', amount: 1, unit: 'pcs', price: 6, where: shelf })
+  part('coil', L('Ignition coil', 'Bobină de inducție'), engine, [['IC-3051', 'Kestrel']], [[CLIO, 4, ignition]], { price: 29 })
+  part('keycell', L('Key battery CR2032', 'Baterie de cheie CR2032'), electrics, [['CR2032']], [[CLIO, 1], [VAN, 1]], { state: 'owned', amount: 3, unit: 'pcs', where: toolbox })
+  part('bulb', L('Headlight bulb H7', 'Bec de far H7'), electrics, [['H7']], [[CLIO, 2]], { state: 'owned', amount: 1, unit: 'pcs', price: 6, where: L('Glovebox', 'Torpedou') })
+  part('coolant', L('Coolant', 'Antigel'), fluids, [], [[CLIO, undefined]], { unit: 'L', state: 'owned', low: true, again: false, trackAmount: false, ownedDetail: L('A splash left', 'Un deget pe fund'), price: 12, where: shelf })
+  part('vanoil', L('Engine oil 5W-30, diesel', 'Ulei de motor 5W-30, diesel'), fluids, [['DX-530', 'Norvane']], [[VAN, undefined, oilChange]], { unit: 'L', price: 46, packSize: 5 })
+  part('vanfilter', L('Oil filter, van', 'Filtru de ulei, dubă'), fluids, [['OF-6620', 'Norvane']], [[VAN, 1, oilChange]], { state: 'owned', amount: 1, unit: 'pcs', price: 11, where: inVan })
+  part('fuelfilter', L('Fuel filter', 'Filtru de motorină'), engine, [['FF-1187', 'Norvane']], [[VAN, 1, filters]], { price: 24 })
+  part('exbolts', L('Exhaust bolts, M8', 'Șuruburi evacuare, M8'), engine, [['M8 × 40']], [[VAN, 3, L('Exhaust', 'Evacuare')]], { state: 'wishlist', high: true, price: 2, carts: [{ vehicleId: VAN, qty: 3 }], againQty: 3, ownedDetail: '3' })
+  part('bikeoil', L('Engine oil 10W-40, bike', 'Ulei de motor 10W-40, moto'), bikeCat, [], [[BIKE, undefined, oilChange]], { unit: 'L', state: 'owned', amount: 4, price: 38, where: shelf })
+  part('bikefilter', L('Oil filter, bike', 'Filtru de ulei, moto'), bikeCat, [['OF-0338', 'Norvane']], [[BIKE, 1, oilChange]], { price: 9 })
+  part('chain', L('Chain and sprockets', 'Lanț și pinioane'), bikeCat, [['CK-520-17', 'Kestrel']], [[BIKE, 1, chainUse]], { price: 96 })
+  part('chainlube', L('Chain lube', 'Spray pentru lanț'), bikeCat, [], [[BIKE, undefined, chainUse]], { state: 'owned', low: true, keepStocked: true, trackAmount: false, price: 10, where: shelf, part: undefined })
+  bought('vanfilter', 124, 11, 1, VAN)
+  bought('bikeoil', 44, 38, 4, BIKE)
+  bought('bulb', 88, 12, 2, CLIO)
+
+  // Things a project bought or still needs.
+  material('ply', L('Plywood, 12 mm', 'Placaj, 12 mm'), diy, { amount: 3, unit: L('sheets', 'plăci'), where: inVan })
+  material('insulation', L('Insulation roll', 'Rolă de izolație'), diy, { amount: 1, unit: 'pcs', where: inVan })
+  material('runners', L('Drawer runners, pair', 'Glisiere sertar, pereche'), diy, { amount: 3, unit: 'pcs', where: inVan })
+  material('timber', L('Timber, 95 × 45 mm', 'Grinzi, 95 × 45 mm'), diy, { amount: 5, unit: 'pcs', where: shed })
+  material('battery', L('Leisure battery, 100 Ah', 'Baterie auxiliară, 100 Ah'), electrics, { state: 'wishlist', high: true, price: 95, notes: L('Has to fit under the bed: 24 cm high at most.', 'Trebuie să încapă sub pat: cel mult 24 cm înălțime.') })
+  material('leds', L('LED strip, 12 V', 'Bandă LED, 12 V'), electrics, { state: 'wishlist', price: 16 })
+  material('fuses', L('Fuse box, 6 way', 'Cutie de siguranțe, 6 căi'), electrics, { state: 'wishlist', price: 14 })
+  material('fabric', L('Curtain fabric', 'Material pentru perdele'), diy, { state: 'wishlist' })
+  item('jigsaw', L('Jigsaw', 'Fierăstrău pendular'), diy, { kind: 'tool', state: 'wishlist', high: true, price: 45, notes: L('Has to cut 18 mm ply.', 'Trebuie să taie placaj de 18 mm.') })
+  item('stands', L('Axle stands, pair', 'Capre auto, pereche'), lifting, { kind: 'tool', state: 'wishlist', high: true, price: 32 })
+  item('filterwrench', L('Oil filter wrench', 'Cheie filtru de ulei'), fluids, { kind: 'tool', state: 'wishlist', price: 9 })
+  item('vice', L('Bench vice', 'Menghină de banc'), diy, { kind: 'tool', state: 'wishlist', price: 38 })
+  material('grease', L('Copper grease', 'Vaselină cu cupru'), brakesCat, { state: 'wishlist', price: 6 })
+  material('paintwhite', L('Touch-up paint, white', 'Vopsea de retuș, albă'), paint, { state: 'wishlist', high: true })
+  material('converter', L('Rust converter', 'Convertor de rugină'), paint, { state: 'wishlist', price: 8 })
+  material('paintgreen', L('Spray paint, dark green', 'Vopsea spray, verde închis'), paint, { state: 'wishlist', price: 14 })
+  material('vent', L('Roof vent', 'Trapă de aerisire'), diy, { state: 'wishlist', price: 72 })
+  item('washer-jet', L('Pressure washer', 'Aparat de spălat cu presiune'), cleaning, { kind: 'tool', state: 'wishlist', price: 119 })
+  item('hoist', L('Engine hoist', 'Macara de motor'), lifting, { kind: 'tool', state: 'wishlist', notes: L('Only for a day. See if we can hire one.', 'Doar pentru o zi. Vezi dacă se poate închiria.') })
+  item('light', L('Work light', 'Lampă de lucru'), safety, { kind: 'tool', state: 'wishlist', price: 24 })
+
+  // ---------- Projects ----------
+  /** Steps under their headings: '' = no heading. true = done, a text = its notes. */
+  const stepsOf = (job: string, groups: [string, [string, boolean, string?][]][]): Pick<Job, 'steps' | 'stages'> => ({
+    stages: groups.some(([name]) => name) ? groups.flatMap(([name], g) => (name ? [{ id: `${D}${job}-g${g}`, name }] : [])) : undefined,
+    steps: groups.flatMap(([name, list], g) => list.map(([text, done, notes], i) => ({ id: `${D}${job}-${g}${i}`, text, done, notes, stageId: name ? `${D}${job}-g${g}` : undefined }))),
+  })
+  const needs = (id: string, qty = 1): JobPart => { const t = kit.get(id)!; return { id: `${D}need-${id}-${qty}`, name: t.name, itemId: t.id, qty, bought: false } }
+  /** Bought for the project: the total that was paid, and how many days ago. `used` once the project is done. */
+  const got = (id: string, qty: number, price: number, days: number, used?: number): JobPart => ({ ...needs(id, qty), bought: true, price, boughtAt: ago(days), buyId: `${D}buy-${id}-${days}`, buyQty: qty, used })
+  const project = (id: string, title: string, vehicleId: string | undefined, status: Job['status'], created: number, changed: number, extra: Partial<Job> = {}): Job =>
+    ({ id: D + id, title, vehicleId, status, steps: [], toolIds: [], createdAt: at(created), updatedAt: at(changed), ...extra, parts: (extra.parts ?? []).map((p) => ({ ...p, id: `${p.id}-${id}` })) })
+  const finished = (days: number, reading: number): Partial<Job> => ({ startedAt: ago(days), doneAt: ago(days), doneReading: reading, wasStatus: 'In progress' })
+
+  const oilTitle = L('Oil and filter change', 'Schimb de ulei și filtru')
+  const oilSteps = (id: string, done: boolean) => stepsOf(id, [['', [[L('Warm the engine up', 'Încălzește motorul'), done], [L('Drain the old oil', 'Golește uleiul vechi'), done, L('17 mm. New washer every time.', 'Cheie de 17. Șaibă nouă de fiecare dată.')], [L('Fit the new filter', 'Montează filtrul nou'), done], [L('Fill up and check the level', 'Umple și verifică nivelul'), done]]]])
+  const inJob = (jobId: string) => ({ jobId: D + jobId })
+
   const jobs: Job[] = [
-    job('rust', L('Rust repair, rear arch', 'Reparație rugină, aripa spate'), D + 'fiesta', 'In progress', 20, {
-      startedAt: ago(9), notes: L('Small patch on the passenger side. Keep it to a weekend.', 'Pată mică pe partea pasagerului. Un weekend.'),
-      stages: [{ id: D + 'st-sand', name: L('Sand', 'Șlefuire') }, { id: D + 'st-prime', name: L('Prime', 'Grunduire') }, { id: D + 'st-paint', name: L('Paint', 'Vopsire') }],
-      steps: rustSteps, toolIds: [D + 'sander', D + 'stands'],
-      parts: [
-        { id: D + 'rp1', name: L('Etch primer (aerosol)', 'Grund (spray)'), itemId: D + 'primer', price: 11, bought: true, boughtAt: ago(10), qty: 1 },
-        { id: D + 'rp2', name: L('Touch-up paint, Race Red', 'Vopsea de retuș, roșu'), itemId: D + 'paint', bought: false },
-        { id: D + 'rp3', name: L('Sanding discs P80/P120', 'Discuri de șlefuit P80/P120'), price: 9.5, bought: true, boughtAt: ago(10) },
-        { id: D + 'rp4', name: L('Rust converter', 'Convertor de rugină'), price: 7, bought: false },
-      ],
+    // Clio
+    project('brakes', L('Front discs and pads', 'Discuri și plăcuțe față'), CLIO, 'In progress', 16, 1, {
+      startedAt: ago(2), notes: L('The left side took two hours. Soak the bolts the night before.', 'Partea stângă a durat două ore. Dă cu degripant pe șuruburi cu o seară înainte.'),
+      ...stepsOf('brakes', [
+        [L('Left side', 'Partea stângă'), [[L('Take the caliper off', 'Dă jos etrierul'), true, L('Hang it up, not by the hose.', 'Agață-l, nu-l lăsa în furtun.')], [L('Swap the disc', 'Schimbă discul'), true], [L('Fit the new pads', 'Montează plăcuțele noi'), true]]],
+        [L('Right side', 'Partea dreaptă'), [[L('Take the caliper off', 'Dă jos etrierul'), false], [L('Swap the disc', 'Schimbă discul'), false], [L('Fit the new pads', 'Montează plăcuțele noi'), false]]],
+        [L('Finish', 'Final'), [[L('Tighten the wheel bolts', 'Strânge prezoanele'), false, L('110 Nm, still to check in the handbook.', '110 Nm, de verificat în manual.')], [L('Bed the brakes in', 'Rodează frânele'), false]]],
+      ]),
+      parts: [got('discs', 2, 62, 9), got('pads', 1, 27, 9), needs('stands'), needs('grease'), needs('torque'), needs('jack'), needs('cleaner')],
       log: [
-        { id: D + 'lg1', at: at(9), stepId: rustSteps[1].id, photoId: D + 'ph-rust1' },
-        { id: D + 'lg2', at: at(4), stepId: rustSteps[1].id, photoId: D + 'ph-rust2' },
-        { id: D + 'lg3', at: at(3), stepId: rustSteps[2].id, photoId: D + 'ph-sketch' },
-        { id: D + 'lg4', at: at(3), stepId: rustSteps[2].id, text: L('Hole is smaller than it looked: no welding needed.', 'Gaura e mai mică decât părea: nu trebuie sudură.') },
+        under('brakes-01', 2, { photoId: await photo('ph-brake1', 'brakeOld', 2, { ...inJob('brakes'), caption: L('Old disc, 1.5 mm lip', 'Disc vechi, prag de 1,5 mm'), marks: [{ kind: 'circle', color: yellow, cx: 330, cy: 250, r: 110, thick: 8 }, { kind: 'text', color: yellow, x: 130, y: 110, text: L('deep grooves', 'șanțuri adânci') }] }) }),
+        under('brakes-01', 2, { photoId: await photo('ph-brake2', 'brakeNew', 1, { ...inJob('brakes'), caption: L('New disc and pads on', 'Disc și plăcuțe noi') }) }),
+        under('brakes-01', 2, { text: L('The small screw in the disc was seized. Drilled it out.', 'Șurubul mic din disc era gripat. L-am dat cu burghiul.') }),
+        under(undefined, 9, { url: 'https://example.com/front-brakes-step-by-step', text: L('Front brakes, step by step', 'Frâne față, pas cu pas') }),
       ] }),
-    job('camper', L('Camper conversion', 'Transformare în rulotă'), D + 'van', 'In progress', 40, {
-      startedAt: ago(34), notes: L('Bed across the back, all of it removable.', 'Pat în spate, totul demontabil.'),
-      stages: [{ id: D + 'st-shell', name: L('Floor and walls', 'Podea și pereți') }, { id: D + 'st-bed', name: L('Bed and storage', 'Pat și depozitare') }, { id: D + 'st-power', name: L('Power and lights', 'Curent și lumini') }],
-      steps: camperSteps, toolIds: [D + 'sander', D + 'multimeter', D + 'jigsaw'],
-      parts: [
-        { id: D + 'cmp1', name: L('Plywood sheets, 12 mm', 'Plăci de placaj, 12 mm'), price: 114, qty: 3, bought: true, boughtAt: ago(29) },
-        { id: D + 'cmp2', name: L('Drawer runners (pair)', 'Glisiere pentru sertar (pereche)'), price: 42, qty: 3, bought: true, boughtAt: ago(7) },
-        { id: D + 'cmp5', name: L('Wood screws, 4 × 40 mm', 'Șuruburi pentru lemn, 4 × 40 mm'), itemId: D + 'screws', qty: 200, price: 6, bought: false },
-        { id: D + 'cmp3', name: L('LED strip, 12 V', 'Bandă LED, 12 V'), price: 16, bought: false },
-        { id: D + 'cmp4', name: L('Leisure battery', 'Baterie auxiliară'), price: 95, bought: false },
-      ],
+    project('oil', oilTitle, CLIO, 'Planned', 10, 5, { againOf: D + 'oil1', ...oilSteps('oil', false), parts: [needs('oil', 4.5), needs('oilfilter'), needs('washer'), needs('filterwrench'), needs('pan'), needs('sockets')] }),
+    project('dashcam', L('Fit a dash cam', 'Montează o cameră de bord'), CLIO, 'Idea', 48, 48, { notes: L('Wire it to the fuse box, not the lighter socket.', 'Legată la siguranțe, nu la brichetă.') }),
+    project('headlight', L('Replace the headlight bulb', 'Schimbă becul de far'), CLIO, 'Done', 90, 87, { ...finished(87, 59680), ...stepsOf('headlight', [['', [[L('Take the cover off', 'Scoate capacul'), true], [L('Swap the bulb', 'Schimbă becul'), true, L('Do not touch the glass.', 'Nu atinge sticla.')]]]]), parts: [{ ...needs('bulb'), used: 1 }],
+      log: [under('headlight-01', 87, { photoId: await photo('ph-headlight', 'headlight', 87, { ...inJob('headlight'), caption: L('New bulb in', 'Bec nou montat') }) })] }),
+    project('oil2', oilTitle, CLIO, 'Done', 265, 261, { ...finished(261, 55880), againOf: D + 'oil1', ...oilSteps('oil2', true), parts: [got('oil', 4.5, 33, 262, 4.5), got('oilfilter', 1, 7.5, 262, 1)] }),
+    project('oil1', oilTitle, CLIO, 'Done', YEARS, 405, { ...finished(405, 52790), ...oilSteps('oil1', true), parts: [got('oil', 4.5, 31, 406, 4.5), got('oilfilter', 1, 7, 406, 1)] }),
+    project('battery-clio', L('New battery', 'Baterie nouă'), CLIO, 'Done', 96, 96, { doneAt: ago(96), doneReading: 59470, doneBy: 'Hillside Garage', shopCost: 118 }),
+    // Trafic
+    project('camper', L('Camper conversion', 'Transformare în rulotă'), VAN, 'In progress', 62, 2, {
+      startedAt: ago(52), coverPhotoId: D + 'ph-camper4', notes: L('Everything comes out again in ten minutes. Budget is about £600.', 'Totul se scoate în zece minute. Buget de vreo 600.'),
+      ...stepsOf('camper', [
+        [L('Floor and walls', 'Podea și pereți'), [[L('Empty and clean the van', 'Golește și curăță duba'), true], [L('Lay the floor', 'Montează podeaua'), true], [L('Insulate the sides', 'Izolează pereții'), true], [L('Line the walls', 'Plachează pereții'), true]]],
+        [L('Bed and storage', 'Pat și depozitare'), [[L('Build the bed frame', 'Construiește cadrul patului'), true], [L('Make the drawers', 'Fă sertarele'), false, L('Three, on runners. Leave 3 mm on each side.', 'Trei, pe glisiere. Lasă 3 mm pe fiecare parte.')], [L('Cut the mattress to size', 'Taie salteaua la măsură'), false], [L('Hang the curtains', 'Pune perdelele'), false]]],
+        [L('Power and lights', 'Curent și lumini'), [[L('Find a place for the battery', 'Găsește un loc pentru baterie'), false], [L('Fit the battery and fuse box', 'Montează bateria și siguranțele'), false], [L('Wire the lights', 'Leagă luminile'), false]]],
+      ]),
+      parts: [got('ply', 3, 114, 47), got('insulation', 1, 48, 41), got('runners', 3, 42, 12), got('sander', 1, 49, 30), needs('jigsaw'), needs('battery'), needs('leds'), needs('fuses'), needs('screws', 200), needs('fabric'), needs('drill'), needs('meter')],
       log: [
-        { id: D + 'cl1', at: at(34), stepId: camperSteps[0].id, photoId: D + 'ph-c0' },
-        { id: D + 'cl2', at: at(27), stepId: camperSteps[1].id, photoId: D + 'ph-c1' },
-        { id: D + 'cl3', at: at(19), stepId: camperSteps[2].id, photoId: D + 'ph-c2' },
-        { id: D + 'cl4', at: at(8), stepId: camperSteps[3].id, photoId: D + 'ph-csk1' },
-        { id: D + 'cl5', at: at(6), stepId: camperSteps[3].id, photoId: D + 'ph-c3' },
-        { id: D + 'cl6', at: at(5), stepId: camperSteps[3].id, photoId: D + 'ph-csk2' },
-        { id: D + 'cl7', at: at(2), stepId: camperSteps[3].id, photoId: D + 'ph-c4' },
-        { id: D + 'cl8', at: at(2), stepId: camperSteps[3].id, text: L('Middle drawer sticks. Move the runner down 3 mm.', 'Sertarul din mijloc se blochează. Coboară glisiera cu 3 mm.') },
-        { id: D + 'cl10', at: at(2), stepId: camperSteps[3].id, url: 'https://example.com/van-bed-with-drawers', text: L('Van bed with drawers, step by step', 'Pat de dubă cu sertare, pas cu pas') },
-        { id: D + 'cl11', at: at(12), url: 'https://example.com/small-van-layouts', text: L('Ideas for small van layouts', 'Idei de amenajare pentru dube mici') },
-        { id: D + 'cl9', at: at(1), text: L('Ask Sam about the swivel seat.', 'Întreabă-l pe Sam de scaunul rotativ.') },
-      ], }),
-    job('oil', L('Oil and filter change', 'Schimb ulei și filtru'), D + 'fiesta', 'Planned', 30, {
-      order: 0, toolIds: [D + 'socket', D + 'jack', D + 'filterwrench'],
-      steps: steps('oil', [L('Warm the engine', 'Încălzește motorul'), false], [L('Drain the old oil', 'Golește uleiul vechi'), false], [L('Fit the new filter', 'Montează filtrul nou'), false], [L('Refill and check the level', 'Umple și verifică nivelul'), false]),
-      parts: [{ id: D + 'op1', name: L('Oil filter', 'Filtru de ulei'), itemId: D + 'filter', bought: false, qty: 1 }, { id: D + 'op2', name: L('5W-20 engine oil', 'Ulei de motor 5W-20'), itemId: D + 'oil', qty: 4, bought: false, price: 6 }] }),
-    job('pads', L('Front brake pads', 'Plăcuțe de frână față'), D + 'fiesta', 'Planned', 28, { order: 1, after: [D + 'oil'], notes: L('Check the discs while the wheels are off.', 'Verifică discurile când roțile sunt jos.'),
-      toolIds: [D + 'jack', D + 'stands', D + 'torque'], parts: [{ id: D + 'pp1', name: L('Front pads', 'Plăcuțe față'), price: 28, bought: false }, { id: D + 'pp2', name: L('Brake fluid DOT 4', 'Lichid de frână DOT 4'), itemId: D + 'brakefluid', bought: false }] }),
-    job('wipers', L('New wiper blades', 'Ștergătoare noi'), D + 'fiesta', 'Idea', 6),
-    job('bulb', L('Replace headlight bulb', 'Schimbă becul de far'), D + 'fiesta', 'Done', 26, { doneAt: ago(21), startedAt: ago(21), coverPhotoId: D + 'ph-bulb',
-      steps: steps('bulb', [L('Unclip the cover', 'Scoate capacul'), true], [L('Swap the bulb', 'Schimbă becul'), true]),
-      parts: [{ id: D + 'bp1', name: 'H7 bulb', price: 12, bought: true, boughtAt: ago(22), used: 1 }] }),
-    job('belt', L('Timing belt and water pump', 'Distribuție și pompă de apă'), D + 'fiesta', 'Done', 110, { doneAt: ago(95), doneBy: 'Bridge Street Motors (demo)', shopCost: 420 }),
-    job('shelves', L('Fit van shelving', 'Rafturi în dubă'), D + 'van', 'Paused', 60, { startedAt: ago(50), pausedAt: ago(12), pausedReason: L('Waiting for the plywood', 'Aștept placajul'), steps: steps('sh', [L('Measure the load bay', 'Măsoară spațiul'), true], [L('Cut the frame', 'Taie cadrul'), false]) }),
-    job('rack', L('Roof rack', 'Portbagaj de acoperiș'), D + 'van', 'Waiting for tools or parts', 15, { order: 0, parts: [{ id: D + 'rk1', name: L('Rack feet (set of 4)', 'Picioare portbagaj (set de 4)'), price: 65, bought: false }] }),
-    job('airbag', L('Airbag light on', 'Martor airbag aprins'), D + 'fiesta', 'Sent to a shop', 4, { doneBy: 'Bridge Street Motors (demo)' }),
-    job('dashcam', L('Fit a dash cam', 'Montează o cameră de bord'), D + 'van', 'Dropped', 150, { notes: L('Sam got one built in. Maybe one day.', 'Sam are deja una. Poate cândva.') }),
-    job('chain', L('Clean and lube the chain', 'Curăță și unge lanțul'), D + 'bike', 'Done', 50, { doneAt: ago(45), startedAt: ago(45), parts: [{ id: D + 'cp1', name: L('Chain lube', 'Spray pentru lanț'), itemId: D + 'chainlube', price: 9, bought: true, boughtAt: ago(46) }] }),
-    job('fairing', L('Repair the fairing', 'Repară carena'), D + 'bike', 'Paused', 70, { startedAt: ago(64), pausedAt: ago(40), pausedReason: L('Too cold', 'Prea frig'), askAt: ago(2),
-      steps: steps('fr', [L('Take the panels off', 'Dă jos panourile'), true], [L('Glue the cracks', 'Lipește crăpăturile'), false], [L('Fill and sand', 'Chituiește și șlefuiește'), false], [L('Paint', 'Vopsește'), false], [L('Put the panels back', 'Pune panourile la loc'), false]) }),
-    job('sidedoor', L('Look for a roof box', 'Caută o cutie de plafon'), D + 'van', 'Idea', 2, { quick: true }),
-    job('radio', L('Try the old radio on the bench', 'Încearcă radioul vechi pe banc'), undefined, 'Idea', 5, { quick: true }),
-    job('grips', L('Fit heated grips', 'Mânere încălzite'), D + 'bike', 'Idea', 25),
-    job('bench', L('Build a workbench', 'Construiește un banc de lucru'), undefined, 'Idea', 18, { notes: L('Something sturdy for the vice, about 1.8 m.', 'Ceva solid pentru menghină, cam 1,8 m.'), log: [{ id: D + 'bl1', at: at(18), photoId: D + 'ph-bench' }] }),
+        under('camper-00', 52, { photoId: await photo('ph-camper0', 'van0', 52, { ...inJob('camper'), caption: L('Empty at last', 'În sfârșit goală') }) }),
+        under('camper-01', 45, { photoId: await photo('ph-camper1', 'van1', 45, { ...inJob('camper'), caption: L('Floor down', 'Podeaua e pusă') }) }),
+        under('camper-03', 33, { photoId: await photo('ph-camper2', 'van2', 33, { ...inJob('camper'), caption: L('Walls lined', 'Pereții placați') }) }),
+        under('camper-10', 21, { photoId: await sketch('ph-bed', 'camper', L('Bed frame', 'Cadrul patului'), 21, squares(40, 10), [{ kind: 'box', color: yellow, x: 80, y: 280, w: 720, h: 480 }, { kind: 'line', color: white, x1: 320, y1: 280, x2: 320, y2: 760 }, { kind: 'line', color: white, x1: 560, y1: 280, x2: 560, y2: 760 }, { kind: 'text', color: blue, x: 120, y: 860, text: L('45 mm timber', 'lemn de 45 mm') }]) }),
+        under('camper-10', 14, { photoId: await photo('ph-camper3', 'van3', 14, { ...inJob('camper'), caption: L('Bed frame in', 'Cadrul e montat'), marks: [{ kind: 'measure', color: blue, x1: 226, y1: 340, x2: 974, y2: 340, label: '1850 mm' }, { kind: 'arrow', color: yellow, x1: 850, y1: 190, x2: 790, y2: 470 }, { kind: 'text', color: yellow, x: 600, y: 170, text: L('needs a brace', 'o traversă aici') }] }) }),
+        under('camper-11', 8, { photoId: await sketch('ph-drawers', 'camper', L('Drawers', 'Sertare'), 8, squares(40, 5, 'dots'), [{ kind: 'box', color: blue, x: 120, y: 320, w: 640, h: 400 }, { kind: 'line', color: blue, x1: 440, y1: 320, x2: 440, y2: 720 }, { kind: 'pen', color: white, points: [200, 420, 230, 440, 270, 445, 310, 438, 330, 420] }, { kind: 'pen', color: white, points: [540, 420, 570, 440, 610, 445, 650, 438, 670, 420] }]) }),
+        under('camper-11', 2, { photoId: await photo('ph-camper4', 'van4', 2, { ...inJob('camper'), caption: L('Trying it all in place', 'Probă cu totul la loc') }) }),
+        under('camper-11', 2, { text: L('The middle drawer sticks. Move its runner down 3 mm.', 'Sertarul din mijloc se blochează. Coboară glisiera cu 3 mm.') }),
+        under('camper-11', 11, { url: 'https://example.com/van-bed-with-drawers', text: L('Van bed with drawers', 'Pat de dubă cu sertare') }),
+        under(undefined, 58, { url: 'https://example.com/small-van-layouts', text: L('Layouts for small vans', 'Amenajări pentru dube mici') }),
+        under(undefined, 3, { text: L('Sam has a swivel seat we could have for £60.', 'Sam are un scaun rotativ pe care ni-l dă cu 60.') }),
+      ] }),
+    project('rust', L('Rust on the rear wheel arch', 'Rugină la aripa din spate'), VAN, 'Paused', 34, 11, {
+      startedAt: ago(19), pausedAt: ago(11), pausedReason: L('Needs a dry weekend', 'Trebuie un weekend fără ploaie'), askAt: addDays(day, 9), wasStatus: 'In progress',
+      ...stepsOf('rust', [
+        [L('Sand', 'Șlefuire'), [[L('Mask off the arch', 'Maschează aripa'), true], [L('Sand back to bare metal', 'Șlefuiește până la metal'), true]]],
+        [L('Prime', 'Grunduire'), [[L('Brush on the rust converter', 'Dă cu convertor de rugină'), false], [L('Two coats of primer', 'Două straturi de grund'), false, L('Thin coats, ten minutes between them.', 'Straturi subțiri, la zece minute unul de altul.')]]],
+        [L('Paint', 'Vopsire'), [[L('Two coats of white', 'Două straturi de alb'), false], [L('Lacquer', 'Lac'), false]]],
+      ]),
+      parts: [got('primer', 1, 11, 22), needs('converter'), needs('paintwhite'), needs('discs-sand', 6), needs('tape')],
+      log: [
+        under('rust-01', 19, { photoId: await photo('ph-rust1', 'rust', 19, { ...inJob('rust'), caption: L('Before', 'Înainte'), marks: [{ kind: 'arrow', color: yellow, x1: 540, y1: 130, x2: 800, y2: 310 }, { kind: 'text', color: yellow, x: 360, y: 110, text: L('a hole, 20 mm', 'gaură, 20 mm') }] }) }),
+        under('rust-01', 12, { photoId: await photo('ph-rust2', 'bareMetal', 12, { ...inJob('rust'), caption: L('Back to bare metal', 'Până la metal') }) }),
+      ] }),
+    project('vent', L('Fit a roof vent', 'Montează o trapă de aerisire'), VAN, 'Planned', 26, 13, { ...stepsOf('vent', [['', [[L('Mark the hole from inside', 'Trasează gaura din interior'), false], [L('Cut the roof', 'Taie plafonul'), false, L('Measure three times.', 'Măsoară de trei ori.')], [L('Seal and screw it down', 'Etanșează și prinde în șuruburi'), false]]]]), parts: [needs('vent'), needs('jigsaw')] }),
+    project('shocks', L('Rear shocks replaced', 'Amortizoare spate înlocuite'), VAN, 'Done', 226, 226, { doneAt: ago(226), doneReading: 113700, doneBy: 'Hillside Garage', shopCost: 286 }),
+    project('radio', L('New radio and rear speakers', 'Radio nou și boxe spate'), VAN, 'Done', 172, 158, { ...finished(158, 115400), ...stepsOf('radio', [['', [[L('Take the old one out', 'Scoate-l pe cel vechi'), true], [L('Run the speaker wires', 'Trage firele la boxe'), true], [L('Fit and test', 'Montează și testează'), true]]]]), parts: [{ id: D + 'radio-line', name: L('Radio and speakers', 'Radio și boxe'), price: 84, bought: true, boughtAt: ago(165), used: 1 }] }),
+    // Street Twin
+    project('panels', L('Repair the side panels', 'Repară carenele laterale'), BIKE, 'Paused', 66, 15, {
+      startedAt: ago(38), pausedAt: ago(15), pausedReason: L('Waiting for the paint', 'Aștept vopseaua'), askAt: addDays(day, 5), wasStatus: 'In progress',
+      ...stepsOf('panels', [['', [[L('Take the panels off', 'Dă jos carenele'), true, L('Three bolts and a clip at the back.', 'Trei șuruburi și o clemă în spate.')], [L('Glue and fill the cracks', 'Lipește și chituiește crăpăturile'), true], [L('Sand smooth', 'Șlefuiește fin'), true], [L('Prime', 'Grunduiește'), false], [L('Paint, three coats', 'Vopsește, trei straturi'), false], [L('Put them back on', 'Pune-le la loc'), false]]]]),
+      parts: [needs('paintgreen', 2), needs('primer'), needs('filler'), needs('sander')],
+      log: [
+        under('panels-01', 36, { photoId: await photo('ph-panel1', 'panelCracked', 36, { ...inJob('panels'), caption: L('Left panel, cracked', 'Carena stângă, crăpată'), marks: [{ kind: 'circle', color: red, cx: 645, cy: 440, r: 175, thick: 8 }] }) }),
+        under('panels-02', 17, { photoId: await photo('ph-panel2', 'panelSanded', 17, { ...inJob('panels'), caption: L('Filled and sanded', 'Chituită și șlefuită') }) }),
+      ] }),
+    project('grips', L('Fit heated grips', 'Montează mânere încălzite'), BIKE, 'Idea', 80, 80),
+    project('chainjob', L('New chain and sprockets', 'Lanț și pinioane noi'), BIKE, 'Done', 95, 86, { ...finished(86, 9120), ...stepsOf('chainjob', [['', [[L('Swap the sprockets', 'Schimbă pinioanele'), true], [L('Fit the chain and set the slack', 'Montează lanțul și reglează jocul'), true]]]]), parts: [got('chain', 1, 96, 93, 1)] }),
+    // Not for a vehicle
+    project('bench', L('Build a workbench', 'Construiește un banc de lucru'), undefined, 'In progress', 40, 4, {
+      startedAt: ago(24), notes: L('1.8 m wide, 90 cm high, solid enough for the vice.', '1,8 m lățime, 90 cm înălțime, destul de solid pentru menghină.'),
+      ...stepsOf('bench', [['', [[L('Cut the timber', 'Taie grinzile'), true], [L('Build the frame', 'Construiește cadrul'), true], [L('Cut and fit the top', 'Taie și montează blatul'), false], [L('Sand and oil it', 'Șlefuiește și dă cu ulei'), false], [L('Bolt the vice on', 'Prinde menghina'), false]]]]),
+      parts: [got('timber', 5, 52, 27), needs('jigsaw'), needs('vice'), needs('drill'), needs('clamps', 4)],
+      log: [
+        under('bench-00', 39, { photoId: await sketch('ph-benchplan', 'bench', L('Workbench', 'Banc de lucru'), 39, squares(40, 10), [{ kind: 'box', color: yellow, x: 80, y: 400, w: 720, h: 40 }, { kind: 'line', color: yellow, x1: 120, y1: 440, x2: 120, y2: 760 }, { kind: 'line', color: yellow, x1: 760, y1: 440, x2: 760, y2: 760 }, { kind: 'line', color: white, x1: 120, y1: 680, x2: 760, y2: 680 }]) }),
+        under('bench-01', 4, { photoId: await photo('ph-bench', 'benchFrame', 4, { ...inJob('bench'), caption: L('Frame is standing', 'Cadrul stă în picioare') }) }),
+      ] }),
+    project('wall', L('Hooks for the tool wall', 'Cârlige pentru peretele cu scule'), undefined, 'Idea', 21, 21),
+    // Quick notes
+    project('note1', L('Get a price for two rear tyres', 'Cere preț pentru două anvelope spate'), CLIO, 'Idea', 1, 1, { quick: true }),
+    project('note2', L('Neighbour is giving away a roof box', 'Vecinul dă o cutie de plafon'), VAN, 'Idea', 4, 4, { quick: true }),
+    project('note3', L('Take the old oil to the tip', 'Du uleiul vechi la reciclare'), undefined, 'Idea', 9, 9, { quick: true }),
   ]
 
-  // ---- reminders ----
-  const rem = (id: string, vehicleId: string | undefined, kind: Reminder['kind'], title: string, extra: Partial<Reminder> = {}): Reminder =>
-    ({ id: D + id, vehicleId, kind, title, remindDays: 28, createdAt: at(200), updatedAt: t, ...extra })
+  // ---------- Issues ----------
+  const issue = (id: string, vehicleId: string, text: string, when: Flag['when'], days: number, extra: Partial<Flag> = {}): Flag => ({ id: `${D}issue-${id}`, vehicleId, text, when, createdAt: at(days), updatedAt: at(days), ...extra })
+  const flags: Flag[] = [
+    issue('squeal', CLIO, L('Squeals when braking', 'Scârțâie la frânare'), 'soon', 18, inJob('brakes')),   // became the brakes project
+    issue('tyre', CLIO, L('Rear left tyre wears on the inside', 'Anvelopa stânga spate se uzează la interior'), 'next', 31),
+    issue('scratch', CLIO, L('Scratch on the driver\'s door', 'Zgârietură pe ușa șoferului'), 'someday', 74, { photoId: await photo('ph-scratch', 'scratch', 74) }),
+    issue('plate', CLIO, L('Number plate light is out', 'Nu merge lumina de la număr'), 'next', 55, { sortedAt: at(47), fixedReading: 60560 }),
+    issue('bolt', VAN, L('Exhaust bolt is about to snap', 'Șurubul de la evacuare stă să se rupă'), 'soon', 13, { photoId: await photo('ph-bolt', 'bolt', 13, { marks: [{ kind: 'circle', color: yellow, cx: 600, cy: 400, r: 185, thick: 9 }] }) }),
+    issue('door', VAN, L('Sliding door sticks halfway', 'Ușa culisantă se blochează la jumătate'), 'next', 29),
+    issue('mirror', VAN, L('Left mirror rattles', 'Oglinda stângă vibrează'), 'someday', 140, { sortedAt: at(101), fixedReading: 116800 }),
+    issue('wiper', DUSTER, L('Rear wiper leaves streaks', 'Ștergătorul din spate lasă dungi'), 'next', 12),
+  ]
+
+  // ---------- Reminders ----------
+  const reminder = (id: string, vehicleId: string, kind: Reminder['kind'], title: string, extra: Partial<Reminder>): Reminder => ({ id: `${D}rem-${id}`, vehicleId, kind, title, remindDays: kind === 'service' ? 14 : 30, createdAt: at(YEARS), updatedAt: at(30), ...extra })
+  /** MOT, tax or insurance that ends on `end`, and the last time it was paid for. */
+  const yearly = (id: string, vehicleId: string, kind: 'mot' | 'tax' | 'insurance', end: string, cost?: number, extra: Partial<Reminder> = {}) =>
+    reminder(`${id}-${kind}`, vehicleId, kind, { mot: L('MOT', 'ITP'), tax: L('Tax', 'Taxă'), insurance: L('Insurance', 'Asigurare') }[kind], { dueDate: end, everyMonths: 12, ...(cost != null ? { history: [{ at: addMonths(end, -12), cost, newDate: end }] } : {}), ...extra })
+  /** Something that comes round again, with every time it was done: [days ago, reading, cost, project]. */
+  const every = (id: string, vehicleId: string, title: string, miles: number | undefined, months: number | undefined, times: [number, number | undefined, number?, string?][], kind: 'service' | 'other' = 'service'): Reminder =>
+    reminder(id, vehicleId, kind, title, { every: miles, everyMonths: months, lastDoneAt: times.length ? ago(times.at(-1)![0]) : undefined, lastDoneReading: times.at(-1)?.[1], history: times.map(([days, reading, cost, job]) => ({ at: ago(days), reading, cost, jobId: job && D + job })) })
   const reminders: Reminder[] = [
-    rem('mot', D + 'fiesta', 'mot', 'MOT', { dueDate: addDays(day, 12), history: [{ at: addMonths(day, -12).slice(0, 10), cost: 54.85 }] }),
-    rem('service', D + 'fiesta', 'service', L('Oil service', 'Revizie ulei'), { every: 6000, everyMonths: 12, lastDoneAt: ago(330), lastDoneReading: 71900, history: [{ at: ago(330), reading: 71900, cost: 45 }] }),            // overdue by miles
-    rem('tyres', D + 'fiesta', 'service', L('Rotate the tyres', 'Rotește anvelopele'), { every: 5000, lastDoneReading: 75000 }),                                         // mileage only
-    rem('coolant', D + 'fiesta', 'service', L('Coolant change', 'Schimb antigel'), { everyMonths: 24 }),                                                                  // needs a starting point
-    rem('pressure', D + 'fiesta', 'other', L('Check tyre pressures', 'Verifică presiunea în anvelope'), { everyMonths: 1, lastDoneAt: ago(33), snoozedUntil: addDays(day, 3) }),
-    rem('miles', D + 'fiesta', 'mileage', L('Update the mileage', 'Actualizează kilometrajul'), { everyDays: 14 }),
-    rem('aircon', D + 'fiesta', 'other', L('Air con regas', 'Reîncărcare aer condiționat'), { everyMonths: 24, off: true }),
-    rem('battery', D + 'fiesta', 'other', L('Replace the battery', 'Schimbă bateria'), { once: true, off: true, dueDate: ago(40), history: [{ at: ago(40), cost: 89 }] }),
-    rem('tax', D + 'van', 'tax', L('Vehicle tax', 'Impozit auto'), { dueDate: addDays(day, 20), payment: 'one-off', amount: 195 }),
-    rem('vanins', D + 'van', 'insurance', L('Insurance', 'Asigurare'), { dueDate: addDays(day, 11), payment: 'monthly', amount: 38 }),
-    rem('vanmot', D + 'van', 'mot', 'MOT', { dueDate: addDays(day, -3) }),                                                                                                // overdue by date
-    rem('bikeins', D + 'bike', 'insurance', L('Insurance', 'Asigurare'), { dueDate: addMonths(day, 7), payment: 'monthly', amount: 24 }),
-    rem('bikeoil', D + 'bike', 'service', L('Oil service', 'Revizie ulei'), { every: 6000, everyMonths: 12, lastDoneAt: ago(130), lastDoneReading: 13800, history: [{ at: ago(130), reading: 13800, cost: 38 }] }),   // counts the new engine
-    rem('bikemot', D + 'bike', 'mot', 'MOT', { dueDate: addMonths(day, 2) }),                                                                                             // paused while SORN
+    yearly('clio', CLIO, 'mot', addDays(day, 12), 54.85), yearly('clio', CLIO, 'tax', addMonths(day, 5), 195), yearly('clio', CLIO, 'insurance', addMonths(day, 8), undefined, { payment: 'monthly', amount: 34, createdAt: at(120) }),
+    every('clio-oil', CLIO, oilChange, 6000, 12, [[405, 52790, undefined, 'oil1'], [261, 55880, undefined, 'oil2']]),
+    every('clio-pressure', CLIO, L('Tyre pressures', 'Presiune în anvelope'), undefined, 1, [[34, undefined]], 'other'),
+    every('clio-cabin', CLIO, L('Cabin filter', 'Filtru de habitaclu'), 12000, 12, [[290, 55240, 11]]),
+    every('clio-belt', CLIO, L('Timing belt', 'Distribuție'), 72000, 72, [[152, 58260, 365]]),
+    every('clio-fluid', CLIO, L('Brake fluid', 'Lichid de frână'), undefined, 24, [[410, 52700, 48]]),
+    reminder('clio-miles', CLIO, 'mileage', L('Update the mileage', 'Actualizează kilometrajul'), { everyDays: 14, remindDays: 0 }),
+    reminder('clio-aircon', CLIO, 'other', L('Air con regas', 'Încărcare aer condiționat'), { everyMonths: 24, off: true }),
+    yearly('van', VAN, 'mot', addMonths(day, 4), 54.85), yearly('van', VAN, 'tax', addDays(day, 20), 335), yearly('van', VAN, 'insurance', addMonths(day, 3), undefined, { payment: 'monthly', amount: 46, createdAt: at(270) }),
+    every('van-oil', VAN, oilChange, 10000, 12, [[120, 116400, 58]]),
+    every('van-rails', VAN, L('Grease the door rails', 'Unge șinele ușii'), undefined, 6, [[150, undefined]], 'other'),
+    reminder('van-belt', VAN, 'service', L('Timing belt', 'Distribuție'), { every: 90000, everyMonths: 60 }),   // nobody knows when it was last done
+    yearly('bike', BIKE, 'mot', addMonths(day, 2), 29.65), yearly('bike', BIKE, 'insurance', addMonths(day, 7), undefined, { payment: 'monthly', amount: 19, createdAt: at(150) }),
+    every('bike-oil', BIKE, oilChange, 6000, 12, [[128, 8880, 42]]),
+    every('bike-chain', BIKE, L('Clean and lube the chain', 'Curăță și unge lanțul'), 500, undefined, [[60, 9190]]),
+    yearly('duster', DUSTER, 'mot', ago(4), 42), yearly('duster', DUSTER, 'insurance', addMonths(day, 2), 210),
+    every('duster-oil', DUSTER, oilChange, 15000, 12, [[110, 137600, 115]]),
   ]
 
-  // ---- spending by hand (job parts, Kit purchases and the shop bill count too) ----
-  const spend = (id: string, daysAgo: number, amount: number, kind: ExtraSpend['kind'], label: string, vehicleId?: string): ExtraSpend =>
-    ({ id: D + id, day: ago(daysAgo), amount, kind, label, vehicleId, createdAt: at(daysAgo), updatedAt: t })
-  const spends: ExtraSpend[] = [
-    spend('sp1', 8, 18, 'Parts', L('Wiper blades', 'Ștergătoare'), D + 'fiesta'),
-    spend('sp2', 38, 89, 'Bills', L('Breakdown cover', 'Asistență rutieră')),
-    spend('sp3', 64, 35, 'Garage work', L('Tyre puncture repair', 'Reparație pană'), D + 'van'),
-    spend('sp4', 125, 14, 'Parts', L('Bike chain cleaner', 'Soluție curățat lanț'), D + 'bike'),
-    spend('sp5', 160, 26, 'Tools', L('Work light', 'Lampă de lucru')),
-    spend('sp6', 185, 42, 'Parts', L('Van wiper motor fuse kit', 'Siguranțe dubă'), D + 'van'),
-  ]
+  // ---------- Costs of their own ----------
+  spend('breakdown', 143, 68, 'Bills', L('Breakdown cover', 'Asistență rutieră'))
+  spend('puncture', 199, 22, 'Garage work', L('Puncture repair', 'Reparație pană'), { vehicleId: CLIO })
+  spend('wipers', 36, 19, 'Parts', L('Wiper blades', 'Lame de ștergător'), { vehicleId: CLIO })
+  spend('wash', 71, 14, 'Bills', L('Car wash', 'Spălătorie'), { vehicleId: CLIO })
+  spend('tyres-van', 308, 236, 'Parts', L('Two front tyres', 'Două anvelope față'), { vehicleId: VAN })
+  spend('tyres-duster', 63, 284, 'Parts', L('Four tyres', 'Patru anvelope'), { vehicleId: DUSTER })
+  spend('gear', 224, 58, 'Parts', L('Brake lever and mirror', 'Manetă și oglindă'), { vehicleId: BIKE })
 
-  // ---- torque and fluids sheet (Fiesta) ----
-  const src = L('Workshop manual (demo)', 'Manual de service (demo)')
-  const row = (i: number, group: string, item: string, value: string, confirmed: boolean, source?: string): SpecRow =>
-    ({ id: `${D}spec-${i}`, vehicleId: D + 'fiesta', group, item, value, confirmed, source, order: i, createdAt: t, updatedAt: t })
+  // ---------- Specifications (Clio) ----------
+  const spec = (order: number, group: string, name: string, value: string, extra: Partial<SpecRow>): SpecRow => ({ id: `${D}spec-${order}`, vehicleId: CLIO, group, item: name, value, confirmed: false, order, createdAt: at(200), updatedAt: at(200), ...extra })
   const specRows: SpecRow[] = [
-    row(1, 'Oil', L('Drain plug', 'Bușon de golire'), L('25 Nm, new washer', '25 Nm, șaibă nouă'), false, L('Forum post (demo)', 'Postare pe forum (demo)')),
-    row(3, 'Torque', L('Spark plugs', 'Bujii'), '25 Nm', false),
-    row(4, 'Torque', L('Brake caliper bolts', 'Șuruburi etrier'), '28 Nm', true, src),
-    row(7, L('Bulbs', 'Becuri'), L('Headlight', 'Far'), 'H7', true, src),
+    spec(1, 'Oil', L('Drain plug', 'Bușon de golire'), '20 Nm', { confirmed: true, ...book(2) }),
+    spec(2, 'Oil', L('Oil filter', 'Filtru de ulei'), L('3/4 turn by hand', '3/4 tură, cu mâna'), { confirmed: true, ...book(2) }),
+    spec(3, 'Torque', L('Caliper bolts', 'Șuruburi etrier'), '27 Nm', { confirmed: true, ...book(3) }),
+    spec(4, 'Torque', L('Caliper bracket', 'Suport etrier'), '105 Nm', { confirmed: true, ...book(3) }),
+    spec(5, 'Torque', L('Spark plugs', 'Bujii'), '', {}),            // to look up: it is on page 3 of the handbook
+    spec(6, 'Brakes', L('Front disc, thinnest', 'Disc față, minim'), '19.8 mm', { source: L('Stamped on the disc', 'Ștanțat pe disc'), confirmed: true }),
+    spec(7, 'Brakes', L('Front pads, thinnest', 'Plăcuțe față, minim'), '', {}),
+    spec(8, 'Fluids', L('Coolant', 'Antigel'), L('5.5 L, type D', '5,5 L, tip D'), { source: L('A forum post', 'O postare pe forum') }),
+    spec(9, 'Fluids', L('Brake fluid', 'Lichid de frână'), 'DOT 4', { source: L('On the cap', 'Pe capac'), confirmed: true }),
+    spec(10, L('Bulbs', 'Becuri'), L('Headlight', 'Far'), 'H7', { confirmed: true, ...book(4) }),
+    spec(11, L('Bulbs', 'Becuri'), L('Indicator', 'Semnalizare'), 'PY21W', { confirmed: true, ...book(4) }),
   ]
+  const pdf = handbook([
+    { title: L('Clio handbook', 'Manual Clio'), lines: [[L('Made up for the demo.', 'Inventat pentru demo.')], [L('Do not use these figures on a real car.', 'Nu folosi valorile pe o masina reala.')]] },
+    { title: L('Engine oil', 'Ulei de motor'), lines: [[L('Grade', 'Tip'), '5W-40'], [L('Standard', 'Standard'), 'RN 0710'], [L('Amount with filter', 'Cantitate cu filtru'), '4.5 L'], [L('Drain plug', 'Buson de golire'), '20 Nm'], [L('Oil filter', 'Filtru de ulei'), L('3/4 turn by hand', '3/4 tura, cu mana')]] },
+    { title: L('Tightening torques', 'Cupluri de strangere'), lines: [[L('Wheel bolts', 'Prezoane'), '110 Nm'], [L('Caliper bolts', 'Suruburi etrier'), '27 Nm'], [L('Caliper bracket', 'Suport etrier'), '105 Nm'], [L('Spark plugs', 'Bujii'), '23 Nm']] },
+    { title: L('Bulbs', 'Becuri'), lines: [[L('Headlight', 'Far'), 'H7'], [L('Indicator', 'Semnalizare'), 'PY21W'], [L('Number plate', 'Numar'), 'W5W']] },
+  ])
+  const manuals: Manual[] = [{ id: D + 'manual', vehicleId: CLIO, name: L('Clio handbook', 'Manual Clio'), blob: pdf, size: pdf.size, createdAt: at(200) }]
 
-  specRows.push(
-    { ...row(2, 'Oil', L('Oil filter', 'Filtru de ulei'), '18 Nm', true, L('Fiesta manual (demo), page 2', 'Manual Fiesta (demo), pagina 2')), manualId: D + 'manual', page: 2 },
-    row(5, 'Torque', L('Subframe bolts', 'Șuruburi punte'), '', false),   // still to look up, on page 3 of the manual
-  )
-  const manuals: Manual[] = [manualPdf([
-    { title: L('Fiesta manual (demo)', 'Manual Fiesta (demo)'), lines: [[L('Made up for the demo.', 'Inventat pentru demo.')], [L('Do not use these figures on a real car.', 'Nu folosi valorile pe o masina reala.')]] },
-    { title: L('Engine oil', 'Ulei de motor'), lines: [[L('Oil type', 'Tip ulei'), '5W-20'], [L('Amount with filter', 'Cantitate cu filtru'), '3.8 L'], [L('Drain plug', 'Buson de golire'), '25 Nm'], [L('Oil filter', 'Filtru de ulei'), '18 Nm']] },
-    { title: L('Tightening torques', 'Cupluri de strangere'), lines: [[L('Wheel bolts', 'Prezoane'), '120 Nm'], [L('Brake caliper bolts', 'Suruburi etrier'), '28 Nm'], [L('Subframe bolts', 'Suruburi punte'), '115 Nm'], [L('Spark plugs', 'Bujii'), '25 Nm']] },
-  ])].map((blob) => ({ id: D + 'manual', vehicleId: D + 'fiesta', name: L('Fiesta manual (demo)', 'Manual Fiesta (demo)'), blob, size: blob.size, createdAt: at(60) }))
-
-  // ---- settings: places, budget, rates ----
   const settings = [
     { key: VERSION_KEY, value: DEMO_VERSION },
-    { key: 'kit.places', value: [L('Toolbox', 'Trusa de scule'), L('Garage', 'Garaj'), L('In the van', 'În dubă'), L('Shed shelf', 'Raftul din magazie')] },
-    { key: 'budgets', value: { all: { amount: 120, per: 'month' }, vehicles: { [D + 'fiesta']: { amount: 650, per: 'year' }, [D + 'van']: { amount: 350, per: 'year' } } } },
+    { key: 'kit.places', value: [toolbox, shelf, wall, shed, inVan] },
+    { key: 'budgets', value: { all: { amount: 250, per: 'month' }, vehicles: { [CLIO]: { amount: 1300, per: 'year' }, [VAN]: { amount: 2400, per: 'year' }, [BIKE]: { amount: 900, per: 'year' } } } },
     { key: 'rates', value: { rates: { EUR: 1, GBP: 0.85, RON: 5 }, editedAt: at(30) } },
   ]
 
-  await db.transaction('rw', [db.vehicles, db.tools, db.jobs, db.reminders, db.categories, db.spends, db.photos, db.mileage, db.specRows, db.settings, db.flags, db.manuals], async () => {
+  await db.transaction('rw', db.tables, async () => {
+    await db.categories.bulkAdd(added)
     await db.photos.bulkAdd(photos)
-    await db.flags.bulkAdd(flags)
     await db.vehicles.bulkAdd(vehicles)
     await db.mileage.bulkAdd(mileage)
-    await db.tools.bulkAdd(kit)
+    await db.tools.bulkAdd([...kit.values()])
     await db.jobs.bulkAdd(jobs)
+    await db.flags.bulkAdd(flags)
     await db.reminders.bulkAdd(reminders)
     await db.spends.bulkAdd(spends)
     await db.specRows.bulkAdd(specRows)
     await db.manuals.bulkAdd(manuals)
     await db.settings.bulkPut(settings)
   })
-}
-
-/**
- * Mark: PR 1 briefly put demo rows (ids "demo-") into the REAL database. Remove them once, outside demo mode.
- * Only demo ever made "demo-" ids, so this never touches the user's own rows.
- */
-export async function cleanOldDemoRows(): Promise<void> {
-  if (localStorage.getItem('garage.demoCleaned') === '1') return
-  const isDemo = (id?: string) => !!id && id.startsWith(D)
-  await db.transaction('rw', [db.vehicles, db.tools, db.jobs, db.reminders, db.categories, db.spends, db.mileage, db.specRows, db.photos, db.manuals], async () => {
-    for (const table of [db.vehicles, db.tools, db.jobs, db.reminders, db.categories, db.spends, db.mileage, db.specRows, db.photos, db.manuals] as const) {
-      await (table as typeof db.tools).where('id').startsWith(D).delete()
-    }
-    await db.jobs.filter((j) => isDemo(j.vehicleId)).delete()
-    await db.reminders.filter((r) => isDemo(r.vehicleId)).delete()
-    await db.spends.filter((s) => isDemo(s.vehicleId)).delete()
-    await db.tools.filter((x) => isDemo(x.vehicleId)).delete()
-  })
-  localStorage.setItem('garage.demoCleaned', '1')
 }

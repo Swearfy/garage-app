@@ -2,6 +2,13 @@ import type { Entry } from '../index'
 
 /** Picture garage text for this area. Key = the English text, value = the Romanian. */
 export const stuff = {
+  "Quantity owned": "Cantitate deținută",
+  "Part numbers, and whose": "Coduri de piesă și marca",
+  "Fits, how much, and for what": "Se potrivește la, cât și pentru ce",
+  "Change it to Tool?": "O schimbi în Sculă?",
+  "Change to Tool": "Schimbă în Sculă",
+  "Tools don't have part numbers or Fits, so these are removed.": "Sculele nu au coduri de piesă sau vehicule, așa că acestea se șterg.",
+  "It goes on your wishlist.": "Ajunge în wishlist.",
   "Buy first": "De cumpărat întâi",
   "Buy first: {x}": "De cumpărat întâi: {x}",
   "Maybe later": "Poate mai târziu",

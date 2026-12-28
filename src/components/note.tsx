@@ -125,13 +125,13 @@ export const SaveButton = ({ children, disabled }: { children?: ReactNode; disab
   <button type="submit" disabled={disabled} className="btn btn-primary w-full !rounded-[10px]">{children ?? tr('Save')}</button>
 )
 /** A full page that adds something: Cancel and Save in the bottom bar's place, the same bar as EditBar. Cancel does what the page's back arrow does. */
-export function SaveBar({ form, disabled, back }: { /** the form's id */ form: string; /** grey until what is required is filled in */ disabled?: boolean; /** the same as PageHead's `back` */ back: string }) {
+export function SaveBar({ form, disabled, back, label }: { /** instead of Save */ label?: string; /** the form's id */ form: string; /** grey until what is required is filled in */ disabled?: boolean; /** the same as PageHead's `back` */ back: string }) {
   const slot = useContext(DockSlot), leave = useBack(back)
   if (!slot) return null
   return createPortal(
     <div className="flex gap-2.5 py-1">
       <button type="button" data-savebar className="btn choice !flex-none !px-4 !font-semibold" onClick={leave}>{tr('Cancel')}</button>
-      <button type="submit" form={form} disabled={disabled} className="btn btn-primary flex-1 !rounded-[10px]">{tr('Save')}</button>
+      <button type="submit" form={form} disabled={disabled} className="btn btn-primary flex-1 !rounded-[10px]">{label ?? tr('Save')}</button>
     </div>, slot)
 }
 /** "Save and add another": after the last box of such a page. */

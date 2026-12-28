@@ -5,6 +5,8 @@ import { flagTitle, openFlags } from '../lib/flags'
 import { bigJump, freshMiles, isOlder, isService, nextAfter, stockFor, todayDay, type DoneInfo, type NextDue, type Reminder } from '../lib/reminders'
 import { matches, parseQuery } from '../lib/search'
 import { amountText, tracked } from '../lib/stuff'
+import { numberWords } from '../lib/fits'
+import { partsFor } from '../lib/parts'
 import { DateField, aheadChips, backChips } from './DatePicker'
 import { Sheet } from './inplace'
 import { AddButton, FormField, NoteRow, SaveButton } from './note'
@@ -14,8 +16,9 @@ import { num, tr } from '../i18n'
 import { milesOf, milesShown, typedMiles } from '../lib/typedMiles'
 import { GrowBox } from './GrowBox'
 
-/** Counted things: one. Engine oil in litres: what the vehicle takes. Not known: empty, rather than the whole can. */
-const usual = (t: Tool, v?: Vehicle) => {
+/** What the vehicle's parts list says, else for counted things: one. Engine oil in litres: what the vehicle takes. Not known: empty, rather than the whole can. */
+const usual = (t: Tool, v?: Vehicle, need?: number) => {
+  if (need != null) return String(Math.min(t.amount!, need))
   if (!t.unit || t.unit === 'pcs') return String(Math.min(t.amount!, 1))
   const takes = /^l/i.test(t.unit) && parseFloat(v?.specs?.oilCapacity?.value?.replace(',', '.') ?? '')
   return takes ? String(Math.min(t.amount!, takes)) : ''
@@ -56,9 +59,14 @@ export function DoneDialog({ open, r, v, askDate, onClose, onSave }: { open: boo
   }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
   const noted = useLiveQuery(async () => (open && v && isService(r) ? (await openFlags(v.id)).filter((f) => f.when === 'next') : []), [open, r.id, v?.id])
   const [used, setUsed] = useState<Record<string, string>>({}), [notes, setNotes] = useState<string[]>(['']), [find, setFind] = useState<string | null>(null)
-  const tools = useLiveQuery(async () => (open && isService(r) ? (await db.tools.toArray()).filter((t) => t.state === 'owned' && tracked(t) && t.amount! > 0) : []), [open, r.id])
-  const found = stockFor(r, tools ?? []), stock = [...found, ...(tools ?? []).filter((t) => t.id in used && !found.includes(t))]
-  const others = find ? (tools ?? []).filter((t) => !stock.includes(t) && matches(parseQuery(find), t.name, t.ownedDetail)).slice(0, 5) : []
+  const tools = useLiveQuery(async () => {
+    const all = open ? await db.tools.toArray() : []
+    return isService(r) || (v && partsFor(v, r.title, all).length) ? all.filter((t) => t.state === 'owned' && tracked(t) && t.amount! > 0) : []
+  }, [open, r.id, v?.id])
+  // A group on the parts list with this reminder's name says exactly what it takes; without one, a guess by the words.
+  const parts = v ? partsFor(v, r.title, tools ?? []) : [], needs = (t: Tool) => parts.find((p) => p.item.id === t.id)?.need
+  const found = parts.length ? parts.map((p) => p.item) : stockFor(r, tools ?? []), stock = [...found, ...(tools ?? []).filter((t) => t.id in used && !found.includes(t))]
+  const others = find ? (tools ?? []).filter((t) => !stock.includes(t) && matches(parseQuery(find), t.name, t.ownedDetail, numberWords(t))).slice(0, 5) : []
   const reading = milesOf(miles)
   const lower = day === todayDay() && reading != null && v?.mileage != null && reading < v.mileage
   const jump = bigJump(v, reading, day || undefined)
@@ -93,7 +101,7 @@ export function DoneDialog({ open, r, v, askDate, onClose, onSave }: { open: boo
           <span className="block text-sm text-muted mb-1">{tr('Used from your inventory')}</span>
           <ul className="flex flex-col gap-2">{stock.map((t) => <li key={t.id} className="flex items-center gap-3">
             <label className="flex-1 min-w-0 flex items-center gap-3 min-h-12 cursor-pointer">
-              <input type="checkbox" className="checkbox" checked={t.id in used} onChange={(e) => setUsed(e.target.checked ? { ...used, [t.id]: usual(t, v) } : Object.fromEntries(Object.entries(used).filter(([id]) => id !== t.id)))} />
+              <input type="checkbox" className="checkbox" checked={t.id in used} onChange={(e) => setUsed(e.target.checked ? { ...used, [t.id]: usual(t, v, needs(t)) } : Object.fromEntries(Object.entries(used).filter(([id]) => id !== t.id)))} />
               <span className="flex-1 min-w-0 break-words leading-snug">{t.name}<span className="block text-sm text-muted">{[t.where, t.id in used ? tr('{x}, leaves {y}', { x: amountText(t.amount!, t.unit), y: amountText(Math.max(0, t.amount! - (Number(used[t.id]) || 0)), t.unit) }) : amountText(t.amount!, t.unit)].filter(Boolean).join(', ')}</span></span></label>
             {t.id in used && <input className="box tabular !w-20 shrink-0" inputMode="decimal" placeholder={t.unit ?? ''} autoFocus={!used[t.id]} aria-label={tr('How much of {x}', { x: t.name })} value={used[t.id]} onChange={(e) => setUsed({ ...used, [t.id]: e.target.value.replace(',', '.').replace(/[^\d.]/g, '') })} />}
           </li>)}</ul>

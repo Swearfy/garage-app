@@ -350,6 +350,7 @@ export const vehicle = {
   'Overview': 'Prezentare',
   'Engine changed': 'Motor schimbat',
   '{x} late': 'depășit cu {x}',
+  '{x} late (title)': '{x}: termen depășit',
   'due now': 'acum',
   'off, stored': 'oprit, depozitat',
   'off, SORN': 'oprit, SORN',
@@ -463,6 +464,7 @@ export const vehicle = {
 
 /** English plurals (one / other), for keys above that need them. */
 export const vehicleEn: Partial<Record<keyof typeof vehicle, Entry>> = {
+  '{x} late (title)': '{x} late',
   'Last one {n} days ago': { one: 'Last one {n} day ago', other: 'Last one {n} days ago' },
   '{n} bought things have no price, so they are not in the total.': { one: '{n} bought thing has no price, so it is not in the total.', other: '{n} bought things have no price, so they are not in the total.' },
   'This folder already has {n} notes.': { one: 'This folder already has {n} note.', other: 'This folder already has {n} notes.' },

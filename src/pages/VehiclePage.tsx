@@ -13,6 +13,7 @@ import { saveWithUndo, showToast } from '../components/inplace'
 import { MenuButton } from '../components/MenuButton'
 import { AddButton, flagWhen, MarkedPhoto, NoteBody, PageHead } from '../components/note'
 import { NoteBox } from '../components/NoteBox'
+import { PartsTab } from '../components/PartsTab'
 import { PageTabs, usePageTab } from '../components/PageTabs'
 import { Pencil, Tap } from '../components/Tap'
 import { openReminder } from '../components/ReminderSheet'
@@ -39,11 +40,11 @@ import { moneyOf, num, shortDayFmt, tr } from '../i18n'
 export { waitingWhy } from '../lib/waiting'
 
 /**
- * One vehicle (PAGE-RULES 3): the header and three tabs. Overview has what needs you, Service what comes round and what was done,
- * Details the figures and what it is. Each thing is changed in one place only.
+ * One vehicle (PAGE-RULES 3 and 15): the header and four tabs. Overview has what needs you, Service what comes round and what was done,
+ * Parts what it takes, Details the figures and what it is. Each thing is changed in one place only.
  */
 type DueItem = { r: Reminder; due: Due }
-const tabs = ['overview', 'service', 'details'] as const
+const tabs = ['overview', 'service', 'parts', 'details'] as const
 const sorts: { value: ProjectSort; label: string; hint: string }[] = [
   { value: 'status', label: tr('Status'), hint: tr('in progress first') }, { value: 'changed', label: tr('Last edited'), hint: tr('newest first') },
   { value: 'added', label: tr('Date added'), hint: tr('newest first') }, { value: 'mine', label: tr('My order'), hint: tr('drag to move') },
@@ -54,6 +55,7 @@ export function VehiclePage() {
   const { id = '' } = useParams()
   const [tab, setTab] = usePageTab(tabs)
   const [miles, setMiles] = useState(false)
+  const [picked, setPicked] = useState<Set<string> | null>(null)
   const edit = useEditMode()
   const data = useLiveQuery(async () => {
     const v = await db.vehicles.get(id)
@@ -65,15 +67,18 @@ export function VehiclePage() {
   if (!data) return null
   if (!data.v) return <PageHead title={tr('Vehicle not found')} back="/" />
   const { v, flags, jobs, due, past, any } = data
+  // Selecting takes the whole page, as in Inventory.
+  if (tab === 'parts' && picked) return <NoteBody><PartsTab v={v} picked={picked} setPicked={setPicked} /></NoteBody>
   return (
     <>
       <VehicleHead v={v}
         sub={mileageText(v) ? [mileageText(v), v.mileageAt && shortDayFmt(dayOf(v.mileageAt))].filter(Boolean).join(', ') : v.unit === 'km' ? tr('No km yet') : tr('No miles yet')}
         action={<AddButton onClick={() => setMiles(true)}>{tr('Mileage')}</AddButton>} />
-      <PageTabs label={v.nickname} value={tab} onChange={setTab} tabs={[{ value: 'overview', label: tr('Overview') }, { value: 'service', label: tr('Service') }, { value: 'details', label: tr('Details') }]} />
+      <PageTabs label={v.nickname} value={tab} onChange={setTab} tabs={[{ value: 'overview', label: tr('Overview') }, { value: 'service', label: tr('Service') }, { value: 'parts', label: tr('Parts') }, { value: 'details', label: tr('Details') }]} />
       <NoteBody>
         {tab === 'overview' && <Overview v={v} flags={flags} jobs={jobs} due={due} />}
         {tab === 'service' && <Service v={v} due={due} past={past} any={any} />}
+        {tab === 'parts' && <PartsTab v={v} picked={null} setPicked={setPicked} />}
         {tab === 'details' && <VehicleDetails v={v} edit={edit} />}
       </NoteBody>
       <MilesSheet v={v} open={miles} onClose={() => setMiles(false)} />

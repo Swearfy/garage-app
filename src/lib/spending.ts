@@ -11,6 +11,8 @@ export const spendKinds: SpendKind[] = ['Parts', 'Tools', 'Garage work', 'Bills'
 export const spendKindName: Record<SpendKind, string> = { Parts: tr('Parts and materials'), Tools: tr('Tools'), 'Garage work': tr('Garage work'), Bills: tr('Running costs') }
 
 export interface Spend { id: string; kind: SpendKind; day: string; amount: number; label: string; vehicleId?: string; projectId?: string; link: string
+  /** One purchase can be split between vehicles. */
+  buyId?: string
   /** Where it came from, for one vehicle's By type. */
   from: SpendFrom
   /** In the vehicle's own money, as it was paid. */
@@ -21,6 +23,17 @@ export interface Bill { id: string; label: string; vehicleId?: string; amount: n
 export type SpendFrom = 'service' | 'reminder' | 'project' | 'expense'
 export const spendFroms: Record<SpendFrom, string> = { service: tr('Service'), reminder: tr('Reminders'), project: tr('Projects'), expense: tr('Expenses') }
 
+
+/** In a list that holds several vehicles, what was bought at once for them is one line. */
+export function onePurchase(list: Spend[]): Spend[] {
+  const out: Spend[] = []
+  for (const s of list) {
+    const at = s.buyId ? out.findIndex((x) => x.buyId === s.buyId) : -1
+    if (at < 0) out.push(s)
+    else out[at] = { ...out[at], amount: out[at].amount + s.amount, own: out[at].own + s.own, orig: undefined }
+  }
+  return out
+}
 
 export async function loadSpending() {
   const [tools, jobs, reminders, extra, vehicles] = await Promise.all([db.tools.toArray(), db.jobs.toArray(), db.reminders.toArray(), db.spends.toArray(), db.vehicles.toArray()])
@@ -69,7 +82,7 @@ export async function loadSpending() {
   for (const v of vehicles) for (const s of v.engines ?? []) if (s.cost != null) spends.push({ id: s.id, kind: 'Parts', day: s.day, amount: s.cost, label: tr('Engine changed'), vehicleId: v.id, link: `/garage/${v.id}?tab=details&engine=${s.id}`, from: 'service' })
 
   // Costs logged by hand from Spending.
-  for (const x of extra) spends.push({ id: x.id, kind: x.kind, day: x.day, amount: x.amount, label: x.label, vehicleId: x.vehicleId, projectId: x.projectId, link: itemLink(x.itemId) ?? `/spending/cost/${x.id}`, from: x.projectId ? 'project' : 'expense' })
+  for (const x of extra) spends.push({ id: x.id, kind: x.kind, day: x.day, amount: x.amount, label: x.label, vehicleId: x.vehicleId, projectId: x.projectId, buyId: x.projectId ? undefined : x.buyId, link: itemLink(x.itemId) ?? `/spending/cost/${x.id}`, from: x.projectId ? 'project' : 'expense' })
 
   const bills: Bill[] = reminders
     .filter((r) => r.amount != null && r.payment && !r.off) // a turned-off reminder isn't a bill any more

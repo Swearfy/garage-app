@@ -50,7 +50,7 @@ export function cardInfo(v: Vehicle, due: DueItem[], flags: Flag[], jobs: Job[])
   return {
     state: !since ? tr('On the road') : v.laidUp!.sorn ? tr('SORN since {date}', since) : tr('In storage since {date}', since),
     soon, main,
-    late: late.length ? { text: tr('{x} late', { x: late[0].r.title }), more: late.length - 1 } : undefined,
+    late: late.length ? { text: tr('{x} late (title)', { x: late[0].r.title }), more: late.length - 1 } : undefined,
     project: doing ? { text: [doing.title, steps].filter(Boolean).join(', '), paused: false } : paused ? { text: [paused.title, pausedLine(paused)].filter(Boolean).join(', '), paused: true } : undefined,
     needs: soon > 0 || late.length > 0 || main.some((m) => m.tone === 'soon' || m.tone === 'late'),
   }

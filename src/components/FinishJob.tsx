@@ -7,7 +7,7 @@ import { restartsItself } from '../lib/dupes'
 import { db, newId, now, type Job, type Tool } from '../db'
 import { syncVehicleMileage } from '../lib/history'
 import { buyMany } from '../lib/itemActions'
-import { amountText, countName, kindOf, needsOf, stockPlan, tracked, usedUp, type Need } from '../lib/stuff'
+import { amountText, countName, kindOf, needsOf, offWishlist, stockPlan, tracked, usedUp, type Need } from '../lib/stuff'
 import { dueOf, kindLabel, markRemindersDoneFromJob, remindersForJob, todayDay, type Reminder } from '../lib/reminders'
 import { milesOf, milesShown, typedMiles } from '../lib/typedMiles'
 import { typedMoney } from '../lib/typedMoney'
@@ -169,8 +169,11 @@ export function FinishJob({ job, open, onClose }: { job: Job; open: boolean; onC
   /** "Remove": it comes off the wishlist too, unless another project still wants it. */
   async function dropWanted(id: string | undefined, was: Tool[]) {
     const t = id ? await db.tools.get(id) : undefined
-    if (!t || t.state !== 'wishlist' || (await wantedElsewhere(t.id, job.id)) || (await db.jobs.filter((x) => x.id !== job.id && x.status !== 'Done' && x.status !== 'Dropped' && x.toolIds.includes(t.id)).count())) return
+    // A part that is "not owned" with no vehicle left is on no list but this project's.
+    if (!t || !(t.state === 'wishlist' || (t.state === 'listed' && !t.fits?.length)) || (await wantedElsewhere(t.id, job.id)) || (await db.jobs.filter((x) => x.id !== job.id && x.status !== 'Done' && x.status !== 'Dropped' && x.toolIds.includes(t.id)).count())) return
     was.push(t)
+    // On a vehicle's parts list: off the wishlist, still in Parts.
+    if (await offWishlist(t)) return
     await keepDeleted('item', t.name, [{ table: 'tools', value: t }])
     await db.tools.delete(t.id)
   }

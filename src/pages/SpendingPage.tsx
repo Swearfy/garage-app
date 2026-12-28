@@ -14,7 +14,7 @@ import { Tap } from '../components/Tap'
 import { useRemembered } from '../components/ui'
 import { convert, moneyIn, vehicleCurrency, type Rates } from '../lib/currency'
 import { ownersOf } from '../lib/owners'
-import { billCountsIn, getBudgets, loadSpending, sane, saveBudgets, spendFroms, spendKindName, type Bill, type Spend, type SpendFrom, type SpendKind } from '../lib/spending'
+import { billCountsIn, getBudgets, loadSpending, onePurchase, sane, saveBudgets, spendFroms, spendKindName, type Bill, type Spend, type SpendFrom, type SpendKind } from '../lib/spending'
 import { finished, lineCost, needsOf, purchasesText, stockPlan } from '../lib/stuff'
 import { typedMoney } from '../lib/typedMoney'
 import { CURRENCIES, currency, dayMonth, fmtDate, moneyOf, tr, type Currency } from '../i18n'
@@ -141,7 +141,7 @@ function Overview({ data, vehicle, gone }: { data: Data; vehicle?: Vehicle; gone
   const budgetsButton = <button type="button" className="link-btn shrink-0" onClick={() => setSheet('budget')}>{vehicle && !own ? tr('Set a budget') : tr('Budgets')}</button>
 
   const openTo = (to: string) => { if (!openByLink(to)) nav(to) }
-  const list = (k: string) => <Purchases key={k} spends={inPeriod.filter((s) => keyOf(s) === k)} bills={paid.filter((b) => billOn(b) === k).map((b) => ({ b, times: times(b, months) }))} planned={planned.get(k)} cost={cost} money={money} project={by === 'project' ? k : undefined} onOpen={openTo} />
+  const list = (k: string) => <Purchases key={k} spends={onePurchase(inPeriod.filter((s) => keyOf(s) === k))} bills={paid.filter((b) => billOn(b) === k).map((b) => ({ b, times: times(b, months) }))} planned={planned.get(k)} cost={cost} money={money} project={by === 'project' ? k : undefined} onOpen={openTo} />
   const periodName = period === 'year' ? key : monthName(ym)
 
   return (

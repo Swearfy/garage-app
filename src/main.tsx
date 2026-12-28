@@ -23,8 +23,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) note
 // Mark: the Claude preview opens already filled with the user's own notes (once).
 // Mark v9: then fold any projects into one job with stages (idempotent).
 void (async () => {
-  if (inDemo) await import('./lib/demo').then((m) => m.loadDemo())
-  else await import('./lib/demo').then((m) => m.cleanOldDemoRows())
+  if (inDemo) await (await import('./lib/demo')).loadDemo()
   if (!inDemo && import.meta.env.VITE_PREVIEW === '1') await (await loadPersonal())?.fillFromNotes()
   await import('./lib/cardFigures').then((m) => m.mergeCardRows()) // one figure, one place (idempotent)
   await import('./lib/mergeProjects').then((m) => m.mergeProjects())

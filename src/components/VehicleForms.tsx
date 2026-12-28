@@ -4,6 +4,8 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, newId, now, type JobStatus, type Vehicle, dayOf } from '../db'
 import { keepDeleted, restoreDeleted } from '../lib/bin'
 import { removeFlagsFor } from '../lib/flags'
+import { fitOn } from '../lib/fits'
+import { dropVehicleParts } from '../lib/parts'
 import { photoIdsOf } from '../lib/photoIds'
 import { bigJump, removeRemindersFor } from '../lib/reminders'
 import { syncNotifications } from '../lib/remindersNotify'
@@ -80,13 +82,14 @@ export const mileageText = (v: { mileage?: number; unit: string }) => (v.mileage
 export function DeleteVehicle({ v, onDeleted }: { v: Vehicle; onDeleted: () => void }) {
   const nav = useNavigate(), [del, setDel] = useState(false)
   const jobs = useLiveQuery(() => db.jobs.where('vehicleId').equals(v.id).count(), [v.id])
+  const hasParts = useLiveQuery(async () => (await db.tools.filter((t) => !!fitOn(t, v.id)).count()) > 0, [v.id])
   async function remove() {
     const flags = await db.flags.where('vehicleId').equals(v.id).toArray(), pics = [v.photoId, ...flags.flatMap(photoIdsOf)].filter((x) => x != null)
     const jobIds = (await db.jobs.where('vehicleId').equals(v.id).toArray()).map((j) => j.id)
     const kept = await keepDeleted('vehicle', v.nickname, [{ table: 'vehicles', value: v }, ...[
       ['mileage', await db.mileage.where('vehicleId').equals(v.id).toArray()], ['reminders', await db.reminders.where('vehicleId').equals(v.id).toArray()],
       ['flags', flags], ['photos', (await db.photos.bulkGet(pics)).filter((p) => p != null)],
-    ].flatMap(([table, rows]) => (rows as object[]).map((value) => ({ table: table as string, value })))], { vehicleId: v.id, jobIds })
+    ].flatMap(([table, rows]) => (rows as object[]).map((value) => ({ table: table as string, value }))), ...(await dropVehicleParts(v.id))], { vehicleId: v.id, jobIds })
     await db.mileage.where('vehicleId').equals(v.id).delete()
     if (v.photoId) await db.photos.delete(v.photoId)
     await removeFlagsFor(v.id)
@@ -101,7 +104,7 @@ export function DeleteVehicle({ v, onDeleted }: { v: Vehicle; onDeleted: () => v
     <>
       <button type="button" className="link-btn !text-error" onClick={() => setDel(true)}><Icon name="trash" size={20} />{tr('Delete vehicle')}</button>
       <ConfirmDialog open={del} title={tr('Delete this vehicle?')} confirm={tr('Delete')} onConfirm={() => void remove()} onCancel={() => setDel(false)}
-        text={tr('{name}, its mileage, reminders and issues are deleted. For 30 days you can get them back in Settings.', { name: v.nickname }) + (jobs ? ' ' + tr('Its projects stay, without a vehicle.') : '')} />
+        text={tr(hasParts ? '{name}, its parts list, mileage, reminders and issues are deleted. For 30 days you can get them back in Settings.' : '{name}, its mileage, reminders and issues are deleted. For 30 days you can get them back in Settings.', { name: v.nickname }) + (jobs ? ' ' + tr('Its projects stay, without a vehicle.') : '')} />
     </>
   )
 }

@@ -1,7 +1,10 @@
-import { db, newId, now, type BinEntry, type BinRow, type Job, type JobPart, type LogEntry, type EngineSwap, type MileageEntry, type Step, type Tool, type Vehicle } from '../db'
+import { db, newId, now, type BinEntry, type BinRow, type Job, type JobPart, type LogEntry, type EngineSwap, type Fit, type MileageEntry, type Step, type Tool, type Vehicle } from '../db'
 import { lastSwap } from './engines'
 import { withoutLater } from './convert13'
+import { withParts } from './fits'
 import { photoIdsOf, photoPatch } from './photoIds'
+import { fitsPatch } from './fits'
+import { cartFields, usesOf } from './stuff'
 import { dropCounted, putBackRecord, type DoneEntry, type Reminder } from './reminders'
 
 /** Recently deleted (Settings): what was deleted is kept 30 days, so a missed Undo isn't the end of it. */
@@ -135,6 +138,10 @@ export async function restoreDeleted(id: string): Promise<boolean> {
         const { jobId, part, at } = value as { jobId: string; part: JobPart; at: number }
         const j = await db.jobs.get(jobId)
         if (j) await db.jobs.update(jobId, { parts: j.parts.some((x) => x.id === part.id) ? j.parts.map((x) => (x.id === part.id ? part : x)) : [...j.parts.slice(0, at), part, ...j.parts.slice(at)], updatedAt: now() })
+      } else if (table === 'fit') {
+        // The vehicle is back: so is its line on this item, in its old place.
+        const x = value as { id: string; fit: Fit; at: number; listed?: boolean; cart?: { was: Partial<Tool>; left: Partial<Tool> } }, t = await db.tools.get(x.id), fits = t?.fits ?? []
+        if (t && !fits.some((f) => f.vehicleId === x.fit.vehicleId)) await db.tools.update(t.id, { ...fitsPatch([...fits.slice(0, x.at), x.fit, ...fits.slice(x.at)]), ...(x.listed && t.state === 'wishlist' ? { state: 'listed' as const } : {}), /* Its cart too, unless the wishlist changed since. */ ...(x.cart && JSON.stringify(cartFields(t)) === JSON.stringify(cartFields(x.cart.left)) ? { ...cartFields(x.cart.was) } : {}), updatedAt: now() })
       } else if (table === 'picture') {
         const x = value as { table: 'tools' | 'flags'; id: string; photoId: string }
         const owner = await db.table(x.table).get(x.id) as { photoId?: string; photoIds?: string[] } | undefined
@@ -144,9 +151,16 @@ export async function restoreDeleted(id: string): Promise<boolean> {
         const j = await db.jobs.get(jobId)
         if (j && !j.log?.some((e) => e.id === entry.id)) await db.jobs.update(jobId, { log: [...(j.log ?? []), entry], updatedAt: now() })
       } else if (!(await db.table(table).get((value as { id: string }).id))) {
-        await db.table(table).add(table === 'tools' ? withoutLater(value as Tool) : value)
+        await db.table(table).add(table === 'tools' ? withParts(withoutLater(value as Tool)) : value)
         if (table === 'mileage' && (b.kind === 'mileage' || b.kind === 'project')) await syncVehicleMileage((value as MileageEntry).vehicleId)
       }
+    }
+    // A part that isn't owned shows on its vehicle or in a project. With neither here any more, the wishlist keeps it in sight.
+    for (const { table, value } of b.rows) if (table === 'tools') {
+      const t = await db.tools.get((value as Tool).id)
+      if (t?.state !== 'listed' || usesOf(t, await db.jobs.toArray()).some((u) => !u.fixed)) continue
+      const ids = (t.fits ?? []).map((f) => f.vehicleId), gone = await db.bin.filter((o) => o.kind === 'vehicle' && ids.includes((o.rows[0].value as Vehicle).id)).count()
+      if (!gone && !(await db.vehicles.bulkGet(ids)).some(Boolean)) await db.tools.update(t.id, { state: 'wishlist' })
     }
     if (b.links) for (const jobId of b.links.jobIds) { const j = await db.jobs.get(jobId); if (j && !j.vehicleId) await db.jobs.update(jobId, { vehicleId: b.links.vehicleId }) }
     await db.bin.delete(id)

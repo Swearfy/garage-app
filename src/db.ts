@@ -4,9 +4,11 @@ import { plainSource, type Manual, type SpecRow } from './lib/specSheet'
 import type { Reminder } from './lib/reminders'
 import { money, tr, trv, type Currency } from './i18n'
 import { budgetSettings, withoutLater } from './lib/convert13'
+import { withParts } from './lib/fits'
 
 export type DistanceUnit = 'mi' | 'km'
-export type ToolState = 'owned' | 'wishlist'
+/** 'listed' = on a vehicle's parts list only: not owned, and on the wishlist only while a project needs it. Ask `state === 'owned'`, never `=== 'wishlist'`, to tell owned from not owned. */
+export type ToolState = 'owned' | 'wishlist' | 'listed'
 export const wishStatuses = ['Need now', 'Need for garage', 'Nice to have', 'Hire or borrow', 'Keep stocked'] as const
 export type WishStatus = (typeof wishStatuses)[number]
 export type VehicleKind = 'car' | 'van' | 'motorbike' | 'other'
@@ -31,7 +33,14 @@ export interface ShopLink { name: string; url?: string; price?: number }
 /** Mao v10: tools come back; materials (parts, fluids, consumables) get used up. */
 export type StuffKind = 'tool' | 'material'
 
+/** A vehicle this item is for. `qty` is how much one job takes, in the item's unit (unset = one); `use` is what for (unset = Other). */
+export interface Fit { vehicleId: string; qty?: number; use?: string }
+export interface PartNumber { number: string; make?: string }
+
 export interface Category { id: string; name: string; order: number }
+
+/** One vehicle's cart. No qty: nobody said how much it takes. */
+export interface Cart { vehicleId: string; qty?: number }
 
 export interface Tool {
   id: string; name: string; categoryId: string; state: ToolState
@@ -54,7 +63,17 @@ export interface Tool {
   low?: boolean                         // Running low
   /** owned, and wanted again: true = put on the wishlist with Buy again, false = taken off it, unset = low stock decides, as before */
   again?: boolean
-  vehicleId?: string                    // fits this vehicle (optional)
+  /** How much the cart on a parts list asked for, in `unit` (see cartQty in lib/stuff.ts). Gone once it is bought or taken off. */
+  againQty?: number
+  /** The vehicles whose cart asked for it, each with what it takes in all, before what is owned. `againQty` is what they need together. */
+  carts?: Cart[]
+  /** What the carts asked for before this purchase, so "Back to wishlist" gives back the same (see unbuy). */
+  cartsBought?: { buyId: string; was: Partial<Tool> }
+  /** The vehicles whose parts list it is on. Save with fitsPatch, which keeps the first one in `vehicleId` too. */
+  fits?: Fit[]
+  vehicleId?: string                    // the first of `fits`; on a material without `fits` it only says what it is for
+  /** Save with numbersPatch, which keeps the first one in `partNumber` too. */
+  numbers?: PartNumber[]
   partNumber?: string
   high?: boolean                        // High priority on the wishlist. Low is `later`; neither = no priority (see priorityOf)
   later?: boolean                       // "Maybe later" is gone since v13: only false (asked for it) is still written
@@ -300,6 +319,9 @@ db.version(13).stores({}).upgrade(async (tx) => {
   const settings = tx.table<Setting, string>('settings')
   if (await settings.get('monthlyBudget')) { await settings.bulkPut(budgetSettings(await settings.toArray())); await settings.delete('monthlyBudget') }
 })
+
+// 28 Dec: parts list per vehicle. A part's number and vehicle become lists (lib/fits.ts); nothing is taken away.
+db.version(14).stores({}).upgrade((tx) => tx.table('tools').toCollection().modify((t: Tool, ref: { value: Tool }) => { ref.value = withParts(t) }))
 
 // QA R12 #2: remember when a job first went to Doing, wherever the status was changed (picker, board, finish).
 db.jobs.hook('creating', (_k, obj) => { if (obj.status === 'In progress' && !obj.startedAt) obj.startedAt = today() })

@@ -9,14 +9,15 @@ import { ro as roBase } from './ro'
 import { vehicle, vehicleEn } from './parts/vehicle'
 import { project, projectEn } from './parts/project'
 import { stuff, stuffEn } from './parts/stuff'
+import { partsList, partsListEn } from './parts/parts'
 import { wording } from './wording'
 
 // Picture garage: new text lives in parts/ (one file per area, so people don't overwrite each other).
 // Each part is keyed by the English text and holds the Romanian; English plurals go in its …En map.
-const parts = { ...vehicle, ...project, ...stuff }
+const parts = { ...vehicle, ...project, ...stuff, ...partsList }
 type Key = BaseKey | keyof typeof parts
 const same = Object.fromEntries(Object.keys(parts).map((k) => [k, k])) as Record<keyof typeof parts, Entry>
-const en: Record<Key, Entry> = { ...same, ...vehicleEn, ...projectEn, ...stuffEn, ...enBase }
+const en: Record<Key, Entry> = { ...same, ...vehicleEn, ...projectEn, ...stuffEn, ...partsListEn, ...enBase }
 const ro: Record<Key, Entry> = { ...parts, ...roBase }
 
 export type Lang = 'en' | 'ro'

@@ -2,6 +2,7 @@ import { strToU8, strFromU8, zipSync, unzipSync, type Zippable } from 'fflate'
 import type { Table } from 'dexie'
 import { db, today, type BinEntry, type BinRow, type Job, type Setting, type Vehicle } from '../db'
 import { budgetSettings, withoutLater } from './convert13'
+import { withParts } from './fits'
 import { tr } from '../i18n'
 import { mergeCardRows } from './cardFigures'
 import { isRecord, syncVehicleMileage } from './history'
@@ -104,7 +105,7 @@ async function restore(tables: Record<string, Row[]>, unzipped: Record<string, U
         // A folder chosen on a device doesn't travel; older backups still hold a useless copy of it.
         : name === 'bin' ? (rows as unknown as BinEntry[]).map((b) => ({ ...b, rows: (b.rows as (BinRow & { file?: string })[]).map(({ file, ...x }) => (file && unzipped[file] ? { ...x, value: { ...(x.value as object), blob: new Blob([unzipped[file] as Uint8Array<ArrayBuffer>], { type: 'image/jpeg' }) } } : x)) })) as unknown as Row[]
         : name === 'settings' ? budgetSettings((rows as unknown as Setting[]).filter((r) => !DEVICE_ONLY.includes(r.key))) as unknown as Row[]
-        : name === 'tools' ? rows.map((r) => withoutLater(r)) : rows
+        : name === 'tools' ? rows.map((r) => withParts(withoutLater(r))) : rows
       const key = table.schema.primKey.keyPath as string
       const ids = ready.map((r) => (r as Row)[key] as string)
       const old = (await table.bulkGet(ids)).filter((r) => r != null) as Row[]

@@ -1,5 +1,6 @@
 import { db, newId, now, dayOf, type ExtraSpend, type Job, type JobPart, type Tool } from '../db'
 import { keepProject } from './bin'
+import { fitsPatch } from './fits'
 import { settleFlags, unsettleFlags } from './flags'
 import { setWhen, statusOf } from './order'
 import { takeBackFromJob } from './reminders'
@@ -18,7 +19,7 @@ export function unboughtParts(job: Job, tools: Tool[], jobs: Job[], vehicles: Pa
     const t = tools.find((x) => x.id === p.itemId)
     if (p.used !== undefined) return false
     if (t && tracked(t)) return (stock.byPart.get(p.id)?.short ?? 0) >= (p.qty ?? 1)
-    return !p.bought && (!t || t.state === 'wishlist')
+    return !p.bought && t?.state !== 'owned'
   })
 }
 
@@ -35,7 +36,9 @@ export async function keepWanted(job: Job, p: JobPart, was: Tool[], made: string
   const qty = p.qty ?? 1, price = p.price ?? (t && priceOf(t))
   const kind = t ? kindOf(t) : (p as { kind?: string }).kind === 'tool' ? 'tool' : 'material'
   const tool = kind === 'tool'
-  const much = !tool && qty > 1 ? (t?.unit && t.unit !== 'pcs' ? amountPlain(qty, t.unit) : String(qty)) : undefined
+  // On a parts list only: the project was what put it on the wishlist, so now it goes there itself.
+  const listed = t?.state === 'listed'
+  const much = !tool && (qty > 1 || (listed && measured(t))) ? (t?.unit && t.unit !== 'pcs' ? amountPlain(qty, t.unit) : String(qty)) : undefined
   const stock = !!t && tracked(t), counted = tool || !measured(t)
   // A count of its own, or none yet: it can say how many. Words like "Half a can" stay, with the price of all of it.
   const says = counted && (tool || !t?.ownedDetail || wantedCount({ ...t, state: 'wishlist' }) > 0)
@@ -46,11 +49,11 @@ export async function keepWanted(job: Job, p: JobPart, was: Tool[], made: string
     // Counted stock that ran out goes back on the wishlist.
     const ranOut = t.state === 'owned' && tracked(t)
     const more = much && (!t.ownedDetail || (says && wantedCount({ ...t, state: 'wishlist' }) < qty)) ? { ownedDetail: much } : tool && qty > (t.amount ?? 1) ? { amount: qty } : {}
-    if (qty > 1 || ranOut || p.price != null) await db.tools.update(t.id, { ...(ranOut ? { state: 'wishlist' as const } : {}), ...(cost != null ? { price: cost, ...(says && !tool ? { priceEach: true } : {}) } : {}), ...more, updatedAt: now() })
+    if (qty > 1 || ranOut || listed || p.price != null) await db.tools.update(t.id, { ...(ranOut || listed ? { state: 'wishlist' as const } : {}), ...(cost != null ? { price: cost, ...(says && !tool ? { priceEach: true } : {}) } : {}), ...more, updatedAt: now() })
     return p
   }
   const id = newId(); made.push(id)
-  await db.tools.add({ id, name: p.name, categoryId: '', state: 'wishlist', kind, part: (p as { kind?: string }).kind === 'part' || undefined, price: cost, url: p.url, ownedDetail: much, amount: tool && qty > 1 ? qty : undefined, vehicleId: kind === 'tool' ? undefined : job.vehicleId, createdAt: now(), updatedAt: now() })
+  await db.tools.add({ id, name: p.name, categoryId: '', state: 'wishlist', kind, part: (p as { kind?: string }).kind === 'part' || undefined, price: cost, url: p.url, ownedDetail: much, amount: tool && qty > 1 ? qty : undefined, vehicleId: kind === 'tool' ? undefined : job.vehicleId, ...((p as { kind?: string }).kind === 'part' && job.vehicleId ? fitsPatch([{ vehicleId: job.vehicleId }]) : {}), createdAt: now(), updatedAt: now() })
   return { ...p, itemId: id }
 }
 

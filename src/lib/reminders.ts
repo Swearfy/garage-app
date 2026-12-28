@@ -5,6 +5,7 @@ import { locale } from '../i18n'
 import { tr } from '../i18n'
 import { fixFlags } from './flags'
 import { kindOf, tracked } from './stuff'
+import { fitsShown } from './fits'
 
 /** service = miles/months, whichever first. mot/tax/insurance = a fixed date. */
 export type ReminderKind = 'service' | 'mot' | 'tax' | 'insurance' | 'other' | 'mileage'
@@ -400,7 +401,7 @@ const mentions = (text: string, forms: string[]) => forms.some((w) => new RegExp
 export function stockFor(r: Reminder, tools: Tool[]) {
   const want = wordsIn(plain(r.title))
   if (!isService(r)) return []
-  return tools.filter((t) => t.state === 'owned' && kindOf(t) === 'material' && tracked(t) && t.amount! > 0 && (!t.vehicleId || t.vehicleId === r.vehicleId)
+  return tools.filter((t) => t.state === 'owned' && kindOf(t) === 'material' && tracked(t) && t.amount! > 0 && (!t.vehicleId || fitsShown(t).some((f) => f.vehicleId === r.vehicleId))
     && wordsIn(plain(t.name)).some((w) => want.includes(w)))
     .sort((a, b) => Number(!a.vehicleId) - Number(!b.vehicleId) || Number(!/^m?l$/i.test(a.unit ?? '')) - Number(!/^m?l$/i.test(b.unit ?? ''))).slice(0, 3)
 }

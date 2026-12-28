@@ -18,10 +18,11 @@ import { buyMany, deleteItems, deleteLines, setLocation, setPlanned } from '../l
 import { oneCategories, placeCounts, usePlaces } from '../lib/kitManage'
 import { filterCount, inPlaces, NONE, noFilter, samePlace, toggled, type KitFilter, type Only } from '../lib/kitFilter'
 import { projectsInOrder } from '../lib/order'
+import { numberWords } from '../lib/fits'
 import { matches, parseQuery } from '../lib/search'
-import { amountText, buyLines, countName, finished, isMeasure, kindOf, lineTotal, linesToGo, moreText, onHand, parseAmount, priceOf, priorityOf, ranOut, starLine, stockPlan, typeOf, type ItemType, type ShopLine } from '../lib/stuff'
+import { amountText, askedFor, buyLines, cartQty, countName, finished, isMeasure, kindOf, lineTotal, linesToGo, moreText, onHand, parseAmount, priceOf, priorityOf, ranOut, starLine, stockPlan, typeOf, type ItemType, type ShopLine } from '../lib/stuff'
 import { typedMoney } from '../lib/typedMoney'
-import { currency, currencySign, fmtDate, moneyOf, tr, trv } from '../i18n'
+import { currency, currencySign, fmtDate, moneyOf, num, tr, trv } from '../i18n'
 
 /**
  * Inventory (PAGE-RULES 6, L1 to L4, L9, L11, L12): Owned and the Wishlist, with the same search, filter, sort and select.
@@ -100,6 +101,8 @@ function Lists() {
   const wishSort = useSort<WishSort, 'project' | 'cat' | 'none'>('stuff.wish', 'priority', 'project')
   const [sheet, setSheet] = useState<null | 'filter' | 'sort' | 'cats' | 'places' | 'where'>(null)
   const [pricing, setPricing] = useState<ShopLine>()
+  /** The screen width at which the two tabs didn't fit beside the word Add. */
+  const [noRoom, setNoRoom] = useState(0)
   const [picked, setPicked] = useState<Set<string> | null>(null)
   useBackCloses(!!picked, () => setPicked(null))
   const data = useLiveQuery(async () => ({
@@ -137,7 +140,7 @@ function Lists() {
   const typeFor = (l: ShopLine): ItemType => (l.item ? typeOf(l.item) : (jobs.flatMap((j) => j.parts).find((x) => x.id === l.partId) as { kind?: ItemType } | undefined)?.kind ?? 'material')
 
   const query = parseQuery(q)
-  const found = (t: Tool | undefined, name: string, more: string[] = []) => !query.words.length || matches(query, name, catName(t), t?.where, t?.notes, t?.partNumber, t?.ownedDetail, t?.lentTo?.name, ...more)
+  const found = (t: Tool | undefined, name: string, more: string[] = []) => !query.words.length || matches(query, name, catName(t), t?.where, t?.notes, numberWords(t), t?.ownedDetail, t?.lentTo?.name, ...more)
   const inCats = (t?: Tool) => !filter.cats.length || filter.cats.some((c) => (c === NONE ? !known.has(t?.categoryId ?? '') : categories.find((x) => x.id === c)?.ids.includes(t?.categoryId ?? '')))
   const has: Record<Only, (t?: Tool, l?: ShopLine) => boolean> = { lent: (t) => !!t?.lentTo, low: (t) => !!t && (!!t.low || ranOut(t)), details: (t) => !!t?.needsDetails, price: (_, l) => !!l && lineTotal(l) == null }
   const inOnly = (t?: Tool, l?: ShopLine) => !filter.only.length || filter.only.some((o) => has[o](t, l))
@@ -223,8 +226,8 @@ function Lists() {
           <div className="flex"><SearchBox value={q} onChange={(x) => change({ q: x })} /></div>
         </> : <>
           <div className="flex items-start gap-2 pt-[calc(8px+env(safe-area-inset-top))] mb-3">
-            <div className="flex-1 min-w-0 [&_.page-tabs]:!p-0 [&_.page-tabs]:!m-0 [&_.page-tabs]:!border-0 [&_.page-tab]:!text-[20px] [&_.page-tab]:!min-h-11 max-[359px]:[&_.page-tab]:!text-[17px]"><StuffTabs value={tab} onChange={setTab} owned={owned.length} wished={lines.length} sum={withSum} /></div>
-            <AddButton label={tr('Add')} onClick={() => nav(`/stuff?add=${tab}`)}>{!tight && tr('Add')}</AddButton>
+            <div className="flex-1 min-w-0 [&_.page-tabs]:!p-0 [&_.page-tabs]:!m-0 [&_.page-tabs]:!border-0 [&_.page-tab]:!text-[20px] [&_.page-tab]:!min-h-11 max-[359px]:[&_.page-tab]:!text-[17px]"><StuffTabs value={tab} onChange={setTab} owned={owned.length} wished={lines.length} sum={withSum} onNoRoom={() => setNoRoom(innerWidth)} /></div>
+            <AddButton label={tr('Add')} onClick={() => nav(`/stuff?add=${tab}`)}>{!tight && noRoom !== innerWidth && tr('Add')}</AddButton>
           </div>
           <ListBar q={q} onSearch={(x) => change({ q: x })} filters={filterCount(filter)} onFilter={() => setSheet('filter')} sort={(tab === 'got' ? ownedSorts : wishSorts).find((s) => s.value === (tab === 'got' ? ownedSort.by : wishSort.by))!.label} onSort={() => setSheet('sort')} onSelect={allCount ? () => setPicked(new Set()) : undefined} />
           <FilterChips chips={chips} onClear={clear} left={tr('{a} of {n}', { a: shownCount, n: allCount })} />
@@ -245,7 +248,7 @@ function Lists() {
                   : price == null && alert ? undefined : price == null && amountOf(t).length > 12 ? undefined : <span className="max-w-[45%] text-end text-[0.94rem] leading-snug tabular text-muted">{price != null ? gbp(price) : amountOf(t)}</span>} chevron />
             })}</GroupBox>)
           : wish.length === 0 ? empty(tr('Nothing to buy. Things projects need show here too.'))
-            : wishGroups.map((g) => <GroupBox key={g.key} title={g.title} right={g.right} to={picked ? undefined : g.to}>{g.rows.map((l) => <WishRow key={l.key} l={l} category={catOf(l.item)} projects={forWhat.get(l.key)!} byProject={wishSort.group === 'project'} byCat={wishSort.group === 'cat'} needed={l.item && stock.short.get(l.item.id)?.amount} buy={bought.buy} onPrice={setPricing} {...rowProps(l.key)} />)}</GroupBox>)}
+            : wishGroups.map((g) => <GroupBox key={g.key} title={g.title} right={g.right} to={picked ? undefined : g.to}>{g.rows.map((l) => <WishRow key={l.key} l={l} category={catOf(l.item)} projects={forWhat.get(l.key)!} byProject={wishSort.group === 'project'} byCat={wishSort.group === 'cat'} needed={l.item && (cartQty(l.item) ? Math.max(askedFor(l.item, data.jobs, data.vehicles), stock.short.get(l.item.id)?.amount ?? 0) : stock.short.get(l.item.id)?.amount)} buy={bought.buy} onPrice={setPricing} {...rowProps(l.key)} />)}</GroupBox>)}
         </div>
       </NoteBody>
 
@@ -255,7 +258,7 @@ function Lists() {
           <DeleteButton disabled={!chosen.length} wide onClick={() => void act(tr('{n} items deleted', { n: chosen.length }), deleteItems(chosenItems))}>{chosen.length ? tr('Delete {n}', { n: chosen.length }) : tr('Delete')}</DeleteButton>
         </> : <>
           <button type="button" data-savebar disabled={!chosen.length} className="btn btn-primary flex-1 !px-3 !rounded-[10px] disabled:opacity-45" onClick={() => void act(tr('{n} items bought', { n: chosen.length }), buyMany(chosenLines))}>{!chosen.length ? tr('Bought') : [tr('Bought {n}', { n: chosen.length }), sum(chosenLines)].filter(Boolean).join(', ')}</button>
-          <DeleteButton disabled={!chosen.length} onClick={() => void act(tr('{n} items deleted', { n: chosen.length }), deleteLines(chosenLines))}>{tr('Delete')}</DeleteButton>
+          <DeleteButton disabled={!chosen.length} onClick={() => void act(chosenLines.every((l) => l.item?.fits?.length && l.item.state !== 'owned') ? tr('Off your wishlist, still in Parts') : tr('{n} items deleted', { n: chosen.length }), deleteLines(chosenLines))}>{tr('Delete')}</DeleteButton>
         </>}
       </Actions>}
 
@@ -328,12 +331,12 @@ function Row({ id, to, item, category, name, sub, alert, lead, end, chevron, roo
 }
 
 /** Owned and Wishlist. Words and prices are longer in some languages: the total only shows when all of it fits. */
-function StuffTabs({ value, onChange, owned, wished, sum }: { value: Tab; onChange: (t: Tab) => void; owned: number; wished: number; sum: string }) {
+function StuffTabs({ value, onChange, owned, wished, sum, onNoRoom }: { value: Tab; onChange: (t: Tab) => void; owned: number; wished: number; sum: string; /** still cut without the total: + Add gives up its word */ onNoRoom: () => void }) {
   const box = useRef<HTMLDivElement>(null), room = `${sum} ${innerWidth}`, [cut, setCut] = useState('')
   useLayoutEffect(() => {
-    const measure = () => { const el = box.current?.firstElementChild; if (sum && el && el.scrollWidth > el.clientWidth) setCut(room) }
+    const measure = () => { const el = box.current?.firstElementChild; if (el && el.scrollWidth > el.clientWidth) { if (sum && cut !== room) setCut(room); else onNoRoom() } }
     measure(); void document.fonts?.ready.then(measure)
-  }, [sum, room])
+  })
   return <div ref={box}><PageTabs<Tab> label={tr('My stuff')} value={value} onChange={onChange} tabs={[
     { value: 'got', label: tr('Got'), count: owned }, { value: 'buy', label: tr('To buy'), count: cut === room ? wished : sum || wished }]} /></div>
 }
@@ -348,7 +351,7 @@ function WishRow({ l, category, projects, byProject, byCat, needed, buy, onPrice
   // Pieces you have none of are counted in front of the name, as everywhere.
   const pcs = l.short != null && !(t && onHand(t)) && (!t?.unit || t.unit === 'pcs') ? needed ?? l.short : undefined
   // "more" only when you have some. "8 x studs" doesn't need "8" again underneath.
-  const much = word || (l.short != null && t ? moreText(needed ?? l.short, t, onHand(t) > 0 ? undefined : pcs ? '' : amountText(needed ?? l.short, t.unit)).replace(/^, /, '') : t?.state === 'wishlist' && kindOf(t) === 'material' && l.qty === 1 ? (wants ? amountText(wants, t.unit) : own) : '')
+  const much = word || (l.short != null && t ? moreText(needed ?? l.short, t, onHand(t) > 0 ? undefined : pcs ? '' : amountText(needed ?? l.short, t.unit)).replace(/^, /, '') : t && t.state !== 'owned' && kindOf(t) === 'material' && l.qty === 1 ? (wants ? amountText(wants, t.unit) : own) : '')
   const sub = [!byCat && trv(category?.name), much, projects.length > 1 ? tr('{n} projects', { n: projects.length }) : !byProject && projects[0]?.title].filter(Boolean).join(', ')
   async function star() { const undo = await starLine(l, !starred); showToast(starred ? tr('Star removed') : tr('Starred'), undo) }
   const price = <span className={`shrink-0 tabular text-[0.94rem] ${total == null ? pick.selecting ? 'text-muted' : 'text-primary' : ''}`}>{total == null ? pick.selecting ? tr('No price') : tr('Add price') : gbp(total)}</span>
@@ -372,7 +375,7 @@ const DeleteButton = ({ children, onClick, disabled, wide }: { children: ReactNo
 )
 
 /** The planned price of a line on the Wishlist, always for one. */
-function PriceSheet({ line, onClose }: { line?: ShopLine; onClose: () => void }) {
+export function PriceSheet({ line, onClose }: { line?: ShopLine; onClose: () => void }) {
   const [text, setText] = useState('')
   // What a shortage costs is a sum already: the box holds the price of one, or of one pack.
   const short = line?.item && line.short, tool = !!line?.item && kindOf(line.item) === 'tool', count = !line ? 1 : short == null ? line.qty : line.item!.packSize ? Math.ceil(short / line.item!.packSize) : line.item!.priceEach || tool ? short : 1
@@ -386,7 +389,7 @@ function PriceSheet({ line, onClose }: { line?: ShopLine; onClose: () => void })
   return (
     <Sheet open={!!line} title={line?.name ?? ''} onClose={onClose}>
       <form onSubmit={(e) => void save(e)} className="flex flex-col gap-4">
-        <FormField label={count > 1 ? `${tr('Price each')}, ${currencySign()}` : tr('Planned price ({c})', { c: currencySign() })} hint={count > 1 && Number(text) ? `${count} x ${gbp(Number(text))} = ${gbp(count * Number(text))}` : undefined}><input autoFocus className="box tabular" inputMode="decimal" value={text} onChange={(e) => setText(typedMoney(e.target.value))} /></FormField>
+        <FormField label={count > 1 ? `${tr('Price each')}, ${currencySign()}` : tr('Planned price ({c})', { c: currencySign() })} hint={count > 1 && Number(text) ? `${num(count)} x ${gbp(Number(text))} = ${gbp(count * Number(text))}` : undefined}><input autoFocus className="box tabular" inputMode="decimal" value={text} onChange={(e) => setText(typedMoney(e.target.value))} /></FormField>
         <SaveButton />
       </form>
     </Sheet>

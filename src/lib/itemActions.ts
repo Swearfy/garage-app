@@ -1,7 +1,8 @@
 import { db, newId, now, type JobPart, type Tool } from '../db'
 import { keepDeleted, needsOf, refunded } from './bin'
+import { cartsAfter } from './parts'
 import { photoIdsOf, photoPatch } from './photoIds'
-import { finished, keepCost, keeper, kindOf, lastPurchase, linkOf, moveItem, perUnit, releaseLines, setUses, staysAfterReturn, tickLine, typeOf, type ShopLine, type Undo } from './stuff'
+import { finished, keepCost, keeper, kindOf, lastPurchase, linkOf, moveItem, offWishlist, perUnit, releaseLines, setUses, staysAfterReturn, tickLine, typeOf, usesOf, type ShopLine, type Undo } from './stuff'
 
 /*
  * What a page can do with items as a whole. Each gives back its Undo.
@@ -21,11 +22,23 @@ export async function unbuy(item: Tool): Promise<{ undo: Undo; stays: number }> 
   const undo = await keeper()
   const t = (await db.tools.get(item.id)) ?? item, p = await lastPurchase(t), stays = p ? staysAfterReturn(t, p) : 0
   await p?.take(true)
+  if (p && t.cartsBought?.buyId === p.id) {
+    // Vehicles' carts asked for it: exactly what they asked for comes back, at what was paid. Projects ask for theirs themselves.
+    const { amount, ...was } = t.cartsBought.was, vehicles = await db.vehicles.toArray(), owned = was.state === 'owned'
+    await releaseLines(t)
+    const price = !p.amount || t.packSize ? {} : perUnit(t) ? { price: Number((p.amount / (p.qty || 1)).toFixed(2)), priceEach: true } : { price: p.amount }
+    const back: Tool = { ...(await db.tools.get(t.id))!, ...price, ...(stays && !owned ? { again: true, againQty: was.againQty, carts: was.carts } : was), state: owned || stays ? 'owned' : was.state!, amount: owned || stays ? stays : amount, low: false, cartsBought: undefined, needsDetails: undefined, updatedAt: now() }
+    // A vehicle it no longer fits doesn't ask any more.
+    await db.tools.put(back.carts!.every((c) => back.fits?.some((f) => f.vehicleId === c.vehicleId)) ? back : { ...back, ...cartsAfter(back, back.fits, vehicles) })
+    return { undo, stays }
+  }
   if (stays) await db.tools.update(t.id, { amount: stays, low: false, updatedAt: now() })
   else {
     // The wishlist price of a counted thing is for one; older stock has it for the whole purchase.
     if (t.price != null && !t.priceEach && p?.qty && p.qty > 1 && perUnit(t)) await db.tools.update(t.id, { price: Number((t.price / p.qty).toFixed(2)), priceEach: true })
     await releaseLines(t); await moveItem((await db.tools.get(t.id))!, 'wishlist')
+    // A part an open project needs again: the project keeps it on the wishlist, as before it was bought.
+    if (t.fits?.length && usesOf(t, await db.jobs.toArray()).some((u) => !u.fixed)) await offWishlist((await db.tools.get(t.id))!)
   }
   return { undo, stays }
 }
@@ -61,9 +74,10 @@ export async function deleteLines(lines: ShopLine[]): Promise<Undo> {
   for (const l of lines) {
     const t = l.item && (await db.tools.get(l.item.id))
     if (t?.state === 'owned') {
-      await db.tools.update(t.id, { again: false, updatedAt: now() })
-      if (l.short != null) await setUses(t, [])
-    } else if (t) await deleteItem(t)
+      await offWishlist(t)
+      if (l.short != null && l.job) await setUses(t, [])
+    } else if (t && (await offWishlist(t))) await setUses(t, [])
+    else if (t) await deleteItem(t)
     else if (l.job) {
       const j = await db.jobs.get(l.job.id)
       if (j) await db.jobs.update(j.id, { parts: j.parts.filter((p) => p.id !== l.partId), updatedAt: now() })
@@ -110,9 +124,10 @@ export async function setPlanned(l: ShopLine, each: number | undefined): Promise
   const undo = await keeper(), ts = now()
   const mine = (p: JobPart) => !p.bought && (l.item ? p.itemId === l.item.id : p.id === l.partId)
   if (l.item) await db.tools.update(l.item.id, { price: each, ...(l.item.deal ? { deal: undefined, url: linkOf(l.item) } : {}), updatedAt: ts })
-  // Counted stock you own has its price on the item; a tool's line keeps its own.
-  if (l.item?.state !== 'owned' || kindOf(l.item) === 'tool') for (const j of await db.jobs.filter((x) => !finished(x) && x.parts.some(mine)).toArray())
-    await db.jobs.update(j.id, { parts: j.parts.map((p) => (mine(p) ? { ...p, price: each } : p)), updatedAt: ts })
+  // Counted stock you own has its price on the item, so a project's line follows it; a tool's line keeps its own.
+  const follows = l.item?.state === 'owned' && kindOf(l.item) !== 'tool'
+  for (const j of await db.jobs.filter((x) => !finished(x) && x.parts.some(mine)).toArray())
+    await db.jobs.update(j.id, { parts: j.parts.map((p) => (mine(p) ? { ...p, price: follows ? undefined : each } : p)), updatedAt: ts })
   return undo
 }
 

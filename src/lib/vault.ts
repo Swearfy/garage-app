@@ -11,6 +11,8 @@ import { engineLines } from './engines'
 import { withEngineNumber } from './engineSwaps'
 import { photoIdsOf } from './photoIds'
 import { amountPlain, kindOf, tracked, typeOf } from './stuff'
+import { fitOn, fitsShown, numbersOf } from './fits'
+import { needText, partsOf } from './parts'
 
 /**
  * Mark (P1.14a–b): the Obsidian-style vault (07-markdown-vault.md).
@@ -26,7 +28,7 @@ export type VaultFiles = Map<string, string | Blob>
 /** The notes are in the app's language. Front matter keys and values stay English, so they can be read back. */
 const L = (en: string, ro: string) => (lang === 'ro' ? ro : en)
 /** Headings that are read back, in every language and wording they were ever written in. */
-const HEADS = { steps: ['Steps', 'Pași'], items: ['Items', 'Articole', 'Parts and fluids'], notes: ['My notes', 'Notițele mele'] }
+const HEADS = { steps: ['Steps', 'Pași'], items: ['Items', 'Articole', 'Parts and fluids'], parts: ['Parts', 'Piese'], numbers: ['Part numbers', 'Coduri de piesă'], fits: ['Fits', 'Se potrivește la'], notes: ['My notes', 'Notițele mele'] }
 const notesHead = () => L(HEADS.notes[0], HEADS.notes[1])
 const NOTES_AT = new RegExp(`\\n## (?:${HEADS.notes.join('|')})\\n`)
 /** Which step and item each checkbox line of a project note is, in the order they are written. */
@@ -97,11 +99,11 @@ export async function buildVault(ids: Ids = new Map(), named: Map<string, string
     }
   }
 
-  for (const v of vehicles) files.set(at('vehicle', 'Vehicles', v.id, vName), vehicleNote(v, vName.get(v.id)!, projects, jobs, pName, jName, photoFile, reminders.filter((r) => r.vehicleId === v.id), flags.filter((f) => f.vehicleId === v.id)))
+  for (const v of vehicles) files.set(at('vehicle', 'Vehicles', v.id, vName), vehicleNote(v, vName.get(v.id)!, projects, jobs, pName, jName, photoFile, reminders.filter((r) => r.vehicleId === v.id), flags.filter((f) => f.vehicleId === v.id), partsTable(v, tools, jobs, vehicles, tName)))
   for (const p of projects) files.set(at('project', 'Projects', p.id, pName), projectNote(p, pName.get(p.id)!, jobs, vName, jName, tName))
   for (const j of jobs) files.set(at('job', 'Jobs', j.id, jName), jobNote(j, vName, pName, tName, photos.filter((p) => p.jobId === j.id), photoFile, vehicles.find((v) => v.id === j.vehicleId), new Set(tools.filter(tracked).map((t) => t.id))))
   for (const j of jobs) ids.set(at('job', 'Jobs', j.id, jName), { steps: orderedSteps(j).map((x) => x.id), parts: j.parts.map((x) => x.id) })
-  for (const t of tools) files.set(at('tool', 'Tools', t.id, tName), toolNote(t, tName.get(t.id)!, cat(t.categoryId), vehicleCurrency(vehicles.find((v) => v.id === t.vehicleId))))
+  for (const t of tools) files.set(at('tool', 'Tools', t.id, tName), toolNote(t, tName.get(t.id)!, cat(t.categoryId), vehicleCurrency(vehicles.find((v) => v.id === t.vehicleId)), vehicles, vName))
 
   // Mao: manuals to attachments/, and each vehicle's torque and fluids sheet as its own note.
   for (const [k, v] of await sheetVaultFiles(vName)) files.set(k, v)
@@ -118,7 +120,7 @@ export async function buildVault(ids: Ids = new Map(), named: Map<string, string
   return files
 }
 
-function vehicleNote(v: Vehicle, n: string, projects: Project[], jobs: Job[], pName: Map<string, string>, jName: Map<string, string>, photoFile: Map<string, string>, reminders: Reminder[], flags: Flag[]) {
+function vehicleNote(v: Vehicle, n: string, projects: Project[], jobs: Job[], pName: Map<string, string>, jName: Map<string, string>, photoFile: Map<string, string>, reminders: Reminder[], flags: Flag[], parts: string) {
   const specs = quickLookKeys.map(([k, label]) => {
     const f = v.specs?.[k]
     return f?.value ? `- **${label}:** ${f.value}${f.confirmed ? '' : ' ❓'}${f.source ? ` (${/^https?:/.test(f.source) ? `[${L('source', 'sursă')}](${f.source})` : f.source.replace(/\n/g, ' ')})` : ''}${f.url ? ` ([web](${f.url}))` : ''}` : null
@@ -140,6 +142,7 @@ function vehicleNote(v: Vehicle, n: string, projects: Project[], jobs: Job[], pN
     flags.length ? `## ${L('Issues', 'Probleme')}\n${flags.map((f) => `- [${f.sortedAt ? 'x' : ' '}] ${f.text}${photoIdsOf(f).filter((x) => photoFile.has(x)).map((x) => ` ![[${photoFile.get(x)}]]`).join('')}`).join('\n')}` : '',
     v.engines?.length ? `## ${L('Engines', 'Motoare')}\n${engineLines(v).map((e) => `- ${[e.out ? L(`out ${e.out}`, `scos ${e.out}`) : L('now', 'acum'), e.number, e.miles != null && `${e.miles.toLocaleString(locale())} ${v.unit === 'km' ? 'km' : L('miles', 'mile')}`].filter(Boolean).join(', ')}`).join('\n')}` : '',
     specs.length ? `## ${L('Specifications', 'Specificații')}\n${specs.join('\n')}` : '',
+    parts && `## ${L(HEADS.parts[0], HEADS.parts[1])}\n${parts}`,
     myProjects.length ? `## ${L('Project groups', 'Grupuri de proiecte')}\n${myProjects.map((p) => `- [[${pName.get(p.id)}]] (${trv(p.status)})`).join('\n')}` : '',
     reminders.length ? `## ${L('Reminders', 'Mementouri')}\n${reminders.map(reminder).join('\n')}` : '',
     looseJobs.length ? `## ${L('Projects', 'Proiecte')}\n${looseJobs.map((j) => `- [[${jName.get(j.id)}]] (${trv(j.status)})`).join('\n')}` : '',
@@ -212,12 +215,21 @@ function jobNote(j: Job, vName: Map<string, string>, pName: Map<string, string>,
   ].filter(Boolean).join('\n\n') + '\n'
 }
 
-function toolNote(t: Tool, n: string, category: string | undefined, cur: Currency) {
+/** The parts list as a table. Only written, never read back. */
+function partsTable(v: Vehicle, tools: Tool[], jobs: Job[], vehicles: Vehicle[], tName: Map<string, string>) {
+  const cell = (s: string) => s.replace(/\|/g, '\\|').replace(/\n/g, ' ')
+  const rows = partsOf(v, { tools, jobs, vehicles }).flatMap((g) => g.rows.map((r) => `| ${[g.key && g.title, `[[${tName.get(r.item.id)}]]`, needText(r.item, r.fit, v), numbersOf(r.item).map((x) => x.number).join(', '), r.text].map((x) => cell(x || '')).join(' | ')} |`))
+  return rows.length ? [`| ${[tr('For what'), tr('Name'), tr('Quantity'), tr('Part numbers'), L('Status', 'Stare')].join(' | ')} |`, '| --- | --- | --- | --- | --- |', ...rows].join('\n') : ''
+}
+
+function toolNote(t: Tool, n: string, category: string | undefined, cur: Currency, vehicles: Vehicle[], vName: Map<string, string>) {
+  const numbers = numbersOf(t).map((x) => `- ${[x.number, x.make].filter(Boolean).join(', ')}`)
+  const fits = fitsShown(t).flatMap((f) => { const v = vehicles.find((x) => x.id === f.vehicleId); return v ? [`- ${[`[[${vName.get(v.id)}]]`, fitOn(t, v.id) && needText(t, f, v), f.use].filter(Boolean).join(', ')}`] : [] })
   const type = typeOf(t)
   const quantity = kindOf(t) !== 'tool' && t.amount != null ? amountPlain(t.amount, t.unit) : kindOf(t) !== 'tool' ? t.ownedDetail : undefined
   const price = t.paid ?? t.price
   const facts = [
-    [L('Status', 'Stare'), t.state === 'owned' ? L('Owned', 'Deținut') : L('Wishlist', 'Wishlist')],
+    [L('Status', 'Stare'), t.state === 'owned' ? L('Owned', 'Deținut') : t.state === 'listed' ? tr('Not owned') : L('Wishlist', 'Wishlist')],
     [L('Type', 'Tip'), type === 'tool' ? L('Tool', 'Sculă') : type === 'part' ? L('Part', 'Piesă') : L('Material', 'Material')],
     [L('Location', 'Loc'), t.where], [L('Quantity', 'Cantitate'), quantity], [L('Brand or model', 'Marcă sau model'), kindOf(t) === 'tool' ? t.ownedDetail : undefined],
     [L('Low stock', 'Stoc redus'), t.low ? L('yes', 'da') : undefined],
@@ -232,6 +244,8 @@ function toolNote(t: Tool, n: string, category: string | undefined, cur: Currenc
       upgrade: t.upgrade?.name, upgradeUrl: t.upgrade?.url, aliases: n !== t.name ? [t.name] : undefined, tags: ['tool'] }),
     `# ${t.name}`,
     facts.join('\n'),
+    numbers.length ? `## ${L(HEADS.numbers[0], HEADS.numbers[1])}\n${numbers.join('\n')}` : '',
+    fits.length ? `## ${L(HEADS.fits[0], HEADS.fits[1])}\n${fits.join('\n')}` : '',
     `## ${notesHead()}\n${t.notes ?? ''}`,
   ].filter(Boolean).join('\n\n') + '\n'
 }
@@ -622,9 +636,12 @@ async function tidyProps(h: FileSystemDirectoryHandle, path: string, base: Base)
   const theirs = head.exec(text)![1]
   // Obsidian may write a list over several lines: those belong to the key above them.
   const blocks = theirs.split(/\n(?=[\w-]+:)/).map((b) => { const k = b.split(':')[0]; return kept.has(k) || k === 'tags' || !lines.has(k) ? b : lines.get(k)! })
-  const out = text.replace(head, () => `---\n${blocks.join('\n')}\n---`)
+  let out = text.replace(head, () => `---\n${blocks.join('\n')}\n---`)
+  for (const titles of WRITTEN_ONLY) { const mine = section(out, titles), ours = section(was.text, titles); if (mine != null && ours != null && mine !== ours) out = out.replace(mine, () => ours) }
   if (out !== text) await writeFile(h, path, out)
 }
+/** Sections that are only written: a change in them isn't read, and says so. */
+const WRITTEN_ONLY = [HEADS.parts, HEADS.numbers, HEADS.fits]
 /** What Read my edits takes from the top of a note, besides ticks and My notes. */
 const READ_BACK: Record<string, string[]> = {
   job: ['status'], tool: ['state', 'wishStatus', 'ownedDetail', 'price', 'paid'], project: ['status'],
@@ -688,7 +705,8 @@ async function applyEdits(id: string, type: string, props: Props, body: string, 
       return { ...p, bought, boughtAt: bought ? today() : undefined, price: p.price == null ? undefined : Number((bought ? p.price * n : p.price / n).toFixed(2)) }
     })
   } else if (type === 'tool') {
-    field('state', oneOf(['owned', 'wishlist']))
+    // "Not owned" only means something on a parts list.
+    field('state', oneOf((now as unknown as Tool).fits?.length ? ['owned', 'wishlist', 'listed'] : ['owned', 'wishlist']))
     if (patch.state === undefined) delete patch.state
     field('wishStatus', str); field('ownedDetail', str); field('price', num); field('paid', num)
   } else if (type === 'project') {
@@ -699,6 +717,7 @@ async function applyEdits(id: string, type: string, props: Props, body: string, 
     if ('engineNumber' in patch) Object.assign(patch, withEngineNumber(now as unknown as Vehicle, patch.engineNumber as string | undefined))
   }
   for (const k of Object.keys({ ...before.props, ...props })) if (!known.has(k) && k !== 'tags' && JSON.stringify(props[k]) !== JSON.stringify(before.props[k])) left.push(propWord(k))
+  for (const titles of WRITTEN_ONLY) if ((section(body, titles) ?? '').trim() !== (section(before.body, titles) ?? '').trim()) left.push(L(titles[0], titles[1]).toLowerCase())
   if (!Object.keys(patch).length) return
   await table.update(id, { ...patch, updatedAt: new Date().toISOString() } as never)
   return async () => { await table.update(id, Object.fromEntries([...Object.keys(patch), 'updatedAt'].map((k) => [k, now[k]])) as never) }

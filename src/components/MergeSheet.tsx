@@ -47,7 +47,7 @@ export function MergeSheet({ item, tools, jobs, jobLabel, open, onClose, onMerge
           const sub = t.state === 'owned' ? [howMuch(t), t.where].filter(Boolean).join(', ') : priceOf(t) != null ? gbp(priceOf(t)!) : ''
           return <li key={t.id}><button type="button" className="note-row note-line" onClick={() => setInto(t)}>
             <span className="flex-1 min-w-0 py-1"><span className="block font-semibold leading-snug break-words">{t.name}</span>{sub && <span className="block text-sm text-muted">{sub}</span>}</span>
-            {t.state === 'owned' ? <span className="flex items-center gap-1.5 text-sm font-semibold text-success"><Icon name="check" size={18} />{tr('Got')}</span> : <span className="flex items-center gap-1.5 text-sm font-semibold text-primary"><Icon name="cart" size={18} />{tr('To buy')}</span>}
+            {t.state === 'owned' ? <span className="flex items-center gap-1.5 text-sm font-semibold text-success"><Icon name="check" size={18} />{tr('Got')}</span> : t.state === 'listed' ? <span className="text-sm font-semibold text-muted">{tr('Not owned')}</span> : <span className="flex items-center gap-1.5 text-sm font-semibold text-primary"><Icon name="cart" size={18} />{tr('To buy')}</span>}
           </button></li>
         })}</ul>
       </>}

@@ -14,6 +14,7 @@ import { fixedTitle } from '../lib/history'
 import { loadDue } from '../lib/reminders'
 import { sheetRows } from '../lib/cardFigures'
 import { num, shortDayFmt, tr, trv } from '../i18n'
+import { numberWords } from '../lib/fits'
 
 type Hit = { key: string; title: string; sub?: string; value?: string; to?: string; onClick?: () => void }
 /** A figure asked for by name, shown straight away. `family` stops "oil" showing both the type and the amount. */
@@ -71,8 +72,10 @@ export function SearchPage() {
     answers = found.filter((a) => !(a.family === 'oil' && a.label !== tr('Oil type') && typed.has(a.vehicle.id))).slice(0, 8)
 
     const open = data.jobs.filter((j) => j.status !== 'Done' && j.status !== 'Dropped' && j.status !== 'Sent to a shop')
-    const owned = data.tools.filter((t) => t.state === 'owned' && m(t.name, t.notes, t.ownedDetail, t.where, t.partNumber, t.lentTo?.name))
-    const lines = buyLines(data.tools, data.jobs, data.vehicles).filter((l) => m(l.name, l.item?.notes, l.item?.partNumber, l.job?.title))
+    const owned = data.tools.filter((t) => t.state === 'owned' && m(t.name, t.notes, t.ownedDetail, t.where, numberWords(t), t.lentTo?.name))
+    const lines = buyLines(data.tools, data.jobs, data.vehicles).filter((l) => m(l.name, l.item?.notes, numberWords(l.item), l.job?.title))
+    // On a vehicle's parts list only.
+    const wanted = new Set(buyLines(data.tools, data.jobs, data.vehicles).map((l) => l.item?.id)), listed = data.tools.filter((t) => t.state === 'listed' && !wanted.has(t.id) && m(t.name, t.notes, numberWords(t)))
     const history = [
       ...data.jobs.filter((j) => (j.status === 'Done' || j.status === 'Sent to a shop') && m(j.title, j.notes, j.doneBy, vName(j.vehicleId), ...j.steps.map((x) => x.text)))
         .map((j) => ({ key: j.id, at: j.doneAt ?? dayOf(j.updatedAt), title: j.title, vid: j.vehicleId, reading: undefined as number | undefined, to: `/jobs/${j.id}` })),
@@ -100,6 +103,7 @@ export function SearchPage() {
       }) },
       { name: tr('My stuff'), hits: owned.map((t) => ({ key: t.id, to: `/stuff?item=${t.id}`, title: t.name, sub: t.lentTo ? tr('{name} has it', { name: t.lentTo.name }) : t.where,
         value: kindOf(t) !== 'material' ? undefined : t.low ? tr('Low') : t.amount != null && t.trackAmount !== false ? amountText(t.amount, t.unit) : t.ownedDetail })) },
+      { name: tr('Parts'), hits: listed.map((t) => ({ key: t.id, to: `/stuff?item=${t.id}`, title: t.name, sub: [t.partNumber, ...(t.fits ?? []).map((f) => vName(f.vehicleId))].filter(Boolean).join(', '), value: tr('Not owned') })) },
       { name: tr('To buy'), hits: lines.map((l) => ({ key: l.key, title: l.name,
         to: l.item ? `/stuff?item=${l.item.id}${l.job ? `&job=${l.job.id}` : ''}` : `/stuff?job=${l.job!.id}&part=${l.partId}`,
         sub: [vName(l.job?.vehicleId), l.job?.title].filter(Boolean).join(', '), value: l.price != null ? gbp(l.price * l.qty) : undefined })) },

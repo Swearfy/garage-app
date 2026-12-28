@@ -25,6 +25,7 @@ export const router = createHashRouter([
       { path: 'garage/new', lazy: () => import('./pages/AddVehiclePage').then((m) => ({ Component: m.AddVehiclePage })) },
       { path: 'garage/general', loader: () => redirect('/') }, // no-vehicle projects are a list on Vehicles now
       { path: 'garage/:id', lazy: () => import('./pages/VehiclePage').then((m) => ({ Component: m.VehiclePage })) },
+      { path: 'garage/:id/parts/new', lazy: () => import('./pages/NewPartPage').then((m) => ({ Component: m.NewPartPage })) },
       { path: 'garage/:id/history', lazy: () => import('./pages/HistoryPage').then((m) => ({ Component: m.HistoryPage })) },
       { path: 'garage/:id/forget/:flagId', lazy: () => import('./pages/FlagPage').then((m) => ({ Component: m.FlagPage })) },
       // Mao v9: the old Jobs list is gone; jobs live on each vehicle's board on Garage.
