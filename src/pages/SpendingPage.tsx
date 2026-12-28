@@ -1,209 +1,344 @@
-import { openForm, OpenLink } from '../components/FormSheet'
-import { useState } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, gbp, today } from '../db'
-import { IconTile } from '../components/IconTile'
-import { TopBar, Segmented, Field, FilterChips, SplitBar, FoldSection } from '../components/ui'
-import { Icon } from '../components/Icon'
-import { billCountsIn, loadSpending, monthlyBills, sane, setBudget, spendKinds, sum, type Spend } from '../lib/spending'
-import { locale } from '../i18n'
-import { moneyIn } from '../lib/currency'
+import { db, gbp, today, type Budget, type Budgets, type Vehicle } from '../db'
+import { Bar, budgetTone } from '../components/Bar'
+import { Tile, Tiles } from '../components/Facts'
+import { openByLink, openForm } from '../components/FormSheet'
+import { Icon, type IconName } from '../components/Icon'
+import { PickerList, Sheet, showToast } from '../components/inplace'
+import { Segments } from '../components/ListBar'
+import { ToggleButton } from '../components/MenuButton'
+import { AddButton, NoteBody, NoteHeading, NoteRow, PageHead, SaveButton } from '../components/note'
+import { Tap } from '../components/Tap'
+import { useRemembered } from '../components/ui'
+import { convert, moneyIn, vehicleCurrency, type Rates } from '../lib/currency'
 import { ownersOf } from '../lib/owners'
-import { tr } from '../i18n'
+import { billCountsIn, getBudgets, loadSpending, sane, saveBudgets, spendFroms, spendKindName, type Bill, type Spend, type SpendFrom, type SpendKind } from '../lib/spending'
+import { finished, lineCost, needsOf, purchasesText, stockPlan } from '../lib/stuff'
+import { typedMoney } from '../lib/typedMoney'
+import { CURRENCIES, currency, dayMonth, fmtDate, moneyOf, tr, type Currency } from '../i18n'
 
-type Period = 'month' | 'year' | 'all'
-type SplitBy = 'type' | 'vehicle' | 'project'
-/** Colours from Anya's spec; the 4th and beyond are for vehicles and projects. Every colour sits next to a label. */
-const palette = ['#8DBDF2', '#E8A06A', '#B7A6F5', '#E6B85C', '#94D790', '#F2A7C3', '#9FD8D1']
-const kindColor: Record<string, string> = { Tools: palette[0], Parts: palette[1], Bills: palette[2], 'Garage work': palette[3] }
-const remember = <T extends string>(k: string, d: T): T => (localStorage.getItem(`garage.spending.${k}`) as T) || d
-const monthName = (ym: string) => new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1, 1).toLocaleDateString(locale(), { month: 'long', year: 'numeric' })
-const shortMonth = (ym: string) => new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1, 1).toLocaleDateString(locale(), { month: 'short' })
+/**
+ * Spending (PAGE-RULES 8): what was spent in a year or a month (S1, S2), for one vehicle (?vehicle=, S5) or one project (?project=, S6).
+ * A line opens its purchases in place, one line at a time. Budgets are set in a sheet (S4).
+ */
+const SHOW = 10
+type Split = 'vehicle' | 'project' | 'type'
+type Period = 'year' | 'month'
+type Data = Awaited<ReturnType<typeof load>>
+const load = async () => ({ ...(await loadSpending()), vehicles: await db.vehicles.toArray(), jobs: await db.jobs.toArray(), tools: await db.tools.toArray(), costs: await db.spends.toArray() })
+/** The month you were looking at and the line that was open, for as long as the app is open: opening a purchase and coming back keeps them. */
+const kept = new Map<string, { ym: string; open: string | null }>()
+
+export function SpendingPage() {
+  const [params] = useSearchParams(), data = useLiveQuery(load, [])
+  const vehicle = params.get('vehicle'), project = params.get('project')
+  if (!data) return null
+  if (project) return <OneProject id={project} data={data} />
+  return <Overview key={vehicle ?? ''} data={data} vehicle={vehicle ? data.vehicles.find((v) => v.id === vehicle) : undefined} gone={!!vehicle && !data.vehicles.some((v) => v.id === vehicle)} />
+}
+
 function shiftMonth(ym: string, n: number) {
   const d = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1 + n, 1)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
 }
+const monthsOf = (year: string) => Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`)
+const monthName = (ym: string) => fmtDate(`${ym}-01`, { month: 'long', ...(ym.slice(0, 4) === today().slice(0, 4) ? {} : { year: 'numeric' }) })
+/** "37%", never "0%" for something that did cost money. */
+const share = (n: number, of: number) => { const p = Math.round((n / of) * 100); return p < 1 ? tr('under 1%') : `${p}%` }
 
-export function SpendingPage() {
-  const data = useLiveQuery(() => loadSpending(), [])
-  const vehicles = useLiveQuery(() => db.vehicles.toArray(), [])
-  const projects = useLiveQuery(() => db.projects.toArray(), [])
-  const allJobs = useLiveQuery(() => db.jobs.toArray(), [])
-  const [period, setPeriodRaw] = useState<Period>(() => remember('period', 'month'))
-  const setPeriod = (p: Period) => { localStorage.setItem('garage.spending.period', p); setPeriodRaw(p) }
-  const [splitBy, setSplitRaw] = useState<SplitBy>(() => remember('split', 'type'))
-  const setSplit = (s: SplitBy) => { localStorage.setItem('garage.spending.split', s); setSplitRaw(s) }
-  const [ym, setYm] = useState(today().slice(0, 7))
-  const [editBudget, setEditBudget] = useState<string | null>(null)
-  // Whose spending: null = everyone, '' = mine, else an owner's name. Remembered on this phone.
-  const [ownerSel, setOwnerSel] = useState<string | null>(() => { const s = localStorage.getItem('garage.spending.owner'); return s === null || s === '\u0000' ? null : s })
-  const pickOwner = (o: string | null) => { localStorage.setItem('garage.spending.owner', o === null ? '\u0000' : o); setOwnerSel(o) }
+/** Everything, or one vehicle. One vehicle is in its own money. */
+function Overview({ data, vehicle, gone }: { data: Data; vehicle?: Vehicle; gone: boolean }) {
+  const nav = useNavigate(), scope = vehicle?.id ?? '', now = today().slice(0, 7)
+  const [period, setPeriod] = useRemembered<Period>('garage.spending.period2', 'year')
+  const [split, setSplitRaw] = useRemembered<Split>('garage.spending.split2', 'vehicle')
+  const [whose, setWhose] = useRemembered<string>('garage.spending.whose', '*') // '*' everyone, '' mine, else an owner
+  const [{ ym, open }, setAt] = useState(() => kept.get(scope) ?? { ym: now, open: null })
+  const go = (x: Partial<{ ym: string; open: string | null }>) => { const next = { ym, open, ...x }; kept.set(scope, next); setAt(next) }
+  const [sheet, setSheet] = useState<'budget' | 'whose' | null>(null), [all, setAll] = useState(false)
+  if (gone) return <PageHead back="/spending" title={tr('Vehicle not found')} />
+  const { vehicles, jobs, budgets, noPrice, unconverted, rates } = data
+  const cur = vehicle ? vehicleCurrency(vehicle) : undefined, money = (n: number) => (cur ? moneyOf(n, cur) : gbp(n))
 
-  if (!data) return <TopBar title={tr('Spending')} back="/" />
-  const { toBuy, noPrice, budget, unconverted } = data
-  const owners = ownersOf(vehicles ?? [])
-  // A stale choice (that owner has no vehicles any more) shows everyone.
-  const who = owners.length && ownerSel !== null && (ownerSel === '' || owners.includes(ownerSel)) ? ownerSel : null
-  // Spending with no vehicle (tools, shop stock) counts as mine.
-  const ownerOf = (vid?: string) => (vid ? vehicles?.find((v) => v.id === vid)?.owner ?? '' : '')
-  const spends = who === null ? data.spends : data.spends.filter((s) => ownerOf(s.vehicleId) === who)
-  const bills = who === null ? data.bills : data.bills.filter((b) => ownerOf(b.vehicleId) === who)
-  const key = period === 'month' ? ym : period === 'year' ? ym.slice(0, 4) : ''
+  const owners = ownersOf(vehicles)
+  const who = !vehicle && owners.length && (whose === '' || owners.includes(whose)) ? whose : '*'
+  // Spending with no vehicle (tools, stock) counts as mine.
+  const mine = (x: { vehicleId?: string }) => (vehicle ? x.vehicleId === vehicle.id : who === '*' || (vehicles.find((v) => v.id === x.vehicleId)?.owner ?? '') === who)
+  const spends = data.spends.filter(mine), bills = data.bills.filter(mine)
+  const cost = (x: Spend | Bill) => (vehicle ? x.own : x.amount)
+  const add = (list: Spend[]) => list.reduce((s, x) => s + cost(x), 0)
+
+  const year = ym.slice(0, 4), key = period === 'year' ? year : ym
+  const months = period === 'month' ? [ym] : monthsOf(year)
+  const times = (b: Bill, list: string[]) => list.filter((m) => billCountsIn(b, m)).length
+  const billsIn = (list: string[], which = bills) => which.reduce((s, b) => s + cost(b) * times(b, list), 0)
   const inPeriod = spends.filter((s) => s.day.startsWith(key)).sort((a, b) => b.day.localeCompare(a.day))
-  // A mistyped date (year 0020, or a blank) must not stretch All time over centuries of months, each with its monthly bills.
-  const firstMonth = [...spends.map((s) => s.day.slice(0, 7)), ...bills.map((b) => b.from)].filter(sane).sort()[0] ?? today().slice(0, 7)
-  const allMonths: string[] = []
-  for (let m = firstMonth; m <= today().slice(0, 7); m = shiftMonth(m, 1)) allMonths.push(m)
-  const periodMonths = period === 'month' ? [ym] : period === 'year' ? Array.from({ length: 12 }, (_, i) => `${key}-${String(i + 1).padStart(2, '0')}`) : allMonths
-  const billsInPeriod = periodMonths.reduce((s, m) => s + monthlyBills(bills, m), 0)
-  const total = sum(inPeriod) + billsInPeriod
-  const periodBudget = budget != null && period !== 'all' && who === null ? budget * (period === 'month' ? 1 : 12) : undefined
-  const vName = (id?: string) => vehicles?.find((v) => v.id === id)?.nickname ?? 'Not for a vehicle'
+  const total = add(inPeriod) + billsIn(months)
+  const first = [...spends.map((s) => s.day.slice(0, 7)), ...bills.map((b) => b.from)].filter(sane).sort()[0] ?? now
+  const step = (n: number) => { setAll(false); const to = shiftMonth(ym, period === 'year' ? n * 12 : n); go({ open: null, ym: to > now ? now : to }) }
+  const canBack = key > first.slice(0, key.length), canNext = key < now.slice(0, key.length)
+  const arrow = (n: 1 | -1, label: string, on: boolean) => <button type="button" aria-label={label} disabled={!on} onClick={() => step(n)} className="w-11 h-11 shrink-0 flex items-center justify-center disabled:opacity-35"><Icon name="chevron" className={n < 0 ? 'rotate-180' : ''} /></button>
 
-  // Breakdown by type, and by vehicle (tools count as "Not for a vehicle").
-  const byKind = spendKinds.map((k) => ({ k, v: sum(inPeriod.filter((s) => s.kind === k)) + (k === 'Bills' ? billsInPeriod : 0) })).filter((x) => x.v > 0)
-  const byVehicle = new Map<string, number>()
-  const add = (id: string | undefined, n: number) => byVehicle.set(id ?? '', (byVehicle.get(id ?? '') ?? 0) + n)
-  inPeriod.forEach((s) => add(s.vehicleId, s.amount))
-  bills.forEach((b) => add(b.vehicleId, b.amount * periodMonths.filter((m) => billCountsIn(b, m)).length))
-  const vehicleRows = [...byVehicle].filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1])
-  // By project: only spending on jobs that belong to a project.
-  const byProject = new Map<string, number>()
-  inPeriod.filter((s) => s.projectId).forEach((s) => byProject.set(s.projectId!, (byProject.get(s.projectId!) ?? 0) + s.amount))
-  const projectRows = [...byProject].sort((a, b) => b[1] - a[1])
-  const pName = (id: string) => allJobs?.find((j) => j.id === id)?.title ?? projects?.find((p) => p.id === id)?.title ?? 'Job'
+  // ---------- The lines: one per vehicle, project or type, biggest first; "none" goes last ----------
+  const by: Split | 'from' = vehicle ? 'from' : split
+  const keyOf = (s: Spend) => (by === 'from' ? s.from : by === 'vehicle' ? s.vehicleId ?? '' : by === 'project' ? s.projectId ?? '' : s.kind)
+  const billKey = () => (by === 'from' ? 'reminder' : by === 'type' ? 'Bills' : '')
+  const billOn = (b: Bill) => (by === 'vehicle' ? b.vehicleId ?? '' : billKey())
+  const sums = new Map<string, number>()
+  for (const s of inPeriod) sums.set(keyOf(s), (sums.get(keyOf(s)) ?? 0) + cost(s))
+  const paid = bills.filter((b) => times(b, months) > 0)
+  for (const b of paid) sums.set(billOn(b), (sums.get(billOn(b)) ?? 0) + cost(b) * times(b, months))
+  // Still needed on open projects. It has no date, so it only shows with the current year or month.
+  const planned = new Map<string, Planned[]>()
+  if (by === 'project' && !canNext) for (const j of jobs) {
+    const list = finished(j) || !mine(j) ? [] : plannedFor(j.id, data, rates)
+    if (list.length) planned.set(j.id, list)
+  }
+  for (const k of planned.keys()) if (!sums.has(k)) sums.set(k, 0)
+  // A vehicle with a budget is worth a line, also while nothing was spent on it.
+  const budgetFor = (id: string): Budget | undefined => { const b = by === 'vehicle' && id ? budgets.vehicles[id] : undefined; return b && (b.per === 'year' || period === 'month') ? b : undefined }
+  const plannedSum = (k: string) => (planned.get(k) ?? []).reduce((t, x) => t + (x.price ?? 0), 0)
+  const rows = [...sums].filter(([k, n]) => n > 0 || planned.has(k)).sort((a, b) => Number(!a[0]) - Number(!b[0]) || b[1] - a[1] || plannedSum(b[0]) - plannedSum(a[0]))
+  const vehicleName = (id?: string) => vehicles.find((v) => v.id === id)?.nickname
+  const nameOf = (k: string) => by === 'from' ? spendFroms[k as SpendFrom] : by === 'type' ? spendKindName[k as SpendKind]
+    : by === 'vehicle' ? (k ? vehicleName(k) ?? tr('A deleted vehicle') : tr('No vehicle')) : (k ? jobs.find((j) => j.id === k)?.title ?? tr('A deleted project') : tr('No project'))
+  /** What a vehicle cost against its own budget, in its own money. */
+  const against = (id: string, b: Budget) => {
+    const span = b.per === 'year' ? year : ym, mineOnly = data.bills.filter((x) => x.vehicleId === id)
+    return data.spends.filter((s) => s.vehicleId === id && s.day.startsWith(span)).reduce((s, x) => s + x.own, 0) + mineOnly.reduce((s, x) => s + x.own * times(x, b.per === 'year' ? monthsOf(year) : [ym]), 0)
+  }
+  const leftText = (spent: number, b: Budget, m: (n: number) => string) => {
+    const yearly = b.per === 'year' && period === 'month', left = spent <= b.amount
+    return tr(yearly ? (left ? '{x} left of {y} for the year' : '{x} over your {y} for the year') : left ? '{x} left of {y}' : '{x} over your {y}', { x: m(Math.abs(b.amount - spent)), y: m(b.amount) })
+  }
+  const line = (k: string, n: number, i: number) => {
+    const b = budgetFor(k), m = (x: number) => moneyOf(x, vehicleCurrency(vehicles.find((v) => v.id === k)))
+    if (b) { const spent = against(k, b), text = leftText(spent, b, m); return { part: spent / b.amount, tone: budgetTone(spent, b.amount), text } }
+    const j = by === 'project' ? jobs.find((x) => x.id === k) : undefined, p = plannedSum(k)
+    const kinds = by === 'vehicle' && !k ? Object.entries(inPeriod.filter((s) => !s.vehicleId).reduce<Record<string, number>>((o, s) => ({ ...o, [s.kind]: (o[s.kind] ?? 0) + s.amount }), {})).sort((a, c) => c[1] - a[1])[0] : undefined
+    const pct = !n || !total ? '' : i ? share(n, total) : period === 'year' ? tr('{x} of the year', { x: share(n, total) }) : tr('{x} of the month', { x: share(n, total) })
+    return { part: total ? n / total : 0, tone: 'main' as const, text: [j && vehicleName(j.vehicleId), pct, kinds && kinds[1] > n / 2 && tr('mostly {x}', { x: spendKindName[kinds[0] as SpendKind].toLocaleLowerCase() }), p > 0 && tr('{x} planned', { x: gbp(p) })].filter(Boolean).join(', ') }
+  }
 
-  // Trend: last 6 months (month view) or the 12 months of the year (year view).
-  const months = period === 'month' ? [5, 4, 3, 2, 1, 0].map((n) => shiftMonth(ym, -n)) : period === 'year' ? periodMonths : allMonths.slice(-12)
-  const trend = months.map((m) => ({ m, v: sum(spends.filter((s) => s.day.startsWith(m))) + monthlyBills(bills, m) }))
-  const maxTrend = Math.max(1, ...trend.map((t) => t.v), budget ?? 0)
+  // ---------- The year in bars ----------
+  const bars = monthsOf(year).map((m) => ({ m, n: m > now ? undefined : add(spends.filter((s) => s.day.startsWith(m))) + billsIn([m]) }))
+  const top = bars.reduce((a, b) => ((b.n ?? 0) > (a.n ?? 0) ? b : a), bars[0])
+  // What that month's money mostly went on: a whole project counts as one thing.
+  const things = new Map<string, { what: string; sum: number }>()
+  for (const s of spends) if (s.day.startsWith(top.m)) {
+    const j = s.projectId ? jobs.find((x) => x.id === s.projectId) : undefined, k = j?.id ?? `${s.kind}-${s.id}`
+    things.set(k, { what: j?.title ?? lower(s.label), sum: (things.get(k)?.sum ?? 0) + cost(s) })
+  }
+  const big = [...things.values()].sort((a, b) => b.sum - a.sum)[0]
 
-  const priced = toBuy.filter((t) => t.price != null)
-  const left = periodBudget != null ? periodBudget - total : undefined
+  // ---------- Budgets ----------
+  const own = vehicle ? budgets.vehicles[vehicle.id] : budgets.all, forAll = who === '*' ? own : undefined
+  const span = forAll?.per === 'year' ? year : ym
+  const spentOn = forAll ? add(spends.filter((s) => s.day.startsWith(span))) + billsIn(forAll.per === 'year' ? monthsOf(year) : [ym]) : 0
+  const showBudget = forAll && (forAll.per === 'year' || period === 'month')
+  const over = !!forAll && spentOn > forAll.amount
+  const budgetsButton = <button type="button" className="link-btn shrink-0" onClick={() => setSheet('budget')}>{vehicle && !own ? tr('Set a budget') : tr('Budgets')}</button>
+
+  const openTo = (to: string) => { if (!openByLink(to)) nav(to) }
+  const list = (k: string) => <Purchases key={k} spends={inPeriod.filter((s) => keyOf(s) === k)} bills={paid.filter((b) => billOn(b) === k).map((b) => ({ b, times: times(b, months) }))} planned={planned.get(k)} cost={cost} money={money} project={by === 'project' ? k : undefined} onOpen={openTo} />
+  const periodName = period === 'year' ? key : monthName(ym)
 
   return (
     <>
-      <TopBar title={tr('Spending')} back="/" add={{ onClick: () => openForm({ kind: 'cost' }), label: tr('Add a cost') }} />
-      <Segmented label={tr('Show')} value={period} onChange={setPeriod} options={[{ value: 'month', label: tr('Month') }, { value: 'year', label: tr('Year') }, { value: 'all', label: tr('All time') }]} />
-      {owners.length > 0 && (
-        <div role="group" aria-label={tr('Show spending of')} className="px-4 mb-3 flex flex-wrap gap-2">
-          {([[null, tr('All')], ['', tr('Mine')], ...owners.map((o) => [o, tr("{name}'s", { name: o })] as const)] as const).map(([val, label]) => (
-            <button key={String(val)} type="button" aria-pressed={who === val} onClick={() => pickOwner(val)}
-              className={`min-h-11 px-4 rounded-xl font-bold ${who === val ? 'bg-base-300 text-base-content' : 'bg-base-200 text-muted'}`}>{label}</button>
-          ))}
+      <PageHead back={vehicle ? `/garage/${vehicle.id}` : '/'} title={tr('Spending')} sub={vehicle?.nickname} action={<AddButton onClick={() => openForm({ kind: 'cost', q: vehicle ? { vehicle: vehicle.id } : undefined })}>{tr('Expense')}</AddButton>} />
+      <NoteBody>
+        <div className="flex flex-wrap items-center gap-1">
+          <span className="-ms-3">{arrow(-1, period === 'year' ? tr('Previous year') : tr('Previous month'), canBack)}</span>
+          <p className="shrink-0"><span className={`block font-display font-bold leading-tight tabular ${money(total).length > 9 ? 'text-[22px] max-[359px]:text-[18px]' : money(total).length > 6 ? 'text-[28px] max-[359px]:text-[21px]' : 'text-[28px]'}`}>{money(total)}</span><span className="block text-sm text-muted">{tr('in {x}', { x: periodName })}</span></p>
+          {arrow(1, period === 'year' ? tr('Next year') : tr('Next month'), canNext)}
+          <ToggleButton<Period> className="ms-auto shrink-0 !min-h-12 max-[359px]:!px-2.5 max-[359px]:[&>:first-child]:!hidden" icon="calendar" label={tr('Show')} value={period} options={[{ value: 'year', label: tr('Year') }, { value: 'month', label: tr('Month') }]} onChange={(p) => { setAll(false); go({ open: null }); setPeriod(p) }} />
         </div>
-      )}
-      {period !== 'all' && (
-        <div className="flex items-center justify-between px-2 mb-2">
-          <button type="button" className="btn btn-ghost min-h-12" onClick={() => setYm(shiftMonth(ym, period === 'month' ? -1 : -12))} aria-label={period === 'month' ? tr("Previous month") : tr("Previous year")}><Icon name="arrowBack" /></button>
-          <h2 className="text-lg font-bold">{period === 'month' ? monthName(ym) : key}</h2>
-          <button type="button" className="btn btn-ghost min-h-12" onClick={() => setYm(shiftMonth(ym, period === 'month' ? 1 : 12))} aria-label={period === 'month' ? tr("Next month") : tr("Next year")}><Icon name="chevron" /></button>
-        </div>
-      )}
-      <section className="card bg-base-200 mx-4 mb-4" aria-label={tr('Total')}>
-        <div className="card-body p-4 gap-2">
-          <p className="text-muted">{tr('Spent')}{' '}{period === 'month' ? (ym === today().slice(0, 7) ? 'this month' : `in ${monthName(ym)}`) : period === 'year' ? (key === today().slice(0, 4) ? 'this year' : `in ${key}`) : 'since you started'}</p>
-          <p className="text-5xl font-bold tabular">{gbp(total)}</p>
-          {periodBudget != null ? (
-            <>
-              <div className="h-3 rounded-[3px] bg-base-300" aria-hidden="true"><div className="h-3 rounded-[3px] bg-primary" style={{ width: `${Math.min(100, Math.round((total / Math.max(periodBudget, 1)) * 100))}%` }} /></div>
-              <p>{tr('Budget')}{' '}{gbp(periodBudget)} · {left! >= 0 ? <>{gbp(left!)} left</> : <>{gbp(-left!)} over</>}</p>
-            </>
-          ) : <p className="text-sm text-muted">{budget != null ? who !== null ? tr('The budget is for everyone, so it is hidden here. Pick All to compare.') : `Monthly budget ${gbp(budget)}. Pick Month or Year to compare.` : tr("No budget set yet.")}</p>}
-          {editBudget == null ? (
-            <button type="button" className="btn btn-tonal self-start" onClick={() => setEditBudget(budget?.toString() ?? '')}>{budget != null ? tr("Change monthly budget") : tr("Set a monthly budget")}</button>
-          ) : (
-            <form className="flex items-end gap-2" onSubmit={async (e) => { e.preventDefault(); await setBudget(editBudget ? Number(editBudget) : undefined); setEditBudget(null) }}>
-              <div className="flex-1"><Field label={tr('Monthly budget in £')} hint={tr('Leave empty to remove it.')}><input className="input w-full" type="number" min="0" step="1" inputMode="decimal" value={editBudget} onChange={(e) => setEditBudget(e.target.value)} autoFocus /></Field></div>
-              <button className="btn btn-primary mb-5">{tr('Save budget')}</button>
-            </form>
-          )}
-          {unconverted > 0 && <p className="text-sm">{tr('{n} costs are in another currency with no rate, so they are counted as they are. Add a rate in Settings.', { n: unconverted })}</p>}
-          {noPrice > 0 && <p className="text-sm">{noPrice} bought {noPrice === 1 ? 'item has' : 'items have'}{' '}{tr('no price, so')}{' '}{noPrice === 1 ? tr("it isn't") : tr("they aren't")} counted.</p>}
-        </div>
-      </section>
 
-      {(() => {
-        const rows = splitBy === 'type' ? byKind.map((x) => ({ name: x.k === 'Bills' ? 'Running costs' : x.k, value: x.v, color: kindColor[x.k] }))
-          : splitBy === 'vehicle' ? vehicleRows.map(([id, n], i) => ({ name: id ? vName(id) : 'Not for a vehicle', value: n, color: palette[i % palette.length] }))
-          : [...projectRows.map(([id, n], i) => ({ name: pName(id), value: n, color: palette[i % palette.length] })),
-             ...(total - sum(projectRows.map(([, n]) => ({ amount: n }))) > 0.004 ? [{ name: 'Other spending', value: total - sum(projectRows.map(([, n]) => ({ amount: n }))), color: '#5A6068' }] : [])]
-        const tot = rows.reduce((s, r) => s + r.value, 0)
-        return (
-          <section className="mx-4 mb-4" aria-label={tr('Breakdown')}>
-            <h2 className="section-label mb-2">{tr('Split by')}</h2>
-            <div className="-mx-4"><FilterChips label={tr('Split by')} value={splitBy} onChange={setSplit} options={[{ value: 'type', label: tr('Type') }, { value: 'vehicle', label: tr('Vehicle') }, { value: 'project', label: tr('Job') }]} /></div>
-            {tot > 0 ? (
-              <>
-                <SplitBar label={`Spending by ${splitBy}`} parts={rows} />
-                <ul>
-                  {rows.map((r) => (
-                    <li key={r.name} className="flex items-center gap-3 min-h-12">
-                      <span className="w-3 h-3 rounded-[3px] shrink-0" style={{ background: r.color }} aria-hidden="true" />
-                      <span className="flex-1">{r.name}</span>
-                      <span className="text-muted tabular">{Math.round((r.value / tot) * 100)}%</span>
-                      <b className="tabular w-24 text-right">{gbp(r.value)}</b>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            ) : <p className="text-muted py-2">{tr('Nothing to split yet.')}</p>}
-          </section>
-        )
-      })()}
+        {vehicle ? showBudget ? <div className="mt-3 pb-3 border-b border-neutral">
+          <div className="flex items-center gap-3 min-h-11"><h2 className="flex-1 min-w-0 font-body !font-semibold text-base leading-snug">{forAll.per === 'year' ? tr('Budget for the year') : tr('Budget for the month')}</h2><span className="tabular">{money(forAll.amount)}</span>{budgetsButton}</div>
+          <Bar part={spentOn / forAll.amount} tone={budgetTone(spentOn, forAll.amount)} label={leftText(spentOn, forAll, money)} />
+          <p className={`text-sm mt-1.5 ${over ? 'text-error font-semibold' : budgetTone(spentOn, forAll.amount) === 'warn' ? 'text-warning font-semibold' : 'text-muted'}`}>{tr(over ? '{x} over' : '{x} left', { x: money(Math.abs(forAll.amount - spentOn)) })}</p>
+        </div> : period === 'month' && <div className="mt-2">{budgetsButton}</div>
+        : showBudget ? <div className="mt-3">
+          <div className="flex items-center gap-3 min-h-11"><p className={`flex-1 min-w-0 text-[15px] leading-snug font-semibold ${over ? 'text-error' : budgetTone(spentOn, forAll.amount) === 'warn' ? 'text-warning' : ''}`}>{tr(over ? '{x} over your {y} for everything' : '{x} left of {y} for everything', { x: money(Math.abs(forAll.amount - spentOn)), y: money(forAll.amount) })}{forAll.per === 'year' && period === 'month' && <span className="font-normal text-muted">, {tr('for the year')}</span>}</p>{budgetsButton}</div>
+          <Bar part={spentOn / forAll.amount} tone={budgetTone(spentOn, forAll.amount)} label={leftText(spentOn, forAll, money)} />
+        </div> : period === 'month' && <div className="mt-2 flex items-center gap-3 min-h-11"><p className="flex-1 text-[15px] text-muted">{who === '*' ? tr('No budget for everything') : ''}</p>{budgetsButton}</div>}
 
-      <section className="mx-4 mb-4" aria-label={period === 'month' ? tr("Last 6 months") : tr("Months")}>
-        <h2 className="section-label mb-2">{period === 'month' ? tr("Last 6 months") : period === 'year' ? tr("Each month") : tr("Last 12 months")}</h2>
-        <div className="flex items-end gap-1 h-32" role="list">
-          {trend.map((t) => (
-            <div key={t.m} role="listitem" className="flex-1 flex flex-col items-center justify-end h-full" aria-label={`${monthName(t.m)}: ${gbp(t.v)}`}>
-              <div className={`w-full rounded-t ${t.m === ym && period === 'month' ? 'bg-primary' : 'bg-primary/50'}`} style={{ height: `${Math.round((t.v / maxTrend) * 100)}%`, minHeight: t.v > 0 ? 2 : 0 }} />
-              <span className="text-xs mt-1" aria-hidden="true">{shortMonth(t.m)}</span>
-            </div>
-          ))}
-        </div>
-        {budget != null && <p className="text-sm mt-1">{tr('Monthly budget:')}{' '}{gbp(budget)}</p>}
-      </section>
-
-      {bills.length > 0 && (
-        <FoldSection title={tr('Running costs')} summary={`${bills.length}`}>
-          <ul className="divide-y divide-neutral">
-            {bills.map((b) => (
-              <li key={b.id} className="flex justify-between gap-3 py-2"><span>{b.vehicleId ? `${vName(b.vehicleId)}: ` : ''}{b.label}</span><span className="tabular">{gbp(b.amount)} {b.payment === 'monthly' ? 'a month' : 'one-off'}</span></li>
-            ))}
-          </ul>
-          <p className="text-sm text-muted mt-2">{tr('Monthly costs count from the month you added them, up to this month. One-off costs aren\'t added to the totals.')}</p>
-        </FoldSection>
-      )}
-
-      <FoldSection title={tr('Shopping list')} summary={<span className="tabular">{gbp(sum(priced.map((t) => ({ amount: t.price! }))))}{toBuy.length > priced.length ? ` · ${toBuy.length - priced.length} no price` : ''}</span>}>
-        <p className="text-sm text-muted mb-2">{tr('The same list as Kit › Shopping (not Maybe someday). Prices are your usual or job prices.')}</p>
-        <ul className="divide-y divide-neutral">
-          {toBuy.map((t) => (
-            <li key={t.id}><OpenLink to={t.link} className="flex justify-between gap-3 py-2 min-h-12 items-center"><span>{t.label}</span><span className="tabular">{t.price != null ? gbp(t.price) : tr("No price")}</span></OpenLink></li>
-          ))}
-        </ul>
-      </FoldSection>
-
-      <section className="mx-4 mb-4" aria-label={tr('What you spent')}>
-        <h2 className="section-label mb-1">{tr('What you spent')}</h2>
-        {inPeriod.length === 0 ? (
-          <p className="py-2">{tr('Nothing yet for this')}{' '}{period === 'all' ? 'app' : period}{tr('. Spending comes from tools you mark as bought, parts you tick as bought on a job, garage work on a job, and costs you add with "Add a cost".')}</p>
-        ) : [...new Set(inPeriod.map((s) => s.day))].map((day) => (
-          <div key={day} className="mb-2">
-            <h3 className="text-sm text-muted pt-2">{new Date(day).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })}</h3>
-            <ul className="divide-y divide-neutral">
-              {inPeriod.filter((s) => s.day === day).map((s: Spend) => (
-                <li key={`${s.kind}-${s.id}`}><OpenLink to={s.link} className="flex items-center gap-3 py-2 min-h-14">
-                  <IconTile name={s.kind === 'Tools' ? 'handyman' : s.kind === 'Parts' ? 'drop' : s.kind === 'Bills' ? 'receipt' : 'storefront'} tint={s.kind === 'Tools' ? 'blue' : s.kind === 'Parts' ? 'orange' : s.kind === 'Bills' ? 'violet' : 'amber'} />
-                  <span className="flex-1"><span className="block">{s.label}</span><span className="block text-sm text-muted">{s.kind}{s.vehicleId ? ` · ${vName(s.vehicleId)}` : ''}</span></span>
-                  <span className="text-right"><b className="tabular block">{gbp(s.amount)}</b>{s.orig && <span className="block text-sm text-muted tabular">{moneyIn(s.orig.amount, s.orig.cur)}</span>}</span>
-                </OpenLink></li>
-              ))}
-            </ul>
+        {total === 0 && <p className="text-muted py-4">{tr('Nothing spent in {x}.', { x: periodName })}</p>}
+        {period === 'year' && total > 0 && <>
+          <MonthBars bars={bars} top={top.m} money={money} onPick={(m) => { go({ ym: m, open: null }); setPeriod('month'); scrollTo(0, 0) }} />
+          <div className="flex flex-wrap items-start justify-end gap-x-3 mt-1">
+            <p className="flex-1 basis-48 min-w-0 text-sm leading-snug text-muted py-3">{big ? tr('Most was in {month}: {what}, {x}.', { month: monthName(top.m), what: big.what, x: money(big.sum) }) : tr('Tap a month to open it.')}</p>
+            {!showBudget && budgetsButton}
           </div>
-        ))}
-      </section>
+        </>}
+
+        {vehicle ? rows.length > 0 && <NoteHeading>{tr('By type')}</NoteHeading>
+          : (total > 0 || planned.size > 0 || split === 'project') && <div className="mt-3 mb-1"><Segments<Split> label={tr('Show by')} value={split} onChange={(s) => { setSplitRaw(s); go({ open: null }) }} options={[{ value: 'vehicle', label: tr('Vehicle') }, { value: 'project', label: tr('Project') }, { value: 'type', label: tr('Type') }]} /></div>}
+        <ul>{rows.map(([k, n], i) => {
+          const isOpen = open === k, x = line(k, n, i)
+          return (
+            <li key={k} className="border-b border-neutral">
+              <button type="button" aria-expanded={isOpen} onClick={() => go({ open: isOpen ? null : k })} className="block w-full text-start py-2.5">
+                <span className="flex items-center gap-2 mb-1.5"><span className="flex-1 min-w-0 font-semibold leading-snug break-words">{nameOf(k)}</span><span className="tabular">{money(n)}</span><Icon name="expand" size={20} className={`text-muted -me-1 ${isOpen ? 'rotate-180' : ''}`} /></span>
+                <Bar thin part={x.part} tone={x.tone} label={x.text || money(n)} />
+                {x.text && <span className={`block text-sm leading-snug mt-1.5 ${x.tone === 'late' ? 'text-error' : x.tone === 'warn' ? 'text-warning' : 'text-muted'}`}>{x.text}</span>}
+              </button>
+              {isOpen && list(k)}
+            </li>
+          )
+        })}</ul>
+
+        {vehicle && inPeriod.length > 0 && <>
+          <NoteHeading>{tr('Latest')}</NoteHeading>
+          <ul>{(all ? inPeriod : inPeriod.slice(0, 5)).map((s) => <Purchase key={`${s.kind}-${s.id}`} s={s} cost={cost} money={money} onOpen={openTo} />)}</ul>
+          {inPeriod.length > 5 && <button type="button" className="link-btn" onClick={() => setAll(!all)}>{all ? tr('Show fewer') : tr('Show {n} more', { n: inPeriod.length - 5 })}</button>}
+        </>}
+
+        {!vehicle && owners.length > 0 && <div className="mt-5"><NoteRow title={tr('Whose spending')} value={who === '*' ? tr('Everyone') : who === '' ? tr('Mine') : who} end="chevron" onClick={() => setSheet('whose')} /></div>}
+        {!vehicle && noPrice > 0 && <p className="text-sm text-muted mt-3">{tr('{n} bought things have no price, so they are not in the total.', { n: noPrice })}</p>}
+        {!vehicle && unconverted > 0 && <p className="text-sm text-muted mt-3">{tr('{n} costs are in another currency with no rate, so they are counted as they are. Add a rate in Settings.', { n: unconverted })}</p>}
+      </NoteBody>
+      <Sheet open={sheet === 'budget'} title={tr('Budgets')} onClose={() => setSheet(null)}>{sheet === 'budget' && <BudgetForm budgets={budgets} vehicles={vehicles} first={vehicle?.id} onDone={() => setSheet(null)} />}</Sheet>
+      <Sheet open={sheet === 'whose'} title={tr('Whose spending')} onClose={() => setSheet(null)}>
+        <PickerList value={who} options={[{ value: '*', label: tr('Everyone') }, { value: '', label: tr('Mine') }, ...owners.map((o) => ({ value: o, label: o }))]} onPick={(o) => { setWhose(o); go({ open: null }); setSheet(null) }} />
+      </Sheet>
     </>
+  )
+}
+/** In the middle of a sentence: "Timing belt" as "timing belt", but MOT stays MOT. */
+const lower = (s: string) => (/^\p{Lu}\p{Ll}/u.test(s) ? s[0].toLocaleLowerCase() + s.slice(1) : s)
+
+/** Twelve bars. The highest is stronger. The whole column can be tapped; pointing at it shows the amount. */
+function MonthBars({ bars, top, money, onPick }: { bars: { m: string; n?: number }[]; top: string; money: (n: number) => string; onPick: (m: string) => void }) {
+  const most = Math.max(...bars.map((b) => b.n ?? 0), 1)
+  return (
+    <div role="group" aria-label={tr('Spending by month')} className="grid grid-cols-12 mt-3">
+      {bars.map(({ m, n }, i) => (
+        <button key={m} type="button" disabled={n == null} aria-label={n == null ? monthName(m) : `${monthName(m)}: ${money(n)}`} onClick={() => onPick(m)} className="group relative min-w-0 flex flex-col items-center">
+          <span className="w-full h-[134px] px-1 flex flex-col justify-end border-b border-neutral">{n != null && <span className={`block rounded-t bg-primary ${m === top ? '' : 'opacity-55 group-hover:opacity-80'}`} style={{ height: Math.max(2, (n / most) * 112) }} />}</span>
+          <span className={`text-[13px] leading-none pt-2 pb-1 ${m === top ? 'font-semibold' : 'text-muted'} ${n == null ? 'opacity-50' : ''}`}>{fmtDate(`${m}-01`, { month: 'narrow' })}</span>
+          {n != null && <span aria-hidden className={`pointer-events-none absolute z-10 hidden group-hover:block group-focus-visible:block whitespace-nowrap rounded-md bg-base-300 border border-neutral px-2 py-0.5 text-sm tabular ${i < 2 ? 'start-0' : i > 9 ? 'end-0' : ''}`} style={{ bottom: 32 + Math.max(2, (n / most) * 112) }}>{money(n)}</span>}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+// ---------- Purchases ----------
+interface Planned { key: string; name: string; to: string; price?: number }
+/** What a project still needs, priced. The same sums as on the project page. `rates` = in the Settings money. */
+function plannedFor(id: string, { jobs, tools, vehicles }: Pick<Data, 'jobs' | 'tools' | 'vehicles'>, rates?: Rates): Planned[] {
+  const j = jobs.find((x) => x.id === id)!, cur = vehicleCurrency(vehicles.find((v) => v.id === j.vehicleId))
+  return needsOf(j, tools, stockPlan(jobs, tools, vehicles)).filter((n) => !n.have).map((n) => {
+    const c = lineCost(n)
+    return { key: n.key, name: n.name, to: n.item ? `/stuff?item=${n.item.id}` : `/stuff?job=${id}&part=${n.part!.id}`, price: c == null || !rates ? c : convert(c, cur, rates) ?? c }
+  })
+}
+function Line({ icon, tint = 'text-muted', day, name, price, sub, onOpen }: { icon: IconName; tint?: string; day?: string; name: ReactNode; price: ReactNode; sub?: string; onOpen: () => void }) {
+  // Little room, on a small phone or with large text: the day goes under the name.
+  return (
+    <li className="@container"><Tap onClick={onOpen} className="flex items-center gap-2.5 min-h-11 py-1">
+      <Icon name={icon} size={18} className={`${tint} shrink-0 ms-0.5`} />
+      {day != null && <span className="@max-[20.4rem]:hidden w-[3.3rem] shrink-0 whitespace-nowrap text-sm text-muted">{day}</span>}
+      <span className={`flex-1 min-w-0 leading-snug break-words ${icon === 'cart' ? 'text-muted' : ''}`}>{name}{day != null && <span className="@min-[20.4rem]:hidden block text-sm text-muted">{day}</span>}</span>
+      <span className={`text-end tabular ${icon === 'cart' ? 'text-muted' : ''}`}>{price}{sub && <span className="block text-sm text-muted">{sub}</span>}</span>
+    </Tap></li>
+  )
+}
+interface Money { cost: (s: Spend | Bill) => number; money: (n: number) => string; onOpen: (to: string) => void }
+/** Bought: tick, day, name, price. Tapping it opens where it came from. */
+const Purchase = ({ s, cost, money, onOpen, name }: Money & { s: Spend; name?: string }) => (
+  <Line icon="check" tint="text-success" day={dayMonth(s.day)} name={name ?? s.label} price={money(cost(s))} sub={s.orig && cost(s) !== s.own ? moneyIn(s.orig.amount, s.orig.cur) : undefined} onOpen={() => onOpen(s.link)} />
+)
+/** What is behind one line, right under it. A monthly payment has no single day: "Road tax, £15 a month" and what it came to. */
+function Purchases({ spends, bills, planned, project, ...m }: Money & { spends: Spend[]; bills: { b: Bill; times: number }[]; planned?: Planned[]; project?: string }) {
+  const [all, setAll] = useState(false)
+  return (
+    <div className="pb-2">
+      <ul>
+        {(all ? spends : spends.slice(0, SHOW)).map((s) => <Purchase key={`${s.kind}-${s.id}`} s={s} {...m} name={project && s.id === project ? spendKindName['Garage work'] : undefined} />)}
+        {(all || spends.length <= SHOW) && bills.map(({ b, times }) => <Line key={b.id} icon="check" tint="text-success" name={<>{b.label}<span className="text-muted">, {tr('{x} a month', { x: m.money(m.cost(b)) })}</span></>} price={m.money(m.cost(b) * times)} onOpen={() => m.onOpen(`/reminders/${b.id}`)} />)}
+      </ul>
+      {spends.length > SHOW && <button type="button" className="link-btn" onClick={() => setAll(!all)}>{all ? tr('Show fewer') : tr('Show {n} more', { n: spends.length + bills.length - SHOW })}</button>}
+      {!!planned?.length && <ul>{planned.map((x) => <Line key={x.key} icon="cart" name={x.name} price={x.price != null ? m.money(x.price) : tr('No price')} onOpen={() => m.onOpen(x.to)} />)}</ul>}
+      {project && <Link to={`/spending?project=${project}`} className="link-btn">{tr('All of this project')}</Link>}
+    </div>
+  )
+}
+
+/** One project, from its first day (S6), in its vehicle's money. */
+function OneProject({ id, data }: { id: string; data: Data }) {
+  const nav = useNavigate(), [all, setAll] = useState(false)
+  const j = data.jobs.find((x) => x.id === id)
+  if (!j) return <PageHead back="/spending" title={tr('Project not found')} />
+  const v = data.vehicles.find((x) => x.id === j.vehicleId), money = (n: number) => moneyOf(n, vehicleCurrency(v)), cost = (s: Spend | Bill) => s.own
+  const bought = data.spends.filter((s) => s.projectId === id).sort((a, b) => b.day.localeCompare(a.day)), planned = finished(j) ? [] : plannedFor(id, data)
+  const spent = bought.reduce((s, x) => s + x.own, 0), togo = planned.reduce((s, x) => s + (x.price ?? 0), 0), whole = spent + togo
+  const pct = whole ? Math.round((spent / whole) * 100) : 0, open = (to: string) => { if (!openByLink(to)) nav(to) }
+  const nameless = planned.filter((x) => x.price == null).length
+  return (
+    <>
+      <PageHead back={`/jobs/${id}`} title={tr('Spending')} sub={[j.title, v?.nickname].filter(Boolean).join(', ')} action={<AddButton onClick={() => openForm({ kind: 'cost', q: { project: id, ...(j.vehicleId ? { vehicle: j.vehicleId } : {}) } })}>{tr('Expense')}</AddButton>} />
+      <NoteBody>
+        <Tiles>
+          <Tile icon="check" label={tr('Spent')} value={money(spent)} sub={purchasesText(j, data.costs)} />
+          <Tile icon="cart" label={tr('Planned')} value={money(togo)} sub={tr('{n} items to buy', { n: planned.length })} />
+        </Tiles>
+        {whole > 0 && <div className="mt-3 pb-3 border-b border-neutral">
+          <div className="flex items-center gap-3 mb-1.5"><h2 className="flex-1 font-body !font-semibold text-base">{tr('In all')}</h2><span className="tabular">{money(whole)}</span></div>
+          <Bar part={spent / whole} label={tr('{n}% bought', { n: pct })} />
+          <p className="text-sm text-muted mt-1.5">{[tr('{n}% bought', { n: pct }), nameless > 0 && tr('{n} without a price', { n: nameless })].filter(Boolean).join(', ')}</p>
+        </div>}
+        <NoteHeading>{tr('Bought')}</NoteHeading>
+        {bought.length === 0 && <p className="text-muted py-2">{tr('Nothing bought yet')}</p>}
+        <ul>{(all ? bought : bought.slice(0, SHOW)).map((s) => <Purchase key={`${s.kind}-${s.id}`} s={s} cost={cost} money={money} onOpen={open} name={s.id === id ? spendKindName['Garage work'] : undefined} />)}</ul>
+        {bought.length > SHOW && <button type="button" className="link-btn" onClick={() => setAll(!all)}>{all ? tr('Show fewer') : tr('Show {n} more', { n: bought.length - SHOW })}</button>}
+        {planned.length > 0 && <>
+          <div className="flex items-center gap-3 min-h-11 mt-3"><h2 className="flex-1 text-[19px] leading-tight">{tr('To buy')}</h2><Link to={`/jobs/${id}?tab=items`} className="link-btn">{tr('Items')}</Link></div>
+          <ul>{planned.map((x) => <Line key={x.key} icon="cart" name={x.name} price={x.price != null ? money(x.price) : tr('No price')} onOpen={() => open(x.to)} />)}</ul>
+        </>}
+      </NoteBody>
+    </>
+  )
+}
+
+// ---------- Budgets (S4) ----------
+function BudgetForm({ budgets, vehicles, first, onDone }: { budgets: Budgets; vehicles: Vehicle[]; first?: string; onDone: () => void }) {
+  const ids = ['', ...[...vehicles].sort((a, b) => Number(b.id === first) - Number(a.id === first)).map((v) => v.id)]
+  const old = (id: string) => (id ? budgets.vehicles[id] : budgets.all)
+  // A year suits one vehicle better: MOT, tax and tyres come all at once.
+  const [f, setF] = useState<Record<string, { text: string; per: Budget['per'] }>>(() => Object.fromEntries(ids.map((id) => [id, { text: old(id)?.amount.toString() ?? '', per: old(id)?.per ?? (id ? 'year' : 'month') }])))
+  useEffect(() => { if (first) document.getElementById(`budget-${first}`)?.focus() }, [first])
+  async function save(e: FormEvent) {
+    e.preventDefault()
+    const was = await getBudgets(), next: Budgets = { vehicles: {} }
+    for (const id of ids) {
+      const amount = Number(f[id].text)
+      if (!(amount > 0)) continue
+      if (id) next.vehicles[id] = { amount, per: f[id].per }; else next.all = { amount, per: f[id].per }
+    }
+    await saveBudgets(next)
+    onDone()
+    showToast(tr('Saved'), () => saveBudgets(was))
+  }
+  const sign = (cur: Currency) => CURRENCIES.find((c) => c.value === cur)!.label
+  return (
+    <form onSubmit={(e) => void save(e)}>
+      {ids.map((id) => {
+        const v = vehicles.find((x) => x.id === id), name = v?.nickname ?? tr('Everything (budget)'), put = (x: Partial<{ text: string; per: Budget['per'] }>) => setF({ ...f, [id]: { ...f[id], ...x } })
+        return (
+          <div key={id} className={`flex flex-wrap items-center gap-2 py-2 ${id ? '' : 'pb-4 mb-2 border-b border-neutral'}`}>
+            <label htmlFor={`budget-${id}`} className="flex-1 max-[359px]:basis-full min-w-0 font-semibold leading-snug break-words">{name}</label>
+            <span className="box !w-[6.4rem] max-[359px]:!w-0 max-[359px]:flex-1 shrink-0 !py-0 !px-2.5 flex items-center gap-1 focus-within:!border-primary"><span className="text-muted">{sign(v ? vehicleCurrency(v) : currency)}</span>
+              <input id={`budget-${id}`} className="w-full min-w-0 h-[46px] bg-transparent !outline-none tabular" inputMode="decimal" value={f[id].text} onChange={(e) => put({ text: typedMoney(e.target.value) })} /></span>
+            <ToggleButton<Budget['per']> className="!min-h-12 w-[7.2rem] shrink-0 !justify-between" label={`${name}, ${tr('Budget')}`} value={f[id].per} options={[{ value: 'month', label: tr('a month') }, { value: 'year', label: tr('a year') }]} onChange={(per) => put({ per })} />
+          </div>
+        )
+      })}
+      <p className="text-sm leading-snug text-muted mt-1 mb-3">{tr('Leave a box empty for no budget.')}</p>
+      <SaveButton />
+    </form>
   )
 }

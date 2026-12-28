@@ -28,7 +28,7 @@ export const presets: Preset[] = [
   { key: 'coolant', title: tr('Coolant'), miles: 30000, km: 48000, months: 36, confidence: 'low', for: 'car', notEV: true },
   { key: 'dsg', title: tr('Automatic gearbox fluid'), miles: 40000, km: 64400, months: 24, confidence: 'low', for: 'car', notEV: true, optIn: true, note: tr('Automatic or DSG only.') },
   { key: 'brakes', title: tr('Check brake pads and discs'), miles: 12000, km: 19300, months: 12, confidence: 'medium', for: 'car' },
-  { key: 'tyres', title: tr('Check tyre tread and pressures'), months: 1, confidence: 'high', for: 'car', note: tr('Legal minimum tread: 1.6 mm.') },
+  { key: 'tyres', title: tr('Tyre check'), months: 1, confidence: 'high', for: 'car', note: tr('Legal minimum tread: 1.6 mm.') },
   { key: 'wipers', title: tr('Wipers'), months: 12, confidence: 'medium', for: 'car' },
   { key: 'battery', title: tr('Check 12V battery'), months: 12, confidence: 'medium', for: 'car' },
   { key: 'aircon', title: tr('Air con regas'), months: 24, confidence: 'medium', for: 'car', optIn: true },
@@ -44,7 +44,7 @@ export const presets: Preset[] = [
   { key: 'b-brake-fluid', title: tr('Brake fluid'), months: 24, confidence: 'high', for: 'bike' },
   { key: 'b-coolant', title: tr('Coolant'), months: 24, confidence: 'medium', for: 'bike' },
   { key: 'b-pads', title: tr('Check brake pads'), miles: 3000, km: 4800, confidence: 'medium', for: 'bike' },
-  { key: 'b-tyres', title: tr('Check tyre tread and pressures'), months: 1, confidence: 'high', for: 'bike', note: tr('Legal minimum tread: 1 mm.') },
+  { key: 'b-tyres', title: tr('Tyre check'), months: 1, confidence: 'high', for: 'bike', note: tr('Legal minimum tread: 1 mm.') },
 ]
 
 const isEV = (v: Vehicle) => /electric|\bev\b/i.test(v.fuel ?? '')

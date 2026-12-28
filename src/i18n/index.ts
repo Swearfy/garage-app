@@ -4,8 +4,20 @@
  * Language and currency are separate settings: a Romanian tester with a UK car can keep £.
  * Amounts are never converted; the currency setting only changes the symbol and format.
  */
-import { en, type Key } from './en'
-import { ro } from './ro'
+import { en as enBase, type Key as BaseKey } from './en'
+import { ro as roBase } from './ro'
+import { vehicle, vehicleEn } from './parts/vehicle'
+import { project, projectEn } from './parts/project'
+import { stuff, stuffEn } from './parts/stuff'
+import { wording } from './wording'
+
+// Picture garage: new text lives in parts/ (one file per area, so people don't overwrite each other).
+// Each part is keyed by the English text and holds the Romanian; English plurals go in its …En map.
+const parts = { ...vehicle, ...project, ...stuff }
+type Key = BaseKey | keyof typeof parts
+const same = Object.fromEntries(Object.keys(parts).map((k) => [k, k])) as Record<keyof typeof parts, Entry>
+const en: Record<Key, Entry> = { ...same, ...vehicleEn, ...projectEn, ...stuffEn, ...enBase }
+const ro: Record<Key, Entry> = { ...parts, ...roBase }
 
 export type Lang = 'en' | 'ro'
 export type Currency = 'GBP' | 'RON' | 'EUR'
@@ -20,7 +32,11 @@ const read = (): Saved => { try { return JSON.parse(localStorage.getItem(KEY) ??
 const phoneLang = (): Lang => (typeof navigator !== 'undefined' && navigator.language?.toLowerCase().startsWith('ro') ? 'ro' : 'en')
 export const lang: Lang = read().lang ?? phoneLang()
 export const currency: Currency = read().currency ?? (lang === 'ro' ? 'RON' : 'GBP')
+// Set once, on the first start: another language later never changes what the amounts mean.
+if (typeof localStorage !== 'undefined' && !read().currency) try { localStorage.setItem(KEY, JSON.stringify({ ...read(), currency })) } catch { /* private window */ }
 /** The BCP 47 locale for Intl (dates, numbers, money). */
+/** Mark 20 Dec: the Settings money sign for labels (£ / lei / €). */
+export const currencySign = (): string => CURRENCIES.find((c) => c.value === currency)?.label ?? '£'
 export const locale = (): string => (lang === 'ro' ? 'ro-RO' : 'en-GB')
 
 /** Saving reloads the app: many labels are worked out once, so a fresh start is the simple, safe way. */
@@ -29,7 +45,9 @@ export function saveLangSettings(next: Saved): void {
   location.reload()
 }
 
-const dict: Record<Key, Entry> = lang === 'ro' ? ro : en
+// The screen words agreed on 26 Dec win over the older texts. Keys that are gone from the code do no harm.
+const words = Object.fromEntries(Object.entries(wording).map(([k, [e, r]]) => [k, lang === 'ro' ? r : e])) as Partial<Record<Key, Entry>>
+const dict: Record<Key, Entry> = { ...(lang === 'ro' ? ro : en), ...words }
 export type Plural = { one: string; few?: string; other: string }
 export type Entry = string | Plural
 const rules = new Intl.PluralRules(locale())
@@ -43,12 +61,20 @@ export function tr(key: Key, vars: Record<string, string | number> = {}): string
 }
 
 export const num = (n: number, opts?: Intl.NumberFormatOptions) => n.toLocaleString(locale(), opts)
-export const money = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency })
+/** £64, or £7.50 when there are pennies. The one place that decides this. */
+export const moneyOf = (n: number, cur: Currency) => n.toLocaleString(locale(), { style: 'currency', currency: cur, minimumFractionDigits: Math.round(n * 100) % 100 === 0 ? 0 : 2, maximumFractionDigits: 2 })
+export const money = (n: number) => moneyOf(n, currency)
 /** Dates from a Date, an ISO day ("2026-12-18") or a timestamp. */
 const asDate = (d: Date | string | number) => (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) ? new Date(`${d}T12:00:00`) : new Date(d))
-export const fmtDate = (d: Date | string | number, opts: Intl.DateTimeFormatOptions) => asDate(d).toLocaleDateString(locale(), opts)
+// en-GB says "Sept"; the drawings say "Sep".
+export const fmtDate = (d: Date | string | number, opts: Intl.DateTimeFormatOptions) => asDate(d).toLocaleDateString(locale(), opts).replace(/\bSept\b/, 'Sep')
 export const longDay = (d: Date | string | number) => fmtDate(d, { day: 'numeric', month: 'long', year: 'numeric' })
-export const shortDayFmt = (d: Date | string | number) => fmtDate(d, { day: 'numeric', month: 'short' })
+export const dayMonth = (d: Date | string | number) => fmtDate(d, { day: 'numeric', month: 'short' })
+/** "14 Dec", with the year unless it is this year or a coming date less than 200 days away. */
+export const shortDayFmt = (d: Date | string | number) => {
+  const x = asDate(d), t = new Date(), ahead = (x.getTime() - t.getTime()) / 86_400_000
+  return fmtDate(d, { day: 'numeric', month: 'short', ...(x.getFullYear() === t.getFullYear() || (ahead > 0 && ahead < 200) ? {} : { year: 'numeric' }) })
+}
 
 if (typeof document !== 'undefined') document.documentElement.lang = lang === 'ro' ? 'ro' : 'en-GB'
 

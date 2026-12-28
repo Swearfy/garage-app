@@ -17,10 +17,13 @@ export function stageGroups(j: Job): { key: string; stage?: Stage; steps: Step[]
 
 export const orderedSteps = (j: Job) => stageGroups(j).flatMap((g) => g.steps)
 
-/** Current = first group with an unticked step (else the last). */
-export function currentGroupKey(j: Job) {
-  const gs = stageGroups(j)
-  return (gs.find((g) => g.steps.some((s) => !s.done)) ?? gs[gs.length - 1])?.key ?? LOOSE
+/**
+ * Where a step goes that comes from elsewhere (an issue, a quick note, another project): last in the section that was
+ * last added to, or in the last section. Left loose it would stand before every section and be the next step at once.
+ */
+export function lastSection(j: Job): string | undefined {
+  const stages = j.stages ?? [], last = j.steps.at(-1)?.stageId
+  return stages.some((s) => s.id === last) ? last : stages.at(-1)?.id
 }
 
 /** Next step plus "Stage 2 of 4" info for the header and the next step card. */
@@ -47,3 +50,39 @@ export function allStagesDone(j: Job) {
 }
 /** First stage that has no steps yet (to say "Stage 2: add its steps"). */
 export const firstEmptyStage = (j: Job) => stageGroups(j).find((g) => g.stage && g.steps.length === 0)
+
+/** A new step, under an existing heading, a new one, or none. */
+export function withStep(j: Job, step: Step, newHeading?: string): Pick<Job, 'steps' | 'stages'> {
+  const name = newHeading?.trim()
+  if (!name) return { steps: [...j.steps, step], stages: j.stages }
+  const stage = { id: crypto.randomUUID(), name }
+  return { steps: [...j.steps, { ...step, stageId: stage.id }], stages: [...(j.stages ?? []), stage] }
+}
+
+// ---- One flat list: steps and the headings between them, so a step can be dragged into any section.
+const HEAD = 'sec:'
+export const headId = (stageId: string) => HEAD + stageId
+export const isHead = (id: string) => id.startsWith(HEAD)
+export const flatIds = (j: Job) => stageGroups(j).flatMap((g) => [...(g.stage ? [headId(g.stage.id)] : []), ...g.steps.map((s) => s.id)])
+/** The steps in this order, each under the heading before it. */
+export function fromFlat(j: Job, ids: string[]): Step[] {
+  const byId = new Map(j.steps.map((s) => [s.id, s])), out: Step[] = []
+  let stageId: string | undefined
+  for (const id of ids) {
+    if (isHead(id)) { stageId = id.slice(HEAD.length); continue }
+    const s = byId.get(id)
+    if (s) out.push(s.stageId === stageId ? s : { ...s, stageId })
+  }
+  return out
+}
+/** One place up or down, on into the next section at the end of its own. Undefined at the very top or bottom. */
+export function shiftStep(j: Job, stepId: string, by: -1 | 1): Step[] | undefined {
+  const ids = flatIds(j), at = ids.indexOf(stepId), to = at + by
+  if (at < 0 || to < 0 || to >= ids.length) return undefined
+  return fromFlat(j, moveItem(ids, at, to))
+}
+/** One place up or down among the sections. */
+export function shiftStage(j: Job, id: string, by: -1 | 1): Stage[] | undefined {
+  const all = j.stages ?? [], at = all.findIndex((s) => s.id === id), to = at + by
+  return at < 0 || to < 0 || to >= all.length ? undefined : moveItem(all, at, to)
+}

@@ -13,10 +13,10 @@ export default defineConfig({
   base: preview ? './' : (process.env.BASE_PATH ?? '/'),
   define: { 'import.meta.env.VITE_PREVIEW': JSON.stringify(preview ? '1' : ''), __BUILD_ID__: JSON.stringify(buildId), __APP_BUILD__: JSON.stringify(new Date().toISOString().slice(0, 10)) },
   // Main bundle is ~605 kB (~191 kB gzipped, with Radix for shadcn sheets), loaded once and cached offline, so the 500 kB warning is noise here.
-  build: { chunkSizeWarningLimit: 650, ...(preview ? { outDir: 'dist-preview' } : {}) },
+  build: { chunkSizeWarningLimit: 650, ...(preview ? { outDir: 'dist-preview', /* one script, so a preview update is 2 or 3 files */ rolldownOptions: { output: { codeSplitting: false } } } : {}) },
   plugins: [
     // Mark: public/personal/ (owner's photo) is gitignored; if a public build runs where it exists, drop it anyway.
-    process.env.VITE_PUBLIC_BUILD === '1' && { name: 'drop-personal', apply: 'build', closeBundle() { rmSync('dist/personal', { recursive: true, force: true }) } },
+    process.env.VITE_PUBLIC_BUILD === '1' && { name: 'drop-personal', apply: 'build', closeBundle() { rmSync(preview ? 'dist-preview/personal' : 'dist/personal', { recursive: true, force: true }) } },
     !preview && { name: 'version-json', apply: 'build', closeBundle() { writeFileSync('dist/version.json', JSON.stringify({ id: buildId })) } },
     react(),
     tailwindcss(),

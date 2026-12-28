@@ -1,5 +1,12 @@
 import { strToU8, strFromU8, zipSync, unzipSync, type Zippable } from 'fflate'
-import { db, today } from '../db'
+import type { Table } from 'dexie'
+import { db, today, type BinEntry, type BinRow, type Job, type Setting, type Vehicle } from '../db'
+import { budgetSettings, withoutLater } from './convert13'
+import { tr } from '../i18n'
+import { mergeCardRows } from './cardFigures'
+import { isRecord, syncVehicleMileage } from './history'
+import { DEVICE_ONLY } from './vault'
+import { isoDay as localDay } from './reminders'
 
 /**
  * Backup = one zip holding:
@@ -29,7 +36,8 @@ export async function buildBackup(): Promise<Blob> {
   const files: Zippable = {}
   const all: Record<string, Row[]> = {}
   for (const t of db.tables) {
-    const rows = (await t.toArray()) as Row[]
+    let rows = (await t.toArray()) as Row[]
+    if (t.name === 'settings') rows = rows.filter((r) => !DEVICE_ONLY.includes(r.key as string))
     if (t.name === 'photos') {
       for (const r of rows) {
         const blob = r.blob as Blob
@@ -40,6 +48,15 @@ export async function buildBackup(): Promise<Blob> {
       // Mao: the user's manual PDFs go in manuals/.
       for (const r of rows) files[`manuals/${r.id}.pdf`] = new Uint8Array(await (r.blob as Blob).arrayBuffer())
       all[t.name] = rows.map(({ blob: _b, ...rest }) => ({ ...rest, file: `manuals/${rest.id}.pdf` }))
+    } else if (t.name === 'bin') {
+      // Recently deleted: its pictures go in bin/.
+      all.bin = await Promise.all((rows as unknown as BinEntry[]).map(async (b) => ({ ...b, rows: await Promise.all(b.rows.map(async (x, i) => {
+        const { blob, ...rest } = x.value as { blob?: Blob }
+        if (!blob) return x
+        files[`bin/${b.id}-${i}`] = new Uint8Array(await blob.arrayBuffer())
+        return { table: x.table, value: rest, file: `bin/${b.id}-${i}` }
+      })) }))) as unknown as Row[]
+      continue
     } else {
       all[t.name] = rows
     }
@@ -58,23 +75,65 @@ export async function buildBackup(): Promise<Blob> {
 
 export const backupFileName = () => `garage-backup-${today()}.zip`
 
-/** Restore merges by id: records in the backup replace ones with the same id; others are kept. */
-export async function restoreBackup(file: File): Promise<string> {
-  const unzipped = unzipSync(new Uint8Array(await file.arrayBuffer()))
-  const raw = unzipped['backup.json']
-  if (!raw) throw new Error('This zip has no backup.json, so it is not a Garage backup.')
-  const data = JSON.parse(strFromU8(raw)) as { tables: Record<string, Row[]> }
-  const counts: string[] = []
+export interface OpenedBackup { day?: string; vehicles: number; projects: number; items: number; reminders: number; /** Puts it back in one go. Returns the undo. */ apply: () => Promise<() => Promise<void>> }
+
+/** Reads a backup without changing anything, so the person can see what is in it first. */
+export async function openBackup(file: File): Promise<OpenedBackup> {
+  let unzipped: Record<string, Uint8Array>, data: { exportedAt?: string; tables: Record<string, Row[]> }
+  try {
+    unzipped = unzipSync(new Uint8Array(await file.arrayBuffer()))
+    data = JSON.parse(strFromU8(unzipped['backup.json']))
+    if (!data.tables) throw new Error('no tables')
+  } catch { throw new Error(tr("That file isn't a backup from this app.")) }
+  const count = (t: string) => data.tables[t]?.length ?? 0
+  return { day: data.exportedAt && localDay(new Date(data.exportedAt)), vehicles: count('vehicles'), projects: ((data.tables.jobs ?? []) as unknown as Job[]).filter((j) => !isRecord(j)).length, items: count('tools'), reminders: count('reminders'), apply: () => restore(data.tables, unzipped) }
+}
+
+/** Merges by id: records in the backup replace ones with the same id, others are kept. */
+async function restore(tables: Record<string, Row[]>, unzipped: Record<string, Uint8Array>) {
+  const before: { table: Table<Row, string>; ids: string[]; rows: Row[] }[] = []
+  // Taken out and added, not written over: the hooks in db.ts would treat it as an edit and drop a project's place in the list.
+  const swap = async (table: Table<Row, string>, ids: string[], rows: Row[]) => { await table.bulkDelete(ids); await table.bulkAdd(rows) }
   await db.transaction('rw', db.tables, async () => {
-    for (const [name, rows] of Object.entries(data.tables)) {
-      const table = db.tables.find((t) => t.name === name)
+    const merged = await sameCategories(tables.categories ?? [])
+    for (const [name, rows] of Object.entries(tables)) {
+      const table = db.tables.find((t) => t.name === name) as Table<Row, string> | undefined
       if (!table) continue   // a table this version of the app doesn't know yet
       const ready = name === 'photos' || name === 'manuals'
-        ? rows.filter((r) => unzipped[r.file as string]).map(({ file, ...r }) => ({ ...r, blob: new Blob([unzipped[file as string]], { type: name === 'manuals' ? 'application/pdf' : 'image/jpeg' }) }))
-        : rows
-      await table.bulkPut(ready)
-      counts.push(`${ready.length} ${name}`)
+        ? rows.filter((r) => unzipped[r.file as string]).map(({ file, ...r }) => ({ ...r, blob: new Blob([unzipped[file as string] as Uint8Array<ArrayBuffer>], { type: name === 'manuals' ? 'application/pdf' : 'image/jpeg' }) }))
+        // A folder chosen on a device doesn't travel; older backups still hold a useless copy of it.
+        : name === 'bin' ? (rows as unknown as BinEntry[]).map((b) => ({ ...b, rows: (b.rows as (BinRow & { file?: string })[]).map(({ file, ...x }) => (file && unzipped[file] ? { ...x, value: { ...(x.value as object), blob: new Blob([unzipped[file] as Uint8Array<ArrayBuffer>], { type: 'image/jpeg' }) } } : x)) })) as unknown as Row[]
+        : name === 'settings' ? budgetSettings((rows as unknown as Setting[]).filter((r) => !DEVICE_ONLY.includes(r.key))) as unknown as Row[]
+        : name === 'tools' ? rows.map((r) => withoutLater(r)) : rows
+      const key = table.schema.primKey.keyPath as string
+      const ids = ready.map((r) => (r as Row)[key] as string)
+      const old = (await table.bulkGet(ids)).filter((r) => r != null) as Row[]
+      if (name === 'categories') old.push(...merged.categories)
+      if (name === 'tools') { const has = new Set(ids); for (const t of merged.tools) if (!has.has(t.id as string)) { old.push(t); ids.push(t.id as string); ready.push({ ...t, categoryId: merged.to.get(t.categoryId as string) } as never) } }
+      before.push({ table, ids, rows: old })
+      await swap(table, name === 'categories' ? [...ids, ...merged.categories.map((c) => c.id as string)] : ids, ready)
     }
   })
-  return `Restored ${counts.join(', ')}.`
+  // The backup's mileage may be older than readings that stay: the newest one counts.
+  for (const v of (tables.vehicles ?? []) as unknown as Vehicle[]) {
+    const last = (await db.mileage.where('vehicleId').equals(v.id).sortBy('at')).at(-1)
+    if (last && last.at.slice(0, 10) > (v.mileageAt ?? '').slice(0, 10)) await syncVehicleMileage(v.id)
+  }
+  await mergeCardRows()   // an older backup may still have a figure twice
+  return () => db.transaction('rw', db.tables, async () => { for (const b of before) await swap(b.table, b.ids, b.rows) })
+}
+
+/**
+ * Every new app starts with its own copy of the usual categories, under other ids. One with the same name as in the backup
+ * becomes the backup's; an empty one is dropped when there is nothing in the app yet (it may be in another language).
+ */
+async function sameCategories(incoming: Row[]) {
+  const word = (c: Row) => String(c.name).trim().toLowerCase()
+  const ids = new Set(incoming.map((c) => c.id)), byName = new Map(incoming.map((c) => [word(c), c.id as string]))
+  const mine = (await db.categories.toArray() as unknown as Row[]).filter((c) => !ids.has(c.id))
+  const fresh = incoming.length > 0 && !(await db.tools.count())
+  const categories = mine.filter((c) => byName.has(word(c)) || fresh)
+  const to = new Map(categories.map((c) => [c.id as string, byName.get(word(c))]))
+  const tools = (await db.tools.toArray() as unknown as Row[]).filter((t) => to.has(t.categoryId as string))
+  return { categories, tools, to }
 }

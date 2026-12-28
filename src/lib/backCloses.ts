@@ -9,6 +9,7 @@ import { navBusy } from './navBusy'
  */
 let seq = 0
 const openStack: string[] = [] // innermost last: Back closes only the top one
+export const sheetIsOpen = (token: string) => openStack.includes(token)
 export function useBackCloses(open: boolean | undefined, close: () => void) {
   const closeRef = useRef(close)
   useEffect(() => { closeRef.current = close })
@@ -21,6 +22,10 @@ export function useBackCloses(open: boolean | undefined, close: () => void) {
     let popped = false
     const onPop = () => {
       if (openStack[openStack.length - 1] !== token) return
+      // Still on our own entry: a sheet on top of this one was closed by a button and took its entry away.
+      if (history.state?.sheet === token) return
+      // On a left-over entry above ours (a sheet that was mounted twice, as React does while developing): lib/backStack steps over it.
+      if (Number(String(history.state?.sheet ?? '').slice(6)) > Number(token.slice(6))) return
       popped = true; openStack.pop(); closeRef.current()
     }
     addEventListener('popstate', onPop)

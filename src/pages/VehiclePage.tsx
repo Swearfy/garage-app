@@ -1,265 +1,301 @@
-import { Icon } from '../components/Icon'
-import { OpenLink } from '../components/FormSheet'
-import { useState, type FormEvent } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { DndContext, MouseSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
+import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
+import { CSS } from '@dnd-kit/utilities'
+import { Link, useNavigate, useParams } from 'react-router'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, gbp, newId, now, quickLookKeys, type Vehicle } from '../db'
+import { dayOf, db, today, type Flag, type Job, type Vehicle } from '../db'
+import { useEditMode } from '../components/EditBar'
+import { FinishJob } from '../components/FinishJob'
+import { openForm } from '../components/FormSheet'
+import { Icon } from '../components/Icon'
+import { saveWithUndo, showToast } from '../components/inplace'
+import { MenuButton } from '../components/MenuButton'
+import { AddButton, flagWhen, MarkedPhoto, NoteBody, PageHead } from '../components/note'
+import { NoteBox } from '../components/NoteBox'
+import { PageTabs, usePageTab } from '../components/PageTabs'
+import { Pencil, Tap } from '../components/Tap'
+import { openReminder } from '../components/ReminderSheet'
+import { StatusTag } from '../components/StatusTag'
+import { VehicleDetails } from '../components/VehicleDetails'
+import { MilesSheet, mileageText, NewProjectSheet } from '../components/VehicleForms'
+import { useOpenRow, WorkSheet } from './HistoryPage'
+import { noClickAfterDrag } from '../lib/dragClick'
+import { dueColour, dueTone, dueWords } from '../lib/dueColour'
+import { flagTitle, openFlags, sortFlag } from '../lib/flags'
+import { completeNow } from '../lib/jobEnd'
+import { nextStepInfo } from '../lib/jobStages'
+import { loadHistory, type HistoryRow } from '../lib/history'
+import { saveMyOrder, sortProjects, startMyOrder, statusOf, useProjectSort, type ProjectSort } from '../lib/order'
+import { useBack } from '../lib/backStack'
+import { byEngine, lastTime, loadDue, remindersForJob, type Due, type Reminder } from '../lib/reminders'
 import { syncNotifications } from '../lib/remindersNotify'
-import { canonicalOwner } from '../lib/owners'
-import { InlineText, MoreMenu, PickerList, Sheet, saveWithUndo } from '../components/inplace'
-import { loadDue, removeRemindersFor } from '../lib/reminders'
-import { IconTile } from '../components/IconTile'
-import { reminderIcon } from '../components/ReminderIcon'
-import { TopBar, ConfirmDialog, PropRow, Tabs, LinkRow, useRemembered } from '../components/ui'
-import { loadSpending, monthlyBills, sum, thisMonth } from '../lib/spending'
-import { VehicleBoard } from '../components/VehicleBoard'
-import { VehicleNext } from '../components/VehicleNext'
-import { JustDue } from '../components/JustDue'
-import { distance } from '../lib/vehicles'
-import { ReminderList } from '../components/ReminderList'
-import { SpecSheet } from '../components/SpecSheet'
-import { ServiceHistory } from '../components/ServiceHistory'
-import { CURRENCIES, currency as settingsCurrency, locale } from '../i18n'
-import { multiCurrency, vehicleCurrency } from '../lib/currency'
-import { tr } from '../i18n'
-import { UnitChangeSheet } from '../components/UnitChangeSheet'
-import { PhotoSheet, FigureSheet, RoadStatus, VehiclePhoto } from '../components/VehicleSheets'
+import { bySoonest, mainDue, repeats, type MainKey } from '../lib/vehicleLines'
+import { laidUpAs, roadOf, roadOptions, roadOptionsFor, type Road } from '../lib/vehicles'
+import { midSentence, pausedLine } from '../lib/waiting'
+import { vehicleCurrency } from '../lib/currency'
+import { moneyOf, num, shortDayFmt, tr } from '../i18n'
 
+export { waitingWhy } from '../lib/waiting'
+
+/**
+ * One vehicle (PAGE-RULES 3): the header and three tabs. Overview has what needs you, Service what comes round and what was done,
+ * Details the figures and what it is. Each thing is changed in one place only.
+ */
+type DueItem = { r: Reminder; due: Due }
+const tabs = ['overview', 'service', 'details'] as const
+const sorts: { value: ProjectSort; label: string; hint: string }[] = [
+  { value: 'status', label: tr('Status'), hint: tr('in progress first') }, { value: 'changed', label: tr('Last edited'), hint: tr('newest first') },
+  { value: 'added', label: tr('Date added'), hint: tr('newest first') }, { value: 'mine', label: tr('My order'), hint: tr('drag to move') },
+]
+const SHOW_DONE = 5
 
 export function VehiclePage() {
   const { id = '' } = useParams()
-  const v = useLiveQuery(() => db.vehicles.get(id), [id])
-  const [reading, setReading] = useState('')
-  const [saved, setSaved] = useState('')
-  const [curOpen, setCurOpen] = useState(false)
-  const [unitOpen, setUnitOpen] = useState(false) // Mark: miles ↔ km
-  const [photoOpen, setPhotoOpen] = useState(false)
-  const [fig, setFig] = useState<[string, string, string] | null>(null)
-  const [lowerCheck, setLowerCheck] = useState(false)
-  const [editing, setEditing] = useState(false)
-  const [confirmDelete, setConfirmDelete] = useState(false)
-  const navigate = useNavigate()
-  const [justSaved, setJustSaved] = useState<{ from?: number; at: string } | null>(null)
-  const [tab, setTab] = useRemembered<'board' | 'reminders' | 'history' | 'specs'>('vehicleTab2', 'board')
-
-  if (v === undefined) return <TopBar title={tr('Vehicle')} back="/" />
-  if (v === null) return <TopBar title={tr('Vehicle not found')} back="/" />
-  const unitWord = v.unit === 'mi' ? 'miles' : 'km'
-
-  async function updateMileage(e: FormEvent | null, force = false) {
-    e?.preventDefault()
-    if (!v) return
-    const n = Number(reading)
-    if (!force && v.mileage != null && n < v.mileage) { setLowerCheck(true); return }
-    setLowerCheck(false)
-    setJustSaved({ from: v.mileage, at: now() })
-    await db.mileage.add({ id: newId(), vehicleId: v.id, at: now(), reading: n, unit: v.unit })
-    await db.vehicles.update(v.id, { mileage: n, mileageAt: now(), updatedAt: now() })
-    setSaved(`Saved: ${distance(n, v.unit)}.`)
-    setReading(''); setEditing(false)
-  }
-
-  const save = (patch: Partial<Vehicle>) => saveWithUndo(db.vehicles, v.id, patch)
-  async function remove() {
-    if (!v) return
-    await db.mileage.where('vehicleId').equals(v.id).delete()
-    if (v.photoId) await db.photos.delete(v.photoId)
-    // Keep its jobs: they move to General.
-    await db.jobs.where('vehicleId').equals(v.id).modify((j) => { j.vehicleId = undefined })
-    await db.vehicles.delete(v.id)
-    await removeRemindersFor(v.id)
-    navigate('/', { replace: true })
-  }
-
-
+  const [tab, setTab] = usePageTab(tabs)
+  const [miles, setMiles] = useState(false)
+  const edit = useEditMode()
+  const data = useLiveQuery(async () => {
+    const v = await db.vehicles.get(id)
+    if (!v) return { v: null }
+    await db.mileage.count()
+    const [flags, jobs, due, history] = await Promise.all([openFlags(id), db.jobs.where('vehicleId').equals(id).toArray(), loadDue(id), loadHistory(id)])
+    return { v, flags, jobs, any: history.rows.length > 0, past: history.rows.filter((r) => r.kind !== 'miles' && r.kind !== 'cost'), due: due.filter((x) => x.r.kind !== 'mileage') }
+  }, [id])
+  if (!data) return null
+  if (!data.v) return <PageHead title={tr('Vehicle not found')} back="/" />
+  const { v, flags, jobs, due, past, any } = data
   return (
     <>
-      {/* Anya 22:45: no Edit page link; change things where you see them. ⋯ holds the rest. */}
-      <TopBar parent title={tr('Garage')} back="/" search={false} action={<span className="flex items-center gap-2">
-        {/* User (preview comment 18 Dec 21:13): delete as an icon before ⋯. It still asks first. */}
-        <button type="button" className="btn btn-ghost btn-icon" aria-label={tr('Delete this vehicle')} onClick={() => setConfirmDelete(true)}><Icon name="trash" /></button>
-        <MoreMenu title={v.nickname} actions={[
-          { label: v.unit === 'mi' ? tr('Change to km') : tr('Change to miles'), onClick: () => setUnitOpen(true) },
-        ]} />
-      </span>} />
-      <UnitChangeSheet v={v} open={unitOpen} onClose={() => setUnitOpen(false)} />
-      <Sheet open={curOpen} title={tr('Money for this vehicle')} onClose={() => setCurOpen(false)}>
-        <PickerList value={vehicleCurrency(v)} options={CURRENCIES.map((c) => ({ value: c.value, label: c.label }))}
-          onPick={async (c) => { setCurOpen(false); await save({ currency: c === settingsCurrency ? undefined : c }) }} />
-      </Sheet>
-      <PhotoSheet v={v} open={photoOpen} onClose={() => setPhotoOpen(false)} />
-      <FigureSheet v={v} k={fig?.[0] ?? null} label={fig?.[1] ?? ''} placeholder={fig?.[2] ?? ''} onClose={() => setFig(null)} />
-      {/* Mark (K's feedback: "cant add picture", hidden under ⋯): the photo, or a clear place to add one, on top. */}
-      <VehiclePhoto v={v} onOpen={() => setPhotoOpen(true)} />
-      <div className="px-4">
-        <h1 className="text-[26px] leading-tight font-bold">
-          <InlineText quiet label={tr('Vehicle name')} value={v.nickname} onSave={(x) => { if (x) return save({ nickname: x }) }} inputClass="text-[26px] font-bold" />
-        </h1>
-      </div>
+      <VehicleHead v={v}
+        sub={mileageText(v) ? [mileageText(v), v.mileageAt && shortDayFmt(dayOf(v.mileageAt))].filter(Boolean).join(', ') : v.unit === 'km' ? tr('No km yet') : tr('No miles yet')}
+        action={<AddButton onClick={() => setMiles(true)}>{tr('Mileage')}</AddButton>} />
+      <PageTabs label={v.nickname} value={tab} onChange={setTab} tabs={[{ value: 'overview', label: tr('Overview') }, { value: 'service', label: tr('Service') }, { value: 'details', label: tr('Details') }]} />
+      <NoteBody>
+        {tab === 'overview' && <Overview v={v} flags={flags} jobs={jobs} due={due} />}
+        {tab === 'service' && <Service v={v} due={due} past={past} any={any} />}
+        {tab === 'details' && <VehicleDetails v={v} edit={edit} />}
+      </NoteBody>
+      <MilesSheet v={v} open={miles} onClose={() => setMiles(false)} />
+    </>
+  )
+}
 
-      {/* Anya 22:20: header + one meta line with the mileage and an Update button (readings live in Upkeep). */}
-      {/* AN7: header = name, then one line. The photo is on the Garage card; dropping the thumbnail gives the line the full width at 360 px. */}
-      <div className="mx-4 mb-3">
-        <span className="block min-w-0">
-          {/* QA AN7/CH20: one line "reg · mileage · Update"; the model lives in Specs. A wrap carries the dot with the next item. */}
-          <span className="flex flex-wrap items-center gap-x-2">
-            <RoadStatus v={v} />
-            {v.reg && <span className="whitespace-nowrap">{v.reg}</span>}
-            <span className="inline-flex items-center gap-2 whitespace-nowrap">
-            {v.reg && <span aria-hidden="true">·</span>}
-            {editing ? (
-              <form className="inline-flex items-center gap-1" onSubmit={updateMileage}>
-                <input autoFocus aria-label={`Mileage in ${unitWord}`} className="w-28 bg-transparent rounded-lg outline outline-1 outline-primary px-2 py-1 tabular" type="number" inputMode="numeric" min="0"
-                  value={reading} placeholder={v.mileage != null ? String(v.mileage) : unitWord}
-                  onChange={(e) => setReading(e.target.value)}
-                  onBlur={() => { if (reading.trim()) void updateMileage(null); else setEditing(false) }}
-                  onKeyDown={(e) => { if (e.key === 'Escape') { if (reading.trim()) void updateMileage(null); else setEditing(false) } }} />
-                <span className="text-muted">{v.unit}</span>
-              </form>
-            ) : (
-              <button type="button" className="tabular min-h-11 rounded-lg px-2 -mx-2 hover:bg-base-200" onClick={() => setEditing(true)} aria-label={`Mileage: ${v.mileage != null ? distance(v.mileage, v.unit) : 'none yet'}. Tap to update`}>
-                {v.mileage != null ? <>{distance(v.mileage, v.unit)} <span aria-hidden="true">·</span> <span className="text-primary font-bold">{tr('Update')}</span></> : <span className="text-primary font-bold">{tr('Add mileage')}</span>}
-              </button>
-            )}
-            </span>
-          </span>
+/** Always two lines: the plate stands beside the name, or, when it doesn't fit there, in front of the miles under it. */
+function VehicleHead({ v, sub, action }: { v: Vehicle; sub?: string; action: ReactNode }) {
+  const goBack = useBack('/')
+  const all = useRef<HTMLDivElement>(null), name = useRef<HTMLSpanElement>(null), [beside, setBeside] = useState(true)
+  useLayoutEffect(() => {
+    const box = all.current!
+    const look = () => {
+      const plate = box.querySelector<HTMLElement>('.plate')?.offsetWidth ?? 0, button = box.querySelector<HTMLElement>('.add-btn')?.offsetWidth ?? 0
+      setBeside(!plate || name.current!.offsetWidth + 10 + plate + 12 + button <= box.clientWidth)
+    }
+    const watch = new ResizeObserver(look)
+    look(); watch.observe(box); watch.observe(name.current!)
+    return () => watch.disconnect()
+  }, [v.nickname, v.reg])
+  const plate = v.reg && <span className="plate plate-s font-sans shrink-0">{v.reg}</span>
+  // A long name is set smaller, as on a project.
+  const size = v.nickname.length > 24 ? 'text-[20px]' : 'text-[26px] max-[359px]:text-[22px]'
+  const title = <h1 className={`flex-1 min-w-0 flex items-center gap-2.5 ${size} leading-tight`}><span className="min-w-0 break-words">{v.nickname}</span>{beside && plate}</h1>
+  return (
+    <header className="flex items-start gap-1 px-4 pt-[calc(14px+env(safe-area-inset-top))] pb-2 min-h-16">
+      <a href="#/" onClick={(e) => { e.preventDefault(); goBack() }} aria-label={tr('Back')} className="w-11 h-11 -ms-2 shrink-0 flex items-center justify-center"><Icon name="arrowBack" /></a>
+      <div ref={all} className={`relative flex-1 min-w-0 ${beside ? 'flex items-start gap-3 [&>div]:pt-1.5' : 'pt-1.5'}`}>
+        {/* Only there to be measured: clipped, or a long name would make the page wider than the screen. */}
+        <span aria-hidden className="absolute inset-0 overflow-clip invisible"><span ref={name} className={`inline-block whitespace-nowrap font-display font-bold ${size}`}>{v.nickname}</span></span>
+        {beside ? <><div className="flex-1 min-w-0">{title}{sub && <p className="text-sm text-muted">{sub}</p>}</div>{action}</>
+          : <><div className="flex items-start gap-3 [&>.add-btn]:-mt-1.5">{title}{action}</div><p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 mt-1.5 text-sm text-muted">{plate}{sub}</p></>}
+      </div>
+    </header>
+  )
+}
+
+const Head = ({ title, n, children }: { title: string; n?: number; children?: ReactNode }) => (
+  <div className="flex items-center gap-2 min-h-11"><h2 className="flex-1 min-w-0 text-[19px] leading-tight">{title}{!!n && <> <span className="tabular">{n}</span></>}</h2>{children}</div>
+)
+const None = ({ children }: { children: string }) => <p className="text-muted pb-1">{children}</p>
+
+// ---------- Overview ----------
+function Overview({ v, flags, jobs, due }: { v: Vehicle; flags: Flag[]; jobs: Job[]; due: DueItem[] }) {
+  const nav = useNavigate()
+  const [adding, setAdding] = useState(false), [finishing, setFinishing] = useState<Job | null>(null)
+  const [sort, setSort] = useProjectSort()
+  const list = sortProjects(jobs, sort), sortName = sorts.find((x) => x.value === sort)!.label
+
+  async function tick(j: Job) {
+    // Anything left to look at (steps, items, a reminder to restart) asks first. Only a bare project completes at once.
+    if (j.steps.some((s) => !s.done) || j.parts.length || (await remindersForJob(j)).length) { setFinishing(j); return }
+    showToast(tr('{x} is done', { x: j.title }), await completeNow(j))
+  }
+  async function road(s: Road) {
+    await saveWithUndo(db.vehicles, v.id, { laidUp: laidUpAs(s, v.laidUp?.since ?? today()) }, roadOptions.find((x) => x.value === s)!.label)
+    void syncNotifications()
+  }
+  const addMain: Record<MainKey, Record<string, string>> = { mot: { kind: 'mot' }, tax: { kind: 'tax' }, oil: { kind: 'service', title: tr('Oil change') } }
+  return <>
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 max-[359px]:gap-x-2">
+      <MenuButton<Road> label={tr('Status')} value={roadOf(v)} options={roadOptionsFor(v.kind)} onPick={(s) => void road(s)} />
+      <span className={`flex-1 min-w-min max-w-full break-words ${(v.owner ?? '').length >= 14 ? 'order-last basis-full' : (v.owner ?? '').length > 5 ? 'max-[359px]:order-last max-[359px]:basis-full' : ''}`}>{v.owner || tr('Mine')}</span>
+      <Link to={`/spending?vehicle=${v.id}`} className="link-btn shrink-0 ms-auto max-[359px]:!text-[14px]">{tr('Spending')}</Link>
+    </div>
+    <div className="due-boxes mt-2.5">{mainDue(v, due).map((m) => (
+      <button key={m.key} type="button" className={`due-box !justify-start ${dueColour[m.tone].border}`} onClick={() => (m.item ? openReminder(m.item.r.id) : openForm({ kind: 'reminder', q: { vehicle: v.id, ...addMain[m.key] } }))}>
+        <span className={`flex items-center gap-1.5 text-[13px] font-semibold ${dueColour[m.tone].text}`}><Icon name={m.unset ? 'add' : m.noDate ? 'event' : dueColour[m.tone].icon} size={14} />{m.label}</span>
+        <span className="text-sm break-words">{m.words}</span>
+      </button>
+    ))}</div>
+    <div className="mt-2.5"><NoteBox value={v.notes} onSave={(text) => saveWithUndo(db.vehicles, v.id, { notes: text || undefined }, tr('Saved'))} /></div>
+
+    <section className="mt-3">
+      <Head title={tr('Issues')} n={flags.length}><AddButton onClick={() => nav(`/garage/${v.id}/forget/new`)}>{tr('Issue')}</AddButton></Head>
+      {flags.length ? <>
+        <ul>{flags.map((f) => <FlagLine key={f.id} f={f} vehicleId={v.id} />)}</ul>
+        <p className="text-sm text-muted pt-2">{tr('Start fixing one and it moves to Projects.')}</p>
+      </> : <None>{tr('No issues')}</None>}
+    </section>
+
+    <section className="mt-3">
+      <Head title={tr('Projects')} n={list.length}>
+        {list.length > 1 && <MenuButton<ProjectSort> className="add-btn !text-muted" label={`${tr('Sort projects')}: ${sortName}`} value={sort} options={sorts} onPick={(x) => void (x === 'mine' ? startMyOrder() : Promise.resolve()).then(() => setSort(x))}><Icon name="swapVert" size={18} />{sortName}</MenuButton>}
+        <AddButton onClick={() => setAdding(true)}>{tr('Project')}</AddButton>
+      </Head>
+      {list.length ? <ProjectLines jobs={list} all={list} drag={sort === 'mine'} onTick={(j) => void tick(j)} /> : <None>{tr('No projects yet')}</None>}
+    </section>
+
+    <NewProjectSheet vehicleId={v.id} open={adding} onClose={() => setAdding(false)} onAdded={(x) => nav(`/jobs/${x}`)} />
+    {finishing && <FinishJob job={finishing} open onClose={() => setFinishing(null)} />}
+  </>
+}
+
+const flagTone: Record<Flag['when'], string> = { soon: 'text-error', next: 'text-warning', someday: 'text-muted' }
+/** The square tick = fixed. The rest of the line opens the issue. */
+function FlagLine({ f, vehicleId }: { f: Flag; vehicleId: string }) {
+  const photo = useLiveQuery(() => (f.photoId ? db.photos.get(f.photoId) : undefined), [f.photoId])
+  return (
+    <li className="note-line flex items-center gap-1.5">
+      <button type="button" className="tick-btn" aria-label={tr('Mark {x} as fixed', { x: flagTitle(f) })} onClick={() => void sortFlag(f)}><span className="tick" /></button>
+      <Tap to={`/garage/${vehicleId}/forget/${f.id}`} className="flex-1 min-w-0 flex items-center gap-2.5 py-2 min-h-16">
+        {photo ? <MarkedPhoto p={photo} className="w-12 h-12 shrink-0" /> : <span className={`line-pic ${flagTone[f.when]}`}><Icon name="flag" size={22} /></span>}
+        <span className="flex-1 min-w-0">
+          <span className="block leading-snug break-words font-medium">{flagTitle(f)}</span>
+          <span className={`flex items-center gap-1.5 text-sm font-semibold ${flagTone[f.when]}`}><Icon name="flag" size={15} />{flagWhen[f.when]}</span>
         </span>
-      </div>
-      {(saved || justSaved) && (
-        <div className="mx-4 mb-3">
-          <p role="status" className="text-sm mb-1">{saved}</p>
-          {justSaved && <JustDue vehicleId={v.id} fromReading={justSaved.from} savedAt={justSaved.at} />}
-        </div>
-      )}
-
-      <VehicleStats v={v} />
-      <VehicleNext vehicleId={v.id} />
-
-      <Tabs label={tr('Vehicle sections')} value={tab} onChange={setTab} options={[
-        { value: 'board', label: tr('Board') }, { value: 'reminders', label: tr('Reminders') }, { value: 'history', label: tr('History') }, { value: 'specs', label: tr('Specs') },
-      ]} />
-
-      {tab === 'board' && <VehicleBoard vehicleId={v.id} />}
-
-      {tab === 'specs' && (
-        <>
-
-          <section aria-labelledby="ql-h" className="bg-base-200 rounded-lg mx-4 mb-4 px-4 py-2">
-            <h2 id="ql-h" className="section-label pt-2">{tr('Quick look')}</h2>
-            {quickLookKeys.map(([k, label]) => {
-              const f = v.specs?.[k]
-              return (
-                <button key={k} type="button" className="block w-full text-left rounded-lg hover:bg-base-300/40" onClick={() => setFig([k, label, ''])} aria-label={`${label}: ${f?.value ?? tr('Not added')}`}>
-                  {f?.value ? <PropRow label={label} value={f.value} confirmed={f.confirmed} />
-                    : <PropRow label={label} value={<span className="text-primary font-bold">{tr('Add')}</span>} />}
-                </button>
-              )
-            })}
-            <p className="text-sm text-muted py-2">{tr('"Not confirmed" means it isn\'t from the maker yet. Where each figure comes from is on the torque and fluids sheet. If a sticker on the vehicle says something different, the sticker wins.')}</p>
-          </section>
-
-          <SpecSheet vehicleId={v.id} />
-
-          <section aria-labelledby="det-h" className="bg-base-200 rounded-lg mx-4 mb-4 px-4 py-2">
-            <h2 id="det-h" className="section-label pt-2">{tr('Details')}</h2>
-            {/* Anya 22:45: each detail edits in place; Undo in the toast is the way back. */}
-            {([['reg', tr('Registration')], ['make', tr('Make')], ['model', tr('Model')], ['fuel', tr('Fuel')], ['engineCode', tr('Engine code')]] as const).map(([k, label]) => (
-              <PropRow key={k} label={label} value={<InlineText label={label} placeholder={tr('Not added')} value={v[k]} onSave={(x) => save({ [k]: x || undefined })} />} />
-            ))}
-            <PropRow label={tr('Owner')} value={<InlineText label={tr('Owner')} placeholder={tr('Me')} value={v.owner} onSave={async (x) => { await save({ owner: await canonicalOwner(x) }); void syncNotifications() }} />} />
-            {multiCurrency() && (
-              <PropRow label={tr('Money')} value={
-                <button type="button" className="min-h-11 px-2 -mx-2 rounded-lg hover:bg-base-300 text-right" aria-label={tr('Money: {x}. Tap to change', { x: CURRENCIES.find((c) => c.value === vehicleCurrency(v))!.label })} onClick={() => setCurOpen(true)}>
-                  {CURRENCIES.find((c) => c.value === vehicleCurrency(v))!.label}
-                </button>} />
-            )}
-            <PropRow label={tr('Year')} value={<InlineText label={tr('Year')} placeholder={tr('Not added')} value={v.year ? String(v.year) : ''} onSave={(x) => { const n = Number(x); if (!x || (n > 1885 && n < 2100)) return save({ year: x ? n : undefined }) }} />} />
-            {v.firstRegistered && <PropRow label={tr('First registered')} value={new Date(v.firstRegistered).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' })} />}
-            <div className="py-2"><span className="block text-muted mb-1">{tr('Notes')}</span>
-              <InlineText multiline label={tr('Notes')} placeholder={tr('Add a note')} value={v.notes} onSave={(x) => save({ notes: x || undefined })} /></div>
-          </section>
-
-        </>
-      )}
-
-      {tab === 'reminders' && <ReminderList vehicleId={v.id} />}
-
-      {tab === 'history' && (
-        <>
-          <ServiceHistory vehicleId={v.id} />
-          <VehicleSpending vehicleId={v.id} />
-        </>
-      )}
-
-
-
-      <ConfirmDialog open={lowerCheck} title={tr('Lower than last time?')}
-        text={`${Number(reading).toLocaleString(locale())} is lower than the last reading (${v.mileage?.toLocaleString(locale())}). Save it anyway?`}
-        confirm="Save anyway" onConfirm={() => updateMileage(null, true)} onCancel={() => { setLowerCheck(false); setEditing(false); setReading('') }} />
-      {/* Anya 22:45 #3: the one delete that asks first, because its history goes too. */}
-      <ConfirmDialog open={confirmDelete} title={tr('Delete this vehicle?')} text={`${v.nickname}, its mileage readings and reminders will be removed. Its jobs move to General. This can't be undone.`}
-        confirm="Delete" onConfirm={remove} onCancel={() => setConfirmDelete(false)} />
-    </>
+        <Icon name="chevron" size={20} className="text-muted" />
+      </Tap>
+    </li>
   )
 }
 
-/** Final look (Anya 00:25): three stat tiles under the header: MOT, Oil in, This year. */
-function VehicleStats({ v }: { v: Vehicle }) {
-  const due = useLiveQuery(() => loadDue(v.id), [v.id])
-  const year = useYearSpend(v.id)
-  const mot = due?.find((x) => x.r.kind === 'mot')
-  const oil = due?.find((x) => x.r.kind === 'service' && reminderIcon(x.r).icon === 'drop')
-  const tiles = [
-    { icon: 'motTick', tint: 'teal', label: tr('MOT'), value: mot ? mot.due.short : '–', warn: mot && mot.due.state !== 'ok' },
-    { icon: 'drop', tint: 'orange', label: tr('Oil in'), value: oil ? oil.due.short : '–', warn: oil && oil.due.state !== 'ok' },
-    { icon: 'receipt', tint: 'green', label: tr('This year'), value: year ? gbp(year.total) : '–', warn: false },
-  ] as const
+/** In My order, hold a project's tick box to drag it (its words can be selected). */
+function ProjectLines({ jobs, all, drag, onTick }: { jobs: Job[]; all: Job[]; drag: boolean; onTick: (j: Job) => void }) {
+  const key = all.map((j) => j.id).join()
+  // The new order shows at once, before the database has caught up.
+  const [moved, setMoved] = useState<{ from: string; ids: string[] } | null>(null)
+  const byId = new Map(jobs.map((j) => [j.id, j]))
+  const order = moved?.from === key ? moved.ids : jobs.map((j) => j.id)
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
+  )
+  function drop({ active, over }: DragEndEvent) {
+    noClickAfterDrag()
+    if (!over || over.id === active.id) return
+    const ids = arrayMove(order, order.indexOf(String(active.id)), order.indexOf(String(over.id)))
+    setMoved({ from: key, ids })
+    void saveMyOrder([...ids, ...all.map((j) => j.id).filter((x) => !ids.includes(x))]).then((undo) => { setMoved(null); showToast(tr('Moved'), undo) })
+  }
   return (
-    <ul className="mx-4 mb-3 grid grid-cols-3 gap-2" aria-label={tr('Summary')}>
-      {tiles.map((t) => (
-        <li key={t.label} className="min-w-0 rounded-lg bg-base-200 p-3">
-          <IconTile name={t.icon} tint={t.tint} size={32} />
-          <span className="block text-sm text-muted mt-2 truncate">{t.label}</span>
-          <span className={`block font-display text-lg leading-tight truncate tabular ${t.warn ? 'text-warning' : 'text-strong'}`}>{t.value}</span>
-        </li>
-      ))}
-    </ul>
+    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={drop} onDragCancel={noClickAfterDrag}>
+      <SortableContext items={order} strategy={verticalListSortingStrategy} disabled={!drag}>
+        <ul>{order.map((id) => byId.get(id)).map((j) => j && <ProjectLine key={j.id} j={j} onTick={() => onTick(j)} />)}</ul>
+      </SortableContext>
+    </DndContext>
   )
 }
 
-function useYearSpend(vehicleId: string) {
-  return useLiveQuery(async () => {
-    const all = await loadSpending(); const y = thisMonth().slice(0, 4)
-    const mine = all.spends.filter((s) => s.vehicleId === vehicleId && s.day.startsWith(y)).sort((a, b) => b.day.localeCompare(a.day))
-    const months = Array.from({ length: Number(thisMonth().slice(5, 7)) }, (_, i) => `${y}-${String(i + 1).padStart(2, '0')}`)
-    const bills = all.bills.filter((b) => b.vehicleId === vehicleId)
-    const billTotal = months.reduce((s, m) => s + monthlyBills(bills, m), 0)
-    return { mine, total: sum(mine) + billTotal, billTotal, y }
-  }, [vehicleId])
+/** "2 of 5, grind the left sill". Paused: "1 of 4, paused: too cold, back 1 Mar". */
+function projectSub(j: Job): string {
+  const n = j.steps.length ? tr('{done} of {n}', { done: j.steps.filter((s) => s.done).length, n: j.steps.length }) : ''
+  const next = nextStepInfo(j)?.step.text
+  if (statusOf(j) !== 'paused') return [n, next && midSentence(next)].filter(Boolean).join(', ')
+  const why = pausedLine(j)
+  return [n, why && (n ? tr('paused: {x}', { x: why }) : tr('Paused: {x}', { x: why }))].filter(Boolean).join(', ')
 }
 
-/** This vehicle's spending this year, newest first (first 7), then a link to Spending. */
-function VehicleSpending({ vehicleId }: { vehicleId: string }) {
-  const d = useYearSpend(vehicleId)
-  if (!d) return null
+function ProjectLine({ j, onTick }: { j: Job; onTick: () => void }) {
+  const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: j.id })
+  const first = j.log?.find((e) => e.photoId)?.photoId, photo = useLiveQuery(() => (first ? db.photos.get(first) : undefined), [first])
+  const paused = statusOf(j) === 'paused', sub = projectSub(j)
   return (
-    <>
-      <div className="card bg-base-200 mx-4 mb-3 p-4">
-        <span className="section-label">{tr('Spent in')}{' '}{d.y}</span>
-        <span className="text-3xl font-bold tabular">{gbp(d.total)}</span>
-        {d.billTotal > 0 && <span className="text-muted">{tr('Includes')}{' '}{gbp(d.billTotal)}{' '}{tr('of monthly running costs.')}</span>}
-      </div>
-      {d.mine.length === 0 ? <p className="mx-4 mb-3 text-muted">{tr('Nothing bought for this vehicle yet this year.')}</p> : (
-        <ul className="mx-4 divide-y divide-neutral">
-          {d.mine.slice(0, 7).map((s) => (
-            <li key={`${s.kind}-${s.id}`}><OpenLink to={s.link} className="flex justify-between gap-3 py-2 min-h-12 items-center">
-              <span><span className="block">{s.label}</span><span className="block text-sm text-muted">{s.kind === 'Bills' ? tr("Running cost") : s.kind} · {new Date(s.day).toLocaleDateString(locale(), { day: 'numeric', month: 'short' })}</span></span>
-              <b className="tabular">{gbp(s.amount)}</b>
-            </OpenLink></li>
-          ))}
-        </ul>
-      )}
-      <LinkRow to="/spending">{tr('All spending')}</LinkRow>
-    </>
+    <li ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }} className={`note-line flex items-center gap-1.5 ${isDragging ? 'relative z-10 bg-base-200 rounded-[10px]' : ''}`}>
+      <button type="button" {...listeners} className="tick-btn select-none [-webkit-touch-callout:none]" aria-label={tr('Mark {x} as done', { x: j.title })} onClick={onTick}><span className="tick" /></button>
+      <Tap to={`/jobs/${j.id}`} className="flex-1 min-w-0 flex items-center gap-2.5 py-2 min-h-16">
+        {photo ? <MarkedPhoto p={photo} className="w-12 h-12 shrink-0" /> : <span className="line-pic text-muted"><Icon name="build" size={21} /></span>}
+        <span className="flex-1 min-w-0">
+          <span className="block leading-snug break-words font-medium">{j.title}</span>
+          {sub && <span className={`block text-sm leading-snug break-words ${paused ? 'paused-text' : 'text-muted'}`}>{sub}</span>}
+          {/* A small phone has no room for it beside the words. */}
+          <span className="min-[360px]:hidden flex mt-1.5"><StatusTag job={j} /></span>
+        </span>
+      </Tap>
+      <span className="max-[359px]:hidden"><StatusTag job={j} /></span>
+    </li>
   )
+}
+
+// ---------- Service ----------
+function Service({ v, due, past, any }: { v: Vehicle; due: DueItem[]; past: HistoryRow[]; any: boolean }) {
+  const [adding, setAdding] = useState(false), [showOff, setShowOff] = useState(false)
+  /** "Last 20 May, 63,700", or how it comes back when it was never done. */
+  const second = (r: Reminder) => {
+    if (byEngine(r, v)) return tr('By this engine')
+    const last = lastTime(r)
+    return last ? tr('Last {x}', { x: [shortDayFmt(last.at), last.reading != null && num(last.reading)].filter(Boolean).join(', ') }) : repeats(r, v)
+  }
+  const list = bySoonest(v, due), on = list.filter((x) => !x.r.off), off = list.filter((x) => x.r.off)
+  const line = ({ r, due: d }: DueItem) => {
+    const c = dueColour[dueTone(r, d, v)], noDate = d.state === 'unknown'
+    return (
+      <li key={r.id} className="note-line flex items-center gap-2.5 min-h-[53px] py-1">
+        <Icon name={noDate ? 'event' : c.icon} size={20} className={`shrink-0 ${c.text}`} />
+        <span className="flex-1 min-w-0 flex flex-wrap items-center gap-x-3">
+          <span className="grow shrink basis-32 min-w-0"><span className="block leading-snug break-words font-medium">{r.title}</span><span className="block text-sm leading-snug text-muted">{second(r)}</span></span>
+          <span className={`text-[15px] tabular ${c.text}`}>{noDate ? tr('Add a date (due)') : dueWords(d, v)}</span>
+        </span>
+        <Pencil label={r.title} onClick={() => openReminder(r.id)} />
+      </li>
+    )
+  }
+  const [openRow, record] = useOpenRow(v)
+  const cur = vehicleCurrency(v), lines = past.slice(0, SHOW_DONE), wide = (l: string[]) => `${Math.max(0, ...l.map((x) => x.length))}ch`
+  const miles = wide(lines.map((r) => (r.reading != null ? num(r.reading) : ''))), costs = wide(lines.map((r) => (r.cost != null ? moneyOf(r.cost, cur) : '')))
+  const long = lines.some((r) => /\d{4}$/.test(shortDayFmt(r.day)))
+  return <>
+    <div className="-mt-2.5"><Head title={tr('Coming up')}><AddButton onClick={() => openForm({ kind: 'reminder', q: { vehicle: v.id } })}>{tr('Reminder')}</AddButton></Head></div>
+    {due.length === 0 && <None>{tr('No reminders yet')}</None>}
+    <ul>{on.map((x) => line(x))}</ul>
+    {off.length > 0 && <>
+      <button type="button" className="link-btn !text-muted" aria-expanded={showOff} onClick={() => setShowOff(!showOff)}>{tr('Off, {n}', { n: off.length })}<Icon name="chevron" size={18} className={showOff ? '-rotate-90' : 'rotate-90'} /></button>
+      {showOff && <ul>{off.map((x) => line(x))}</ul>}
+    </>}
+    <section className="mt-3">
+      <Head title={tr('History')}>
+        {any && <Link to={`/garage/${v.id}/history`} className="add-btn">{tr('See all')}</Link>}
+        <AddButton onClick={() => setAdding(true)}>{tr('Record')}</AddButton>
+      </Head>
+      {past.length === 0 && <None>{tr('No records yet')}</None>}
+      <ul>{lines.map((r) => (
+        <li key={r.key}><Tap onClick={() => openRow(r)} className="note-line w-full flex items-baseline gap-2.5 py-3 text-start">
+          <span className={`${long ? 'w-22' : 'w-13'} shrink-0 whitespace-nowrap text-sm text-muted`}>{shortDayFmt(r.day)}</span>
+          <span className="flex-1 min-w-0 leading-snug break-words">{r.title}</span>
+          <span className="shrink-0 text-end text-sm text-muted tabular" style={{ minWidth: miles }}>{r.reading != null ? num(r.reading) : ''}</span>
+          <span className="shrink-0 text-end text-[15px] tabular" style={{ minWidth: costs }}>{r.cost != null ? moneyOf(r.cost, cur) : ''}</span>
+        </Tap></li>
+      ))}</ul>
+    </section>
+    {record}
+    <WorkSheet v={v} open={adding} onClose={() => setAdding(false)} />
+  </>
 }

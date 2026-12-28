@@ -6,9 +6,7 @@ export const convert = (n: number, from: DistanceUnit, to: DistanceUnit) =>
   from === to ? n : from === 'mi' ? n * KM_PER_MI : n / KM_PER_MI
 /** Readings (odometer) stay exact to the unit. */
 export const convertReading = (n: number, from: DistanceUnit, to: DistanceUnit) => Math.round(convert(n, from, to))
-/** Intervals become round numbers people use: under 1,000 to the nearest 100, else 250 mi / 500 km. */
+/** Intervals to the nearest 100: still a round number, and what is due hardly moves. There and back gives the same one. */
 export function convertInterval(n: number, from: DistanceUnit, to: DistanceUnit) {
-  const x = convert(n, from, to)
-  const step = x < 1000 ? 100 : to === 'km' ? 500 : 250
-  return Math.max(step, Math.round(x / step) * step)
+  return from === to ? n : Math.max(100, Math.round(convert(n, from, to) / 100) * 100)
 }

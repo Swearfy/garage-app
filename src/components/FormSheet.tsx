@@ -1,21 +1,19 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ComponentProps } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Sheet } from './inplace'
-import { AlertDialogRoot as AlertDialog, AlertDialogContent } from './shadcn/dialog'
+import { DiscardDialog } from './Discard'
 import { openReminder } from './ReminderSheet'
 import { CostForm } from './CostForm'
 import { ReminderForm } from './ReminderForm'
-import { ItemForm } from './ItemForm'
-import { KitItemSheet } from './KitItemSheet'
 import { tr } from '../i18n'
 
 /**
  * Mark (Anya's edit-in-place plan, step 4): the old full-screen edit pages are sheets now.
- * One host in Layout shows the open form (cost, reminder, Kit item) over whatever page you're on,
- * so saving or closing leaves you where you were. Old URLs (/stuff/new, /reminders/:id …) still work:
+ * One host in Layout shows the open form (cost, reminder) over whatever page you're on,
+ * so saving or closing leaves you where you were. Old URLs (/reminders/:id …) still work:
  * they go back to the list and open the sheet.
  */
-export type FormKind = 'cost' | 'reminder' | 'item'
+export type FormKind = 'cost' | 'reminder'
 export interface FormOpen { kind: FormKind; id?: string; q?: Record<string, string> }
 export interface FormProps { id?: string; q: Record<string, string>; done: () => void; guard: { touch: () => void; release: () => void } }
 
@@ -28,12 +26,10 @@ function store<T>(init: T) {
   }
 }
 const form = store<FormOpen | null>(null)
-const kitItem = store<string | null>(null)
 
 // A sheet that closes pops its history entry; give it a moment before the next one pushes its own.
 const later = (f: () => void) => setTimeout(f, 150)
 export function openForm(f: FormOpen | null, afterClose = false) { if (afterClose) later(() => form.set(f)); else form.set(f) }
-export function openKitItem(id: string | null, afterClose = false) { if (afterClose) later(() => kitItem.set(id)); else kitItem.set(id) }
 
 /** Opens the sheet an old page link pointed at. Returns false for links that are real pages. */
 export function openByLink(to: string): boolean {
@@ -41,8 +37,6 @@ export function openByLink(to: string): boolean {
   if (m) { openForm(m[1] === 'new' ? { kind: 'cost' } : { kind: 'cost', id: m[1] }); return true }
   m = to.match(/^\/reminders\/([^/?]+)$/)
   if (m && m[1] !== 'later') { if (m[1] === 'new') openForm({ kind: 'reminder' }); else openReminder(m[1]); return true }
-  m = to.match(/^\/(?:stuff|tools)\/([^/?]+)$/)
-  if (m) { if (m[1] === 'new') openForm({ kind: 'item' }); else openKitItem(m[1]); return true }
   return false
 }
 
@@ -66,13 +60,11 @@ export function OpenRoute({ to, open }: { to: string; open: (q: Record<string, s
 
 const titles: Record<FormKind, [string, string]> = {
   cost: [tr('Add a cost'), tr('Edit cost')],
-  reminder: [tr('New reminder'), tr('Edit reminder')],
-  item: [tr('Add to your stuff'), tr('More details')],
+  reminder: [tr('Add a date'), tr('Edit date')],
 }
 
 export function FormSheetHost() {
   const f = form.use()
-  const item = kitItem.use()
   const dirty = useRef(false)
   const [ask, setAsk] = useState(false)
   const [n, setN] = useState(0)
@@ -83,21 +75,11 @@ export function FormSheetHost() {
   const props: FormProps | null = f ? { id: f.id, q: f.q ?? {}, done: close, guard } : null
   return (
     <>
-      <KitItemSheet id={item} onClose={() => kitItem.set(null)} />
-      <Sheet open={!!f} title={f ? titles[f.kind][f.id ? 1 : 0] : ''} onClose={tryClose}>
+      <Sheet ask={false} open={!!f} title={f ? titles[f.kind][f.id ? 1 : 0] : ''} onClose={tryClose}>
         {props && f?.kind === 'cost' && <CostForm key={n} {...props} />}
         {props && f?.kind === 'reminder' && <ReminderForm key={n} {...props} />}
-        {props && f?.kind === 'item' && <ItemForm key={n} {...props} />}
       </Sheet>
-      <AlertDialog open={ask} onOpenChange={(o) => { if (!o) setAsk(false) }}>
-        <AlertDialogContent title={tr('Discard changes?')} description={tr("What you typed here hasn't been saved.")}>
-          <div className="flex flex-wrap gap-2 justify-end mt-4">
-            {/* Anya AN20: the safe choice is the prominent one. */}
-            <button type="button" className="btn btn-tonal min-h-11" onClick={close}>{tr('Discard')}</button>
-            <button type="button" className="btn btn-primary min-h-11" onClick={() => setAsk(false)}>{tr('Keep editing')}</button>
-          </div>
-        </AlertDialogContent>
-      </AlertDialog>
+      <DiscardDialog open={ask} onKeep={() => setAsk(false)} onDiscard={close} />
     </>
   )
 }

@@ -1,8 +1,25 @@
 import { db, newId, now } from '../db'
 
 /** One line on a vehicle's torque and fluids sheet. Never guessed: unconfirmed lines show ❓. */
-export const specGroups = ['Oil', 'Fluids', 'Torque', 'Tyres and wheels', 'Chain', 'Brakes', 'Parts', 'Weights'] as const
-export type SpecGroup = (typeof specGroups)[number]
+export const specGroups = ['Oil', 'Torque', 'Tyres and wheels', 'Fluids', 'Chain', 'Brakes', 'Parts', 'Weights'] as const
+/** Mark 20 Dec: a group is any name. The defaults above come first (translated); the user can add, rename and reorder groups. */
+export type SpecGroup = string
+
+export const orderKey = (vehicleId: string) => `specGroupOrder:${vehicleId}`
+/** The user's own group order for one vehicle (names). Groups not in it follow: defaults in their order, then the rest by first figure. */
+export async function getGroupOrder(vehicleId: string): Promise<string[]> {
+  return ((await db.settings.get(orderKey(vehicleId)))?.value as string[] | undefined) ?? []
+}
+export const setGroupOrder = (vehicleId: string, order: string[]) => db.settings.put({ key: orderKey(vehicleId), value: order })
+
+/** Group names in display order, only those that have figures. `rows` must be sorted by order. */
+export function groupsInOrder(rows: { group: string }[], order: string[] = []): string[] {
+  const used = [...new Set(rows.map((r) => r.group))]
+  const rest = used.filter((g) => !order.includes(g))
+  const byDefault = (g: string) => { const i = (specGroups as readonly string[]).indexOf(g); return i < 0 ? 99 : i }
+  rest.sort((a, b) => byDefault(a) - byDefault(b))
+  return [...order.filter((g) => used.includes(g)), ...rest]
+}
 /**
  * Where a figure came from: `source` is plain text ("VW owner's manual, page 434") so it never breaks.
  * Optional extras: a page in the user's own manual PDF (manualId + page) and a web link (url).
@@ -11,6 +28,8 @@ export interface SpecRow {
   id: string; vehicleId: string; group: SpecGroup; item: string; value: string
   source?: string; url?: string; manualId?: string; page?: number
   confirmed: boolean; order: number; createdAt: string; updatedAt: string
+  /** This figure now lives on the vehicle's card (lib/cardFigures.ts); the line is kept but never shown. */
+  onCard?: string
 }
 
 /** The user's own copy of a manual (PDF), kept in the app, the backup and the vault. */
@@ -60,5 +79,16 @@ export async function seedSheet(vehicleId: string) {
   await db.specRows.bulkAdd(seeds.map(([group, item, value, source, confirmed], order) => plainSource({
     id: newId(), vehicleId, group, item, value, source, confirmed, order, createdAt: now(), updatedAt: now(),
   })))
+  await (await import('./cardFigures')).mergeCardRows()
   return seeds.length
+}
+
+/** The one box "Where it is from": a web link, a page of one of your manuals ("Hornet manual, page 84"), or just words. */
+export function sourceOf(text: string, manuals: Pick<Manual, 'id' | 'name'>[]): Pick<SpecRow, 'source' | 'url' | 'manualId' | 'page'> {
+  const t = text.trim()
+  if (!t) return {}
+  if (/^(https?:\/\/|www\.)\S+$/i.test(t)) { const url = /^www\./i.test(t) ? `https://${t}` : t; return { source: describeUrl(url), url } }
+  const page = t.match(/\b(?:page|pagina|pag\.?|p\.?)\s*(\d+)/i)?.[1], low = t.toLowerCase()
+  const named = manuals.find((m) => low.includes(m.name.toLowerCase())) ?? (manuals.length === 1 && page && (/^(my |the )?manual/i.test(t) || /^p/i.test(t)) ? manuals[0] : undefined)
+  return { source: t, manualId: named?.id, page: named && page ? Number(page) : undefined }
 }

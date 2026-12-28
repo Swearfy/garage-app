@@ -1,4 +1,4 @@
-import { db, now, type Job, type JobStatus, type Project } from '../db'
+import { db, now, type Job, type JobStatus, type Project, dayOf } from '../db'
 
 /**
  * Mark v9: projects become one job with stages (user approved 17 Dec).
@@ -26,7 +26,7 @@ export async function mergeProjects() {
         steps: kids.flatMap((k) => (k.steps.length ? k.steps : [{ id: `${k.id}-s`, text: k.title, done: k.status === 'Done' }]).map((st) => (kids.length > 1 ? { ...st, stageId: k.id } : st))),
         toolIds: [...new Set([...p.toolIds, ...kids.flatMap((k) => k.toolIds)])],
         // Keep each part's spending month: undated bought parts take their old job's finish (or last edit) date.
-        parts: kids.flatMap((k) => k.parts.map((pt) => (pt.bought && !pt.boughtAt ? { ...pt, boughtAt: (k.doneAt ?? k.updatedAt).slice(0, 10) } : pt))),
+        parts: kids.flatMap((k) => k.parts.map((pt) => (pt.bought && !pt.boughtAt ? { ...pt, boughtAt: dayOf((k.doneAt ?? k.updatedAt)) } : pt))),
         shopCost: kids.some((k) => k.shopCost != null) ? kids.reduce((s, k) => s + (k.shopCost ?? 0), 0) : undefined,
         doneBy: kids.map((k) => k.doneBy).find(Boolean),
         doneAt: allDone ? kids.map((k) => k.doneAt).filter(Boolean).sort().pop() : undefined,

@@ -23,6 +23,13 @@ export function enterDemo(): void {
 /** Throws the demo away and returns to your own data, untouched. */
 export function exitDemo(): void {
   localStorage.removeItem(KEY)
+  dropDemo()
+}
+
+/** Swaps an older demo for the current one: the demo database is deleted and filled again on reload. */
+export const renewDemo = (): void => dropDemo()
+
+function dropDemo(): void {
   const done = () => { location.hash = '#/'; location.reload() }
   // Close our own connection first, or the delete is blocked and races the reload.
   void import('../db').then(({ db }) => {

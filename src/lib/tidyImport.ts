@@ -11,13 +11,15 @@ const vitoSplit: { title: string; test: (t: Tool, cat: string) => boolean }[] = 
 ]
 
 /**
- * Tidy what the old notes import made (QA U2, U3). Safe to run every start-up:
+ * Tidy what the old notes import made (QA U2, U3). Called every start-up but runs once per device:
+ * two projects with the same name made later by hand must both stay.
  * 1. Job and stage titles don't repeat the vehicle ("Vito: Vito: camper build" → "Camper build").
  * 2. Two jobs on one vehicle with the same title become one (Polo had two oil jobs); the one with steps is kept.
  * 3. The Vito fixes grab-bag becomes separate Ideas; leftovers go to Maybe later.
  * 4. Once: old wish-list items no job uses go to Maybe later, not Shopping.
  */
 export async function tidyImport() {
+  if (localStorage.getItem('garage.tidy.done') === '1') return
   const [vehicles, cats] = await Promise.all([db.vehicles.toArray(), db.categories.toArray()])
   const catName = (id: string) => cats.find((c) => c.id === id)?.name ?? ''
   await db.transaction('rw', db.jobs, db.tools, async () => {
@@ -69,4 +71,5 @@ export async function tidyImport() {
     await Promise.all(ids.map((id) => db.tools.update(id, { later: true })))
     localStorage.setItem('garage.tidy.later', '1')
   }
+  localStorage.setItem('garage.tidy.done', '1')
 }

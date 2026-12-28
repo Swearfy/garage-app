@@ -1,5 +1,5 @@
 import { db, now } from '../db'
-import { currency as settingsCurrency, locale, type Currency } from '../i18n'
+import { CURRENCIES, currency as settingsCurrency, moneyOf, type Currency } from '../i18n'
 
 /**
  * Mao: currency per vehicle + hand-typed exchange rates (user, 18 Dec).
@@ -26,10 +26,13 @@ export function convert(n: number, from: Currency, rates: Rates, to: Currency = 
   return (n / f) * t
 }
 
-export const moneyIn = (n: number, cur: Currency) => n.toLocaleString(locale(), { style: 'currency', currency: cur })
+export const moneyIn = moneyOf
 /** Mark (K's feedback, user 18 Dec 20:47): per-vehicle money is off unless Settings › "Vehicles use different currencies" is on. Saved on this device. */
 const MULTI = 'garage.multiCurrency'
 export const multiCurrency = () => localStorage.getItem(MULTI) === '1'
 export const setMultiCurrency = (on: boolean) => { if (on) localStorage.setItem(MULTI, '1'); else localStorage.removeItem(MULTI) }
 /** A vehicle's own currency; falls back to the Settings one (always, while the switch is off). */
 export const vehicleCurrency = (v?: { currency?: Currency }): Currency => (multiCurrency() && v?.currency) || settingsCurrency
+
+/** The sign of the money a cost for this vehicle is typed in: its own, or the one from Settings. */
+export const signFor = (v?: { currency?: Currency }) => CURRENCIES.find((x) => x.value === vehicleCurrency(v))?.label ?? vehicleCurrency(v)

@@ -59,7 +59,7 @@ export async function setLane(job: Job, lane: Exclude<Lane, 'done' | 'dropped'>,
 /** Quick capture: a one-line idea on a vehicle's board (or no vehicle). */
 export async function jotIdea(title: string, vehicleId?: string) {
   const id = newId()
-  await db.jobs.add({ id, title: title.trim(), vehicleId, status: 'Idea', steps: [], toolIds: [], parts: [], createdAt: now(), updatedAt: now() })
+  await db.jobs.add({ id, title: title.trim(), vehicleId, status: 'Idea', quick: true, steps: [], toolIds: [], parts: [], createdAt: now(), updatedAt: now() })
   return id
 }
 

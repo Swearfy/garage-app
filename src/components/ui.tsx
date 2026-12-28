@@ -65,15 +65,17 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
 }
 
 /** Modal "are you sure" for anything that deletes. */
-export function ConfirmDialog({ open, title, text, confirm, onConfirm, onCancel }: {
+export function ConfirmDialog({ open, title, text, confirm, cancel, onConfirm, onCancel, onDismiss }: {
   open: boolean; title: string; text: string; confirm: string; onConfirm: () => void; onCancel: () => void
+  /** Optional: a named second choice (e.g. "Only from the board"); closing the dialog any other way calls onDismiss. */
+  cancel?: string; onDismiss?: () => void
 }) {
   // shadcn/ui AlertDialog (18 Dec). Anya: kept for deleting a vehicle; other confirms move to Undo over time.
   return (
-    <AlertDialog open={open} onOpenChange={(o) => { if (!o) onCancel() }}>
+    <AlertDialog open={open} onOpenChange={(o) => { if (!o) (onDismiss ?? onCancel)() }}>
       <AlertDialogContent title={title} description={text}>
         <div className="flex justify-end gap-2 mt-6">
-          <AlertDialogCancel className="btn btn-ghost">{tr('Cancel')}</AlertDialogCancel>
+          {cancel ? <button type="button" className="btn btn-ghost" onClick={onCancel}>{cancel}</button> : <AlertDialogCancel className="btn btn-ghost">{tr('Cancel')}</AlertDialogCancel>}
           <AlertDialogAction className="btn btn-error" onClick={onConfirm}>{confirm}</AlertDialogAction>
         </div>
       </AlertDialogContent>

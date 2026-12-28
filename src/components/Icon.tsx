@@ -49,6 +49,8 @@ import pause from '@material-symbols/svg-400/rounded/pause.svg?url'
 
 // Mao: search and print
 import search from '@material-symbols/svg-400/rounded/search.svg?url'
+import star from '@material-symbols/svg-400/rounded/star.svg?url'
+import starFill from '@material-symbols/svg-400/rounded/star-fill.svg?url'
 import print from '@material-symbols/svg-400/rounded/print.svg?url'
 
 // Mao: icons for jobs, projects and Next up (pause and drop are Fran's)
@@ -70,10 +72,52 @@ import palette from '@material-symbols/svg-400/rounded/palette.svg?url'
 import play from '@material-symbols/svg-400/rounded/play_circle.svg?url'
 import folderOpen from '@material-symbols/svg-400/rounded/folder_open.svg?url'
 import pound from '@material-symbols/svg-400/rounded/currency_pound.svg?url'
+// Mark 20 Dec: reorder on the spec sheet
+import book from '@material-symbols/svg-400/rounded/menu_book.svg?url'
+import up from '@material-symbols/svg-400/rounded/arrow_upward.svg?url'
+import down from '@material-symbols/svg-400/rounded/arrow_downward.svg?url'
+import swapVert from '@material-symbols/svg-400/rounded/swap_vert.svg?url'
 
-const icons = { merge, language, straighten, download, palette, play, folderOpen, pound, close, edit, more, grip, trash, tune, bellOff,
+// Mark 20 Dec: draw editor dock (direction B)
+import toolMove from '@material-symbols/svg-400/rounded/open_with.svg?url'
+import toolPen from '@material-symbols/svg-400/rounded/draw.svg?url'
+import toolArrow from '@material-symbols/svg-400/rounded/north_east.svg?url'
+import toolCircle from '@material-symbols/svg-400/rounded/circle.svg?url'
+import toolText from '@material-symbols/svg-400/rounded/title.svg?url'
+import toolLine from '@material-symbols/svg-400/rounded/horizontal_rule.svg?url'
+import toolBox from '@material-symbols/svg-400/rounded/crop_square.svg?url'
+import undo from '@material-symbols/svg-400/rounded/undo.svg?url'
+import noteCard from '@material-symbols/svg-400/rounded/sticky_note_2.svg?url'
+import grid from '@material-symbols/svg-400/rounded/grid_on.svg?url'
+
+// Picture garage
+import flag from '@material-symbols/svg-400/rounded/flag.svg?url'
+import checklist from '@material-symbols/svg-400/rounded/checklist.svg?url'
+import filter from '@material-symbols/svg-400/rounded/filter_list.svg?url'
+
+// 28 Dec: tabs, tiles and menus
+import expand from '@material-symbols/svg-400/rounded/keyboard_arrow_down.svg?url'
+import swap from '@material-symbols/svg-400/rounded/swap_horiz.svg?url'
+import warn from '@material-symbols/svg-400/rounded/warning.svg?url'
+import box from '@material-symbols/svg-400/rounded/inventory_2.svg?url'
+import calendar from '@material-symbols/svg-400/rounded/calendar_month.svg?url'
+import person from '@material-symbols/svg-400/rounded/person.svg?url'
+import crop from '@material-symbols/svg-400/rounded/crop.svg?url'
+import jack from '@material-symbols/svg-400/rounded/car_repair.svg?url'
+import hardware from '@material-symbols/svg-400/rounded/hardware.svg?url'
+import drill from '@material-symbols/svg-400/rounded/construction.svg?url'
+import oil from '@material-symbols/svg-400/rounded/oil_barrel.svg?url'
+import wheel from '@material-symbols/svg-400/rounded/adjust.svg?url'
+import bolt from '@material-symbols/svg-400/rounded/bolt.svg?url'
+import paint from '@material-symbols/svg-400/rounded/format_paint.svg?url'
+import clean from '@material-symbols/svg-400/rounded/cleaning_services.svg?url'
+import file from '@material-symbols/svg-400/rounded/draft.svg?url'
+import sort from '@material-symbols/svg-400/rounded/sort.svg?url'
+
+const icons = { flag, checklist, filter, expand, swap, warn, box, calendar, person, crop, jack, hardware, drill, oil, wheel, bolt, paint, clean, file, sort,
+  toolMove, toolPen, toolArrow, toolCircle, toolText, toolLine, toolBox, undo, book, noteCard, grid, up, down, swapVert, merge, language, straighten, download, palette, play, folderOpen, pound, close, edit, more, grip, trash, tune, bellOff,
   layers, schedule, toolbox, taskAlt, storefront,
-  search, print,
+  search, print, star, starFill,
   home, homeFill, garage, garageFill, build, buildFill, handyman, handymanFill,
   settings, add, arrowBack, car, bike, van, chevron, copy, cart, camera, image,
   bell, bellFill, folder, folderFill, payments, paymentsFill, check, snooze, event,

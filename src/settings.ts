@@ -1,5 +1,5 @@
 export type ThemeChoice = 'phone' | 'ink' | 'burgundy' | 'graphite' | 'charcoal' | 'moss' | 'paper'
-export const DEFAULT_THEME: ThemeChoice = 'ink'
+export const DEFAULT_THEME: ThemeChoice = 'burgundy'
 // Mark (final look, 18 Dec 23:45): old theme ids move to the nearest new one. The old default (Night burgundy) moves to Ink.
 const OLD_THEMES: Record<string, ThemeChoice> = {
   'night-burgundy': 'ink', 'night-lavender': 'ink', 'dusk': 'ink', 'night-amber': 'charcoal', 'brass': 'charcoal',
@@ -26,6 +26,8 @@ export function loadSettings(): Settings {
     }
     // v6: final look themes.
     if (saved.v < 6) { saved.theme = OLD_THEMES[saved.theme] ?? saved.theme; saved.v = 6; localStorage.setItem(KEY, JSON.stringify(saved)) }
+    // v7 (26 Dec): the approved Picture garage look is Burgundy. Anyone on the old default (Ink) moves once; other picks stay.
+    if (saved.v < 7) { if (saved.theme === 'ink') saved.theme = 'burgundy'; saved.v = 7; localStorage.setItem(KEY, JSON.stringify(saved)) }
     if (!['phone', 'ink', 'burgundy', 'graphite', 'charcoal', 'moss', 'paper'].includes(saved.theme)) saved.theme = DEFAULT_THEME
     return { ...defaults, ...saved }
   } catch {
@@ -34,7 +36,7 @@ export function loadSettings(): Settings {
 }
 
 export function saveSettings(s: Settings): void {
-  localStorage.setItem(KEY, JSON.stringify({ ...s, v: 6 }))
+  localStorage.setItem(KEY, JSON.stringify({ ...s, v: 7 }))
   applySettings(s)
 }
 
