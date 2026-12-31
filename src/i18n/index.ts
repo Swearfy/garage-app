@@ -63,7 +63,7 @@ export function tr(key: Key, vars: Record<string, string | number> = {}): string
 
 export const num = (n: number, opts?: Intl.NumberFormatOptions) => n.toLocaleString(locale(), opts)
 /** £64, or £7.50 when there are pennies. The one place that decides this. */
-export const moneyOf = (n: number, cur: Currency) => n.toLocaleString(locale(), { style: 'currency', currency: cur, minimumFractionDigits: Math.round(n * 100) % 100 === 0 ? 0 : 2, maximumFractionDigits: 2 })
+export const moneyOf = (n: number, cur: Currency) => n.toLocaleString(locale(), { style: 'currency', currency: cur, currencyDisplay: 'narrowSymbol', minimumFractionDigits: Math.round(n * 100) % 100 === 0 ? 0 : 2, maximumFractionDigits: 2 })
 export const money = (n: number) => moneyOf(n, currency)
 /** Dates from a Date, an ISO day ("2026-12-18") or a timestamp. */
 const asDate = (d: Date | string | number) => (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) ? new Date(`${d}T12:00:00`) : new Date(d))

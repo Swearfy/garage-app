@@ -15,7 +15,7 @@ import type { Manual, SpecRow } from './specSheet'
  * - It only ever goes into the demo's own database (demoMode.ts). Nothing here is the owner's: that lives in src/personal/ (gitignored).
  * - English or Romanian, by the app's language when it is loaded. Not in the word files, because this isn't UI text.
  */
-export const DEMO_VERSION = 16
+export const DEMO_VERSION = 17
 const VERSION_KEY = 'demo.version'
 const D = 'demo-'
 const L = (en: string, ro: string) => (lang === 'ro' ? ro : en)
