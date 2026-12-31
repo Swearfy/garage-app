@@ -693,7 +693,9 @@ function itemFrom(line: JobPart, job: Job): Tool {
   const type = (line as { kind?: ItemType }).kind ?? 'material', ts = new Date().toISOString()
   // A part goes on the vehicle's list, and the project's need is what puts it on the wishlist.
   const list = type === 'part' && !!job.vehicleId
-  return { id: newId(), name: line.name, ...typePatch(type), categoryId: '', state: list ? 'listed' : 'wishlist', price: line.price, url: line.url, vehicleId: type === 'tool' ? undefined : job.vehicleId, ...(list ? fitsPatch([{ vehicleId: job.vehicleId! }]) : {}), createdAt: ts, updatedAt: ts }
+  // A line whose item was deleted remembers its category and unit (deleteItem).
+  const was = line as { categoryId?: string; unit?: string }
+  return { id: newId(), name: line.name, ...typePatch(type), categoryId: was.categoryId ?? '', ...(was.unit ? { unit: was.unit } : {}), state: list ? 'listed' : 'wishlist', price: line.price, url: line.url, vehicleId: type === 'tool' ? undefined : job.vehicleId, ...(list ? fitsPatch([{ vehicleId: job.vehicleId! }]) : {}), createdAt: ts, updatedAt: ts }
 }
 /** A bought line whose item is no longer in the inventory. Only true when the item isn't found: check that first. */
 export const wasDeleted = (p: JobPart | undefined) => !!p?.bought && !!p.itemId
@@ -718,11 +720,14 @@ export async function itemOfLine(jobId: string, partId: string): Promise<string 
  */
 export async function unbuyLine(jobId: string, partId: string): Promise<Undo> {
   const undo = await keeper()
-  await db.transaction('rw', db.tools, db.jobs, async () => {
+  await db.transaction('rw', db.tools, db.jobs, db.bin, async () => {
     const job = await db.jobs.get(jobId), was = job?.parts.find((p) => p.id === partId)
     if (!job || !was) return
     const each = was.price != null && (was.qty ?? 1) > 1 ? Number((was.price / was.qty!).toFixed(2)) : was.price
-    const made = { ...itemFrom({ ...was, price: each }, job), ...(was.itemId ? { id: was.itemId } : {}) }
+    // The deleted item, if it is still in Recently deleted, gives back its category and unit.
+    const gone = was.itemId ? (await db.bin.toArray()).flatMap((b) => b.rows).find((r) => r.table === 'tools' && (r.value as Tool).id === was.itemId)?.value as Tool | undefined : undefined
+    const keep = gone ? { categoryId: gone.categoryId, ...(gone.unit ? { unit: gone.unit } : {}), ...(gone.packSize ? { packSize: gone.packSize } : {}) } : {}
+    const made = { ...itemFrom({ ...was, price: each }, job), ...keep, ...(was.itemId ? { id: was.itemId } : {}) }
     if (!(await db.tools.get(made.id))) await db.tools.add(perUnit(made) ? { ...made, priceEach: true } : made)
     // Another project's part of the same purchase stays bought: the purchase is that much smaller now.
     if (was.buyId) for (const x of await db.jobs.filter((y) => y.id !== jobId && y.parts.some((p) => p.buyId === was.buyId && p.buyQty != null)).toArray())

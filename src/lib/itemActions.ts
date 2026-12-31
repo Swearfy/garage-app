@@ -53,7 +53,7 @@ export async function deleteItem(item: Tool, gotBack = false): Promise<Undo> {
   await setUses(first, [])
   // A bought line stays on its project. It remembers what it was, for when it goes back on the wishlist.
   for (const j of await db.jobs.filter((x) => x.parts.some((p) => p.itemId === item.id)).toArray())
-    await db.jobs.update(j.id, { parts: j.parts.map((p) => (p.itemId === item.id ? { ...p, kind: typeOf(first) } : p)) })
+    await db.jobs.update(j.id, { parts: j.parts.map((p) => (p.itemId === item.id ? { ...p, kind: typeOf(first), categoryId: first.categoryId || undefined, unit: first.unit } : p)) })
   const last = (await db.tools.get(item.id))!, photos = (await db.photos.bulkGet(photoIdsOf(last))).filter((p) => p != null)
   // A price that stays in Spending doesn't come back with the item, or it would count twice.
   const value = gotBack ? first : last.state === 'owned' && last.paid != null && !last.undated ? { ...last, paid: undefined, boughtAt: undefined } : last

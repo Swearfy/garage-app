@@ -91,9 +91,11 @@ const plural = (n: number, w: 'day' | 'week' | 'month') => tr(`{n} ${w}`, { n })
 export const roughly = (days: number) => (days < 14 ? plural(days, 'day') : days < 60 ? plural(Math.round(days / 7), 'week') : plural(Math.round(days / 30.4), 'month'))
 
 /** Usual distance per day from mileage readings (first and last, at least 14 days apart). */
-export function ratePerDay(entries: { at: string; reading: number }[]) {
-  if (entries.length < 2) return undefined
+export function ratePerDay(entries: { at: string; reading: number; work?: boolean }[]) {
+  // A lower number written down with a piece of work (a job logged later) is left out, as for the vehicle's own mileage.
   const sorted = [...entries].sort((a, b) => a.at.localeCompare(b.at))
+    .reduce<typeof entries>((kept, m) => (m.work && kept.length && m.reading < Math.max(...kept.map((k) => k.reading)) ? kept : [...kept, m]), [])
+  if (sorted.length < 2) return undefined
   const a = sorted[0], b = sorted[sorted.length - 1]
   const days = daysBetween(dayOf(a.at), dayOf(b.at))
   return days >= 14 && b.reading > a.reading ? (b.reading - a.reading) / days : undefined

@@ -19,6 +19,7 @@ import { PlaceField } from './PlaceField'
 import { useBack } from '../lib/backStack'
 import { fitsPatch, fitsShown, numbersOf, numbersPatch } from '../lib/fits'
 import { GroupName } from '../pages/NewPartPage'
+import { cn } from '../lib/utils'
 import { cartsAfter, groupNames, needText, noBreak, oilHint, usedNowhere, wantForAll } from '../lib/parts'
 import type { Reminder } from '../lib/reminders'
 import { shrinkImageSized } from '../lib/image'
@@ -413,15 +414,17 @@ function Boxes({ p, item, purchase, tools, jobs, vehicles, categories, reminders
       </li>))}</ul>
     {!tool && <div><AddButton onClick={() => patch({ numbers: [...f.numbers, { number: '', make: '' }] })}>{tr('Number (part)')}</AddButton></div>}
   </FactBox></FactRow>
+  // A long vehicle name doesn't fit beside the amount: each vehicle gets its own line, as on a narrow screen.
+  const longFit = vehicles.some((v) => (unused.includes(v) || f.fits.some((x) => x.vehicleId === v.id)) && v.nickname.length > 14)
   const fitLines = (!tool || f.fits.length > 0) && vehicles.length > 0 && <FactRow><FactBox label={tr('Fits, how much, and for what')} as="div">
     {/* No room beside each other, on a narrow phone or with larger text: the amount and what it is for go under the vehicle. */}
-    <div className="@container"><ul className="flex flex-col gap-2 @max-[18.75rem]:gap-4">{f.fits.map((x, i) => {
+    <div className="@container"><ul className={cn('flex flex-col gap-2 @max-[18.75rem]:gap-4', longFit && 'fit-long')}>{f.fits.map((x, i) => {
       const v = vehicles.find((y) => y.id === x.vehicleId), uses = groupNames(x.vehicleId, tools, reminders)
       if (x.use && !uses.some((u) => u.toLowerCase() === x.use.toLowerCase())) uses.push(x.use)
       return <li key={x.vehicleId} className="flex flex-wrap items-center gap-2">
-        <span className="flex-1 basis-0 min-w-0 @max-[18.75rem]:!flex-none @max-[18.75rem]:!basis-[calc(100%-2.625rem)] [&_select]:!ps-2 [&_select]:!pe-7 [&_svg]:!end-1.5"><Select aria-label={tr('Vehicle')} value={x.vehicleId} onChange={(e) => setFit(i, { vehicleId: e.target.value })}>{[...(v ? [v] : []), ...unused].map((y) => <option key={y.id} value={y.id}>{y.nickname}</option>)}</Select></span>
-        <input className="box-in tabular !w-[4.5rem] !px-2 shrink-0 @max-[18.75rem]:order-last" aria-label={tr('How much for {x}', { x: v?.nickname ?? '' })} placeholder={oilHint(f.name, v) ?? '1'} value={x.much} onChange={(e) => setFit(i, { much: e.target.value })} />
-        <span className="flex-1 basis-0 min-w-0 @max-[18.75rem]:order-last @max-[18.75rem]:!basis-[calc(100%-5rem)] @max-[18.75rem]:!flex-none">
+        <span className="fit-vehicle flex-1 basis-0 min-w-0 @max-[18.75rem]:!flex-none @max-[18.75rem]:!basis-[calc(100%-2.625rem)] [&_select]:!ps-2 [&_select]:!pe-7 [&_svg]:!end-1.5"><MenuButton label={tr('Vehicle')} value={x.vehicleId} className="box-in pick-box !px-2 !gap-1 font-semibold [overflow-wrap:anywhere]" options={[...(v ? [v] : []), ...unused].map((y) => ({ value: y.id, label: y.nickname }))} onPick={(id) => setFit(i, { vehicleId: id })} /></span>
+        <input className="fit-much box-in tabular !w-[4.5rem] !px-2 shrink-0 @max-[18.75rem]:order-last" aria-label={tr('How much for {x}', { x: v?.nickname ?? '' })} placeholder={oilHint(f.name, v) ?? '1'} value={x.much} onChange={(e) => setFit(i, { much: e.target.value })} />
+        <span className="fit-use flex-1 basis-0 min-w-0 @max-[18.75rem]:order-last @max-[18.75rem]:!basis-[calc(100%-5rem)] @max-[18.75rem]:!flex-none">
           <MenuButton label={tr('For what')} value={x.use || OTHER} className="box-in pick-box !px-2 !gap-1 [overflow-wrap:anywhere]" options={[...uses.map((u) => ({ value: u, label: u })), { value: OTHER, label: tr('Other') }, { value: NEW, label: tr('New group…') }]}
             onPick={(u) => (u === NEW ? setNewUse(i) : setFit(i, { use: u === OTHER ? '' : u }))} /></span>
         <button type="button" className={cross} aria-label={tr('Remove {x}', { x: v?.nickname ?? '' })} onClick={() => dropFit(i)}><Icon name="close" size={19} /></button>

@@ -510,3 +510,9 @@ select.box, select.box-in:not(.appearance-none) { appearance: none; padding-inli
 .btn:disabled { background: var(--color-base-300) !important; color: var(--muted) !important; border-color: transparent; opacity: 1; }
 /* The app has its own cross to empty a search box. */
 input[type="search"]::-webkit-search-cancel-button { appearance: none; }
+
+/* Fits while editing an item: a long vehicle name gets its own line, the amount and "For what" go under it. */
+.fit-long { gap: 1rem; }
+.fit-long .fit-vehicle { flex: none !important; flex-basis: calc(100% - 2.625rem) !important; }
+.fit-long .fit-much { order: 9; }
+.fit-long .fit-use { order: 9; flex: none !important; flex-basis: calc(100% - 5rem) !important; }
